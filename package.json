@@ -3,18 +3,22 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "serve": "vite preview"
+        "serve": "vite preview",
+        "lint": "eslint src"
     },
     "devDependencies": {
-        "vite": "latest",
-        "@vitejs/plugin-react": "latest"
+        "@eslint/js": "^10.0.1",
+        "@vitejs/plugin-react": "latest",
+        "eslint": "^10.16.0",
+        "globals": "^17.15.0",
+        "vite": "latest"
     },
     "dependencies": {
-      "firebase": "latest",
-      "mobx": "latest",
-      "mobx-react-lite": "latest",
-      "react": "latest",
-     "react-dom": "latest",
-  "react-router-dom": "latest"
+        "firebase": "latest",
+        "mobx": "latest",
+        "mobx-react-lite": "latest",
+        "react": "latest",
+        "react-dom": "latest",
+        "react-router-dom": "latest"
     }
 }
