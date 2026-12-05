@@ -1,4 +1,5 @@
-// TODO make a reactive model (application state), pass it as prop to the components used
-import {createRoot} from "react-dom/client";
-const mountedApp= createRoot(document.getElementById('root'))
-mountedApp.render(<div>hello world!</div>);
+import { createRoot } from "react-dom/client";
+import { reactiveModel } from "./mobxReactiveModel";
+import { ReactRoot } from "./presenters/ReactRoot";
+
+createRoot(document.getElementById('root')).render(<ReactRoot model={reactiveModel}></ReactRoot>)
