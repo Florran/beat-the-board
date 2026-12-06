@@ -4,14 +4,16 @@
         "dev": "vite",
         "build": "vite build",
         "serve": "vite preview",
-        "lint": "eslint src"
+        "lint": "eslint src",
+        "test": "vitest"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "@vitejs/plugin-react": "latest",
         "eslint": "^10.16.0",
         "globals": "^17.15.0",
-        "vite": "latest"
+        "vite": "latest",
+        "vitest": "^5.1.2"
     },
     "dependencies": {
         "firebase": "latest",
