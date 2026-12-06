@@ -1,15 +1,26 @@
 import { observer } from "mobx-react-lite";
-import { NavView } from "../views/NavView";
+import { Nav } from "./NavPresenter";
+import { createHashRouter, RouterProvider } from "react-router-dom";
+import { Home } from "./HomePresenter";
 
 // TODO:
-// - create hash router
+// - change static divs to actual custom components when they are available
+function createRouter(model) {
+  return createHashRouter([
+    { path: "/", element: <Home model={model} /> },
+    { path: "/new", element: <div>New meetup</div> },
+    { path: "/you", element: <div>You</div> }
+  ]);
+}
 
 const ReactRoot = observer(
   function ReactRoot(props) {
     return (
       <div className="shell">
-        <div className="shellMain"></div>
-        <NavView />
+        <div className="shellMain">
+          <RouterProvider router={createRouter(props.model)} />
+        </div>
+        <Nav model={props.model} />
       </div>
     )
   }

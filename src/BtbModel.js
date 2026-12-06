@@ -1,3 +1,8 @@
+// TODO:
+// - Add fields for promise states
+// - Fields for trips, like chosenTrip
+// - Methods to change model state
+
 export const model = {
   user: undefined, // undefined until auth has been added, null == signed out
   ready: false, // for persistence and remote updates etc
@@ -10,8 +15,9 @@ export const model = {
   currentMeetupId: null,
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
-  // TODO:
-  // - Add fields for promise states
-  // - Fields for trips, like chosenTrip
-  // - Methods to change model state
+  currentPath: "/",
+
+  setCurrentPath(path) {
+    this.currentPath = path;
+  },
 }

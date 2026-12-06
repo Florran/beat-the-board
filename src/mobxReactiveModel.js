@@ -7,6 +7,16 @@ import { observable, configure } from "mobx";
 configure({ enforceActions: "observed" });
 export const reactiveModel = observable(model);
 
+// hashChangedACB keeps the model up to date on the current hash path
+// using a event listener on the hashchange event.
+// The initial hashChangedACB call is for the first page load
+function hashChangedACB() {
+  reactiveModel.setCurrentPath(window.location.hash.slice(1) || "/");
+}
+window.addEventListener("hashchange", hashChangedACB);
+hashChangedACB();
+
+
 // Makes the model available in the browser console as "myModel"
 // used only as debugging
 window.myModel = reactiveModel; // TODO: remove this before prod

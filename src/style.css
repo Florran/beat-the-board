@@ -60,6 +60,11 @@ body {
   text-decoration: none;
 }
 
+.tab.active {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .tabIcon {
   font-size: 10px;
   line-height: 1;
