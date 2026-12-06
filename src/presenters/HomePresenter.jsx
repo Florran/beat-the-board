@@ -2,7 +2,7 @@ import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
 import { pendingInvites } from "../utilities";
 import { InvitesView } from "../views/InvitesView";
-
+import { totalHonor } from "../honor";
 
 
 const Home = observer(
@@ -20,7 +20,7 @@ const Home = observer(
         <HomeHeaderView
           username={props.model.profile.username}
           streak={props.model.profile.streak}
-          rep={props.model.profile.rep}
+          rep={totalHonor(props.model.meetups, props.model.now)}
         />
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
       </>
