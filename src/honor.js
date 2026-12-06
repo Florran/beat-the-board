@@ -1,0 +1,23 @@
+// honorChange: how much one meetup changes a user's honor.
+//
+// Cases:
+// 1. Meetup hasn't happened yet              -> 0
+// 2. Reported late, but SL was delayed       -> 0
+// 3. Reported late (or didn't show up)       -> -1
+// 4. Meetup is over, nobody reported them    -> +1
+
+export function honorChange(meetup, now) {
+  if (meetup.startTime > now) {
+    return 0;
+  }
+
+  if (meetup.reports.length > 0 && meetup.slDelayed) {
+    return 0;
+  }
+
+  if (meetup.reports.length > 0 ) {
+    return -1;
+  }
+
+  return 1;
+}
