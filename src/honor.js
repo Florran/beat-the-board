@@ -19,5 +19,21 @@ export function honorChange(meetup, now) {
     return -1;
   }
 
-  return 1;
+
+    return 1;
+}
+
+export function totalHonor(meetups, now) {
+  function isJoinedCB(meetup) {
+    return meetup.myAnswer === "join"
+  }
+
+  function addHonorCB(sum, meetup) {
+  return sum + honorChange(meetup, now)
+}
+
+
+  const joined = meetups.filter(isJoinedCB)
+
+  return joined.reduce(addHonorCB, 0)
 }
