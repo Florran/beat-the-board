@@ -34,5 +34,12 @@ export const model = {
     meetup.myAnswer = answer;
   },
 
+  reportLate(meetupId, username) {
+    function isMeetupCB(meetup) {
+      return meetup.id === meetupId
+    }
+
+    const meetup = this.meetups.find(isMeetupCB);
+    meetup.reports = [...meetup.reports, { from: this.profile.username, about: username }];  },
 
 }
