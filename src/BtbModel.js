@@ -24,4 +24,15 @@ export const model = {
   setProfile(profile) {
     this.profile = profile;
   },
+
+  setMeetups(meetups) {
+    this.meetups = meetups;
+  },
+
+  answerInvite(meetupId, answer) {
+    const meetup = this.meetups.find(m => m.id === meetupId)
+    meetup.myAnswer = answer;
+  },
+
+
 }

@@ -21,5 +21,7 @@ hashChangedACB();
 // used only as debugging
 window.myModel = reactiveModel; // TODO: remove this before prod
 
-import { mockProfile } from "./mockData";
-reactiveModel.setProfile(mockProfile); // TODO remove when persistence loads the profile
+// TODO: remove everything around mockData from this file before prod
+import { mockMeetups, mockProfile } from "./mockData";
+reactiveModel.setProfile(mockProfile);
+reactiveModel.setMeetups(mockMeetups);

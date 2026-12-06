@@ -1,7 +1,7 @@
 :root {
     --bg: #F3F4F7;      /* light gray page background */
     --card: #FFFFFF;    /* white cards */
-    -ink: #0F172A;     /* main text, dark slate */
+    --ink: #0F172A;     /* main text, dark slate */
     --muted: #64748B;   /* secondary text */
     --line: #E5E7EB;    /* borders on pills and dividers */
     --chip: #EEF2F7;    /* filled gray pills, like "Sat" */
@@ -34,6 +34,9 @@ body {
 .shellMain {
     flex: 1;
     padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 /* the bottom tabbar for navigation */
@@ -159,4 +162,52 @@ body {
 .pill b {
   font-size: 16px;
   font-weight: 700;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.t2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.pill.sm {
+  height: 26px;
+  padding: 0 10px;
+  background: var(--card);
+}
+
+.pill.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
 }
