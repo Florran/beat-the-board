@@ -1,4 +1,5 @@
 import { formatDayTime } from "../utilities";
+
 export function PastMeetupsView(props) {
   function meetupCardCB(meetup) {
     const sign = meetup.honor > 0 ? "+" : "";

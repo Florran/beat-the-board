@@ -27,8 +27,8 @@ const Home = observer(
           streak={props.model.profile.streak}
           rep={totalHonor(props.model.meetups, props.model.now, props.model.profile.username)}
         />
-        {invites.length > 0 && <InvitesView  invites={invites} onAnswer={answerInviteACB}  />}
-                {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} />}
+        {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
+        {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} />}
       </>
     )
   }

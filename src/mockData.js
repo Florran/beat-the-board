@@ -4,7 +4,6 @@
 export const mockProfile = {
   username: "du",
   friendCode: "DU-4821",
-  rep: 92,
   streak: 7,
 };
 

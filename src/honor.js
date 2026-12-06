@@ -7,9 +7,11 @@
 // 4. Meetup is over, nobody reported them    -> +1
 
 export function honorChange(meetup, now, username) {
-  const myReports = meetup.reports.filter(validReportCB)
+  function validReportCB(report) {
+    return report.about === username;
+  }
 
-
+  const myReports = meetup.reports.filter(validReportCB);
 
   if (meetup.startTime > now) {
     return 0;
@@ -19,32 +21,25 @@ export function honorChange(meetup, now, username) {
     return 0;
   }
 
-  if (myReports.length > 0 ) {
+  if (myReports.length > 0) {
     return -1;
   }
 
-
   return 1;
-
-  function validReportCB(report){
-    return report.about === username
-  }
 }
+
+// totalHonor: the user's total honor from all their meetups.
+// Only meetups where myAnswer is "join" count.
 
 export function totalHonor(meetups, now, username) {
   function isJoinedCB(meetup) {
-    return meetup.myAnswer === "join"
+    return meetup.myAnswer === "join";
   }
 
   function addHonorCB(sum, meetup) {
-  return sum + honorChange(meetup, now, username)
-}
+    return sum + honorChange(meetup, now, username);
+  }
 
-
-
-
-  const joined = meetups.filter(isJoinedCB)
-
-
-  return joined.reduce(addHonorCB, 0)
+  const joined = meetups.filter(isJoinedCB);
+  return joined.reduce(addHonorCB, 0);
 }

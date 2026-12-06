@@ -7,7 +7,7 @@ export const model = {
   user: undefined, // undefined until auth has been added, null == signed out
   ready: false, // for persistence and remote updates etc
 
-  profile: null, // sub object like: {username, rep, friendCode, streak, ...}
+  profile: null, // sub object like: {username, friendCode, streak, ...}
   friends: [],
   friendRequests: [],
 
@@ -36,10 +36,10 @@ export const model = {
 
   reportLate(meetupId, username) {
     function isMeetupCB(meetup) {
-      return meetup.id === meetupId
+      return meetup.id === meetupId;
     }
 
     const meetup = this.meetups.find(isMeetupCB);
-    meetup.reports = [...meetup.reports, { from: this.profile.username, about: username }];  },
-
-}
+    meetup.reports = [...meetup.reports, { from: this.profile.username, about: username }];
+  },
+};
