@@ -20,7 +20,7 @@ const Home = observer(
         <HomeHeaderView
           username={props.model.profile.username}
           streak={props.model.profile.streak}
-          rep={totalHonor(props.model.meetups, props.model.now)}
+          rep={totalHonor(props.model.meetups, props.model.now, props.model.profile.username)}
         />
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
       </>
