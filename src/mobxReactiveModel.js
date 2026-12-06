@@ -20,3 +20,6 @@ hashChangedACB();
 // Makes the model available in the browser console as "myModel"
 // used only as debugging
 window.myModel = reactiveModel; // TODO: remove this before prod
+
+import { mockProfile } from "./mockData";
+reactiveModel.setProfile(mockProfile); // TODO remove when persistence loads the profile

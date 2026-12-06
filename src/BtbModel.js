@@ -20,4 +20,8 @@ export const model = {
   setCurrentPath(path) {
     this.currentPath = path;
   },
+
+  setProfile(profile) {
+    this.profile = profile;
+  },
 }

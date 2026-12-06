@@ -82,3 +82,81 @@ body {
   font-size: 24px;
   color: var(--ink);
 }
+
+/* layout helpers used across views */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+/* home header */
+.homeHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.brandMark {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--amber);
+}
+
+/* avatar */
+.avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.avatar.me {
+  background: var(--me);
+  border-color: var(--me);
+  color: white;
+}
+
+/* pill */
+.pill {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill b {
+  font-size: 16px;
+  font-weight: 700;
+}
