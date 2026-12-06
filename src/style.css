@@ -1,0 +1,79 @@
+:root {
+    --bg: #F3F4F7;      /* light gray page background */
+    --card: #FFFFFF;    /* white cards */
+    -ink: #0F172A;     /* main text, dark slate */
+    --muted: #64748B;   /* secondary text */
+    --line: #E5E7EB;    /* borders on pills and dividers */
+    --chip: #EEF2F7;    /* filled gray pills, like "Sat" */
+    --me: #0EA5E9;      /* the blue "you" avatar */
+    /* TODO: look in to if the "logo" should change */
+    --amber: #F5A524;   /* the brand square */
+}
+
+/* reset all paddings etc to make elements always have their true widths */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.shell {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+.shellMain {
+    flex: 1;
+    padding: 16px;
+}
+
+/* the bottom tabbar for navigation */
+.tabbar {
+    position: sticky;
+    bottom: 0;
+    height: 64px;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+}
+
+.tab {
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tabIcon {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.plus {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  font-size: 24px;
+  color: var(--ink);
+}
