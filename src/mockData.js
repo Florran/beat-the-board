@@ -5,6 +5,8 @@ export const mockProfile = {
   username: "du",
   friendCode: "DU-4821",
   streak: 7,
+  homeStopId: "9091001000009189" // Gullmarsplan
+
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -17,7 +19,9 @@ export const mockMeetups = [
   { id: "m2", emoji: "📚", title: "Study session", place: "KTH Library",
     startTime: Date.now() + 4 * DAY, host: "Erik", going: 4, myAnswer: "join",
     attendees: ["du", "Erik", "Moa"],
-    reports: [], slDelayed: false },
+    reports: [], slDelayed: false,
+    stopId: "9091001000009204" // Tekniska högskolan
+  },
 
   // Past meetups, for testing honorChange
   { id: "m3", emoji: "☕", title: "Fika", place: "Söder",

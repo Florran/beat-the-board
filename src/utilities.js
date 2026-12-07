@@ -10,8 +10,16 @@ export function pastMeetups(meetups, now) {
 }
 
 export function formatDayTime(ms) {
-  const date = new Date(ms);
-  const day = date.toLocaleDateString("en-GB", { weekday: "short" });
-  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return day + " " + time;
+  const day = new Date(ms).toLocaleDateString("en-GB", { weekday: "short" });
+  return day + " " + formatTime(ms);
+}
+
+export function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function nextMeetup(meetups, now) {
+  function isUpcomingJoinedCB(m) { return m.startTime > now && m.myAnswer === "join"; }
+  function byStartCB(a, b) { return a.startTime - b.startTime; }
+  return [...meetups].filter(isUpcomingJoinedCB).sort(byStartCB)[0];
 }

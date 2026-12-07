@@ -25,3 +25,7 @@ window.myModel = reactiveModel; // TODO: remove this before prod
 import { mockMeetups, mockProfile } from "./mockData";
 reactiveModel.setProfile(mockProfile);
 reactiveModel.setMeetups(mockMeetups);
+
+// This should be called at start in prod but it relies on mockData right now
+// hence it needs to be called down here after the import
+reactiveModel.planNextTrip();

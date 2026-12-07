@@ -4,6 +4,9 @@ import { pendingInvites, pastMeetups } from "../utilities";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
 import { totalHonor, honorChange } from "../honor";
+import { nextMeetup } from "../utilities"
+import { NextMeetupView } from "../views/NextMeetupView";
+import { SuspenseView } from "../views/SuspenseView";
 
 const Home = observer(
   function HomeRenderer(props) {
@@ -20,6 +23,9 @@ const Home = observer(
     }
     const pastWithHonor = past.map(withHonorCB);
 
+    const next = nextMeetup(props.model.meetups, props.model.now)
+    const tripState = props.model.nextTripPromiseState;
+
     return (
       <>
         <HomeHeaderView
@@ -27,8 +33,12 @@ const Home = observer(
           streak={props.model.profile.streak}
           rep={totalHonor(props.model.meetups, props.model.now, props.model.profile.username)}
         />
+        {next && (tripState.data
+          ? <NextMeetupView meetup={next} trip={tripState.data[0]} now={props.model.now} />
+          : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} />}
+
       </>
     )
   }

@@ -1,5 +1,7 @@
+import { resolvePromise } from "./resolvePromise";
+import { searchTrips } from "./slService";
+import { nextMeetup } from "./utilities";
 // TODO:
-// - Add fields for promise states
 // - Fields for trips, like chosenTrip
 // - Methods to change model state
 
@@ -16,6 +18,8 @@ export const model = {
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
   currentPath: "/",
+
+  nextTripPromiseState: {},
 
   setCurrentPath(path) {
     this.currentPath = path;
@@ -41,5 +45,16 @@ export const model = {
 
     const meetup = this.meetups.find(isMeetupCB);
     meetup.reports = [...meetup.reports, { from: this.profile.username, about: username }];
+  },
+
+  planNextTrip() {
+    const next = nextMeetup(this.meetups, this.now);
+    if (!next) {
+      resolvePromise(null, this.nextTripPromiseState);
+      return;
+    }
+
+    // TODO: make sure homeStopId is not hardcoded and that other stops can be used
+    resolvePromise(searchTrips(this.profile.homeStopId, next.stopId, next.startTime), this.nextTripPromiseState)
   },
 };
