@@ -61,6 +61,15 @@ export const model = {
     meetup.reports = [...meetup.reports, { from: me, about: username }];
   },
 
+  recordDelay(meetupId, username, minutes) {
+    function isMeetupCB(meetup) {
+      return meetup.id === meetupId;
+    }
+
+    const meetup = this.meetups.find(isMeetupCB);
+    meetup.delays = { ...meetup.delays, [username]: minutes };
+  },
+
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
     if (!next) {
@@ -68,8 +77,18 @@ export const model = {
       return;
     }
 
+    const model = this;
+    const me = this.profile.username;
+
+    // When SL answers, save my delay on the meetup so the honor system can use it
+    function saveDelayACB(trips) {
+      if (trips.length > 0) model.recordDelay(next.id, me, trips[0].delay);
+      return trips;
+    }
+
     // TODO: make sure homeStopId is not hardcoded and that other stops can be used
-    resolvePromise(searchTrips(this.profile.homeStopId, next.stopId, next.startTime), this.nextTripPromiseState)
+    const tripsPromise = searchTrips(this.profile.homeStopId, next.stopId, next.startTime).then(saveDelayACB);
+    resolvePromise(tripsPromise, this.nextTripPromiseState);
   },
 
   setFriends(friends) {
