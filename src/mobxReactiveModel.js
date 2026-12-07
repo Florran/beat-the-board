@@ -22,10 +22,12 @@ hashChangedACB();
 window.myModel = reactiveModel; // TODO: remove this before prod
 
 // TODO: remove everything around mockData from this file before prod
-import { mockMeetups, mockProfile } from "./mockData";
+import { mockMeetups, mockProfile, mockFriends, mockFriendRequests } from "./mockData";
 reactiveModel.setProfile(mockProfile);
 reactiveModel.setMeetups(mockMeetups);
 
 // This should be called at start in prod but it relies on mockData right now
 // hence it needs to be called down here after the import
+reactiveModel.setFriends(mockFriends);
+reactiveModel.setFriendRequests(mockFriendRequests);
 reactiveModel.planNextTrip();

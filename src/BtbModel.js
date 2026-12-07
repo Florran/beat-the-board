@@ -57,4 +57,12 @@ export const model = {
     // TODO: make sure homeStopId is not hardcoded and that other stops can be used
     resolvePromise(searchTrips(this.profile.homeStopId, next.stopId, next.startTime), this.nextTripPromiseState)
   },
+
+  setFriends(friends) {
+    this.friends = friends;
+  },
+
+  setFriendRequests(requests) {
+    this.friendRequests = requests;
+  },
 };

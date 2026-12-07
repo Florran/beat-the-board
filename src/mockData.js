@@ -37,3 +37,24 @@ export const mockMeetups = [
     attendees: ["du", "Erik"],
     reports: [{ from: "Erik", about: "du" }], slDelayed: true },   // late, SL delay -> 0
 ];
+
+// Mock data, the user's "friends"
+export const mockFriends = [
+  { username: "Ash", friendCode: "AS-1027", rep: 97 },
+  { username: "Thermite", friendCode: "TH-4410", rep: 91 },
+  { username: "Mute", friendCode: "MU-3308", rep: 88 },
+  { username: "Valkyrie", friendCode: "VA-7731", rep: 84 },
+  { username: "Jäger", friendCode: "JA-2209", rep: 79 },
+  { username: "Sledge", friendCode: "SL-5512", rep: 73 },
+  { username: "Caveira", friendCode: "CA-6680", rep: 66 },
+  { username: "Thatcher", friendCode: "TC-1945", rep: 58 },
+  { username: "Doc", friendCode: "DO-0042", rep: 51 },
+  { username: "Tachanka", friendCode: "TA-1337", rep: 12 },
+];
+
+
+// Mock data, incoming friend requests
+export const mockFriendRequests = [
+  { username: "Bandit", friendCode: "BA-8020", rep: 71 },
+  { username: "Kapkan", friendCode: "KA-3141", rep: 45 },
+];
