@@ -8,6 +8,7 @@ import { Home } from "./HomePresenter";
 function createRouter(model) {
   return createHashRouter([
     { path: "/", element: <Home model={model} /> },
+    { path: "/meetup", element: <div>Meetup page</div> },
     { path: "/new", element: <div>New meetup</div> },
     { path: "/you", element: <div>You</div> }
   ]);

@@ -4,8 +4,13 @@ export function PastMeetupsView(props) {
   function meetupCardCB(meetup) {
     const sign = meetup.honor > 0 ? "+" : "";
 
+    function cardClickACB() {
+      props.onMeetupSelect(meetup.id);
+      window.location.hash = "#/meetup";
+    }
+
     return (
-      <div key={meetup.id} className="card between">
+      <div key={meetup.id} className="card between" onClick={cardClickACB}>
         <div>
           <div className="t2">{meetup.emoji} {meetup.title} @ {meetup.place}</div>
           <div className="sub">{formatDayTime(meetup.startTime)}</div>

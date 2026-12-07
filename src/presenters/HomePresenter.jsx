@@ -14,6 +14,11 @@ const Home = observer(
 
     function answerInviteACB(meetupId, answer) {
       props.model.answerInvite(meetupId, answer);
+
+    }
+
+    function meetupSelectACB(meetupId) {
+      props.model.setCurrentMeetupId(meetupId);
     }
 
     const invites = pendingInvites(props.model.meetups);
@@ -37,7 +42,7 @@ const Home = observer(
           ? <NextMeetupView meetup={next} trip={tripState.data[0]} now={props.model.now} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
-        {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} />}
+        {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} onMeetupSelect={meetupSelectACB} />}
 
       </>
     )

@@ -25,6 +25,10 @@ export const model = {
     this.currentPath = path;
   },
 
+  setCurrentMeetupId(id) {
+    this.currentMeetupId = id;
+  },
+
   setProfile(profile) {
     this.profile = profile;
   },
