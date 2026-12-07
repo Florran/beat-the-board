@@ -48,7 +48,17 @@ export const model = {
     }
 
     const meetup = this.meetups.find(isMeetupCB);
-    meetup.reports = [...meetup.reports, { from: this.profile.username, about: username }];
+
+    const me = this.profile.username;
+
+    function isSameReportCB(report) {
+      return report.from === me && report.about === username;
+    }
+
+    // Don't add the same report twice (e.g. if the button is clicked again)
+    if (meetup.reports.find(isSameReportCB)) return;
+
+    meetup.reports = [...meetup.reports, { from: me, about: username }];
   },
 
   planNextTrip() {
