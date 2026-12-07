@@ -11,7 +11,7 @@ const ME = "du";
 // Builds a meetup that already happened, with no reports and no SL delay.
 // Each test only overrides the properties it cares about.
 function makeMeetup(overrides) {
-  return { startTime: NOW - DAY, myAnswer: "join", reports: [], slDelayed: false, ...overrides };
+  return { startTime: NOW - DAY, myAnswer: "join", reports: [], delays: {}, ...overrides };
 }
 
 // Builds a report: `from` says that `about` was late
@@ -46,12 +46,17 @@ describe("honorChange", function honorChangeTestsCB() {
   });
 
   test("reported late but SL was delayed gives 0", function slExcuseCB() {
-    const meetup = makeMeetup({ reports: [report("Erik", ME)], slDelayed: true });
+    const meetup = makeMeetup({ reports: [report("Erik", ME)], delays: { [ME]: 8 } });
     expect(honorChange(meetup, NOW, ME)).toBe(0);
   });
 
+  test("someone else's SL delay doesn't excuse me", function otherUserDelayedCB() {
+    const meetup = makeMeetup({ reports: [report("Moa", ME)], delays: { Erik: 8 } });
+    expect(honorChange(meetup, NOW, ME)).toBe(-1);
+  });
+
   test("SL delayed but nobody reported still gives +1", function slDelayOnTimeCB() {
-    const meetup = makeMeetup({ slDelayed: true });
+    const meetup = makeMeetup({ delays: { [ME]: 8 } });
     expect(honorChange(meetup, NOW, ME)).toBe(1);
   });
 });
@@ -66,7 +71,7 @@ describe("totalHonor", function totalHonorTestsCB() {
       makeMeetup({}),                                                 // on time   -> +1
       makeMeetup({ reports: [report("Moa", "Erik")] }),               // not me    -> +1
       makeMeetup({ reports: [report("Moa", ME)] }),                   // late      -> -1
-      makeMeetup({ reports: [report("Erik", ME)], slDelayed: true }), // SL excuse -> 0
+      makeMeetup({ reports: [report("Erik", ME)], delays: { [ME]: 8 } }), // SL excuse -> 0
       makeMeetup({ startTime: NOW + DAY }),                           // future    -> 0
     ];
     expect(totalHonor(meetups, NOW, ME)).toBe(1);
