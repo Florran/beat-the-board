@@ -42,4 +42,12 @@ export const model = {
     const meetup = this.meetups.find(isMeetupCB);
     meetup.reports = [...meetup.reports, { from: this.profile.username, about: username }];
   },
+
+  setFriends(friends) {
+    this.friends = friends;
+  },
+
+  setFriendRequests(requests) {
+    this.friendRequests = requests;
+  },
 };
