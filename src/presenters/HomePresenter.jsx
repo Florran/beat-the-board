@@ -38,8 +38,8 @@ const Home = observer(
           streak={props.model.profile.streak}
           rep={totalHonor(props.model.meetups, props.model.now, props.model.profile.username)}
         />
-        {next && (tripState.data
-          ? <NextMeetupView meetup={next} trip={tripState.data[0]} now={props.model.now} />
+        {next && (tripState.data || !tripState.promise
+          ? <NextMeetupView meetup={next} trip={tripState.data && tripState.data[0]} now={props.model.now} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} onMeetupSelect={meetupSelectACB} />}

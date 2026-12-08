@@ -211,3 +211,35 @@ button {
   border-color: var(--ink);
   color: white;
 }
+
+/* Text, place and time fields in forms */
+.input {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.row .input {
+  flex: 1;
+}
+
+/* Big dark action button, like "Create & send invites" */
+.btn {
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--ink);
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
