@@ -33,7 +33,11 @@ const You = observer(
         }
 
         function copyFriendCodeACB() {
-            navigator.clipboard.writeText(props.model.profile.friendCode);
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(props.model.profile.friendCode).then(copiedACB);
+        }
+
+        function copiedACB() {
             props.model.setFriendCodeCopied(true);
         }
 

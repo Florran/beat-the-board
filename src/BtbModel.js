@@ -195,6 +195,7 @@ export const model = {
 
   setFriendSearchText(text) {
     this.friendSearchText = text;
+    this.addFriendMessage = null;
   },
 
   // Sends a friend request to the user matching the search text
@@ -224,6 +225,12 @@ export const model = {
     const sent = this.sentRequests.find(matchesSearchCB);
     if (sent) {
       this.addFriendMessage = { type: "error", text: "Request already sent to " + sent.username };
+      return;
+    }
+
+    const requester = this.friendRequests.find(matchesSearchCB);
+    if (requester) {
+      this.addFriendMessage = { type: "error", text: requester.username + " already sent you a request, accept it below" };
       return;
     }
 
