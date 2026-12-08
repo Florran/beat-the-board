@@ -83,3 +83,10 @@ export function isValidMeetupDraft(draft, now) {
   const start = meetupStartTime(draft.date, draft.time);
   return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now;
 }
+
+export function leaveText(departureIso, now) {
+  const minutes = Math.round((new Date(departureIso) - now) / 60000);
+  if (minutes <= 0) return { label: "Leave", value: "NOW" };
+  if (minutes < 60) return { label: "Leave in", value: minutes + " MIN" };
+  return { label: "Leave", value: formatDayTime(departureIso) };
+}

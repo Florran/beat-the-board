@@ -36,6 +36,10 @@ export const model = {
 
   nextTripPromiseState: {},
 
+  tick() {
+    this.now = Date.now();
+  },
+
   toggleUpcomingExpanded() {
     this.upcomingExpanded = !this.upcomingExpanded;
   },

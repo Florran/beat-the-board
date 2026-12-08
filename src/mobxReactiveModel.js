@@ -17,6 +17,11 @@ function hashChangedACB() {
 window.addEventListener("hashchange", hashChangedACB);
 hashChangedACB();
 
+function tickACB() {
+  reactiveModel.tick();
+}
+setInterval(tickACB, 30*1000)
+
 
 // Makes the model available in the browser console as "myModel"
 // used only as debugging
