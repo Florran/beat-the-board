@@ -23,3 +23,14 @@ export function nextMeetup(meetups, now) {
   function byStartCB(a, b) { return a.startTime - b.startTime; }
   return [...meetups].filter(isUpcomingJoinedCB).sort(byStartCB)[0];
 }
+export function matchingUsers(users, text, excludedUsernames) {
+  const search = text.trim().replace("@", "").toLowerCase();
+
+  function matchesCB(user) {
+    return search !== ""
+      && user.username.toLowerCase().startsWith(search)
+      && !excludedUsernames.includes(user.username);
+  }
+
+  return users.filter(matchesCB);
+}

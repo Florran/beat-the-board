@@ -11,6 +11,22 @@ export function AddFriendView(props) {
         if (evt.key === "Enter") props.onSend();
     }
 
+    function suggestionCB(user) {
+        function pickACB() {
+            props.onPick(user);
+        }
+
+        return (
+            <div key={user.username} className="between">
+                <div className="row">
+                    <div className="avatar">{user.username.slice(0, 2).toUpperCase()}</div>
+                    <div className="t2">{user.username}</div>
+                </div>
+                <button className="pill sm" onClick={pickACB}>Add</button>
+            </div>
+        );
+    }
+
     return (
         <div className="col">
             <div className="label">Add friend</div>
@@ -26,6 +42,7 @@ export function AddFriendView(props) {
                     />
                     <button className="pill sm on" onClick={sendACB}>Add</button>
                 </div>
+                {props.suggestions.map(suggestionCB)}
                 {props.message && (
                     <div className={props.message.type === "error" ? "sub error" : "sub success"}>
                         {props.message.text}

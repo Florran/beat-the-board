@@ -3,6 +3,7 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalHonor } from "../honor";
 import { AddFriendView } from "../views/AddFriendView";
+import { matchingUsers } from "../utilities";
 
 const You = observer(
     function YouRenderer(props) {
@@ -23,6 +24,18 @@ const You = observer(
         function sendFriendRequestACB() {
             props.model.sendFriendRequest();
         }
+
+        function pickSuggestionACB(user) {
+            props.model.setFriendSearchText(user.username);
+            props.model.sendFriendRequest();
+        }
+
+        function usernameCB(user) {
+            return user.username;
+        }
+
+        const excluded = [...props.model.friends, ...props.model.sentRequests].map(usernameCB);
+        const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded);
 
         const me = {
             username: props.model.profile.username,
@@ -45,6 +58,8 @@ const You = observer(
                     message={props.model.addFriendMessage}
                     onTextChange={friendSearchTextACB}
                     onSend={sendFriendRequestACB}
+                    suggestions={suggestions}
+                    onPick={pickSuggestionACB}
                 />
             </>
         );

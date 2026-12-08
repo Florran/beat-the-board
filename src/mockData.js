@@ -64,4 +64,8 @@ export const mockUsers = [
   { username: "Smoke", friendCode: "SM-6611", rep: 69 },
   { username: "Hibana", friendCode: "HI-2024", rep: 82 },
   { username: "Lesion", friendCode: "LE-4040", rep: 47 },
+  { username: "Sens", friendCode: "SE-5150", rep: 60 },
+  { username: "Solis", friendCode: "SO-7070", rep: 55 },
+  { username: "Skopós", friendCode: "SK-2525", rep: 63 },
+  { username: "Striker", friendCode: "ST-1001", rep: 49 },
 ];
