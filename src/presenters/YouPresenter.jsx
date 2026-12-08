@@ -4,6 +4,7 @@ import { FriendRankingView } from "../views/FriendRankingView";
 import { totalHonor } from "../honor";
 import { AddFriendView } from "../views/AddFriendView";
 import { matchingUsers } from "../utilities";
+import { FriendCodeView } from "../views/FriendCodeView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -30,6 +31,11 @@ const You = observer(
             props.model.sendFriendRequest();
         }
 
+        function copyFriendCodeACB() {
+            navigator.clipboard.writeText(props.model.profile.friendCode);
+            props.model.setFriendCodeCopied(true);
+        }
+
         function usernameCB(user) {
             return user.username;
         }
@@ -45,6 +51,11 @@ const You = observer(
 
         return (
             <>
+                <FriendCodeView
+                    code={props.model.profile.friendCode}
+                    copied={props.model.friendCodeCopied}
+                    onCopy={copyFriendCodeACB}
+                />
                 {props.model.friendRequests.length > 0 && (
                     <FriendRequestsView
                         requests={props.model.friendRequests}

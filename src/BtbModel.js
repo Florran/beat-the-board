@@ -16,6 +16,7 @@ export const model = {
   sentRequests: [],
   friendSearchText: "",
   addFriendMessage: null,
+  friendCodeCopied: false,
 
 
   meetups: [],
@@ -147,5 +148,9 @@ export const model = {
     this.sentRequests = [...this.sentRequests, user];
     this.friendSearchText = "";
     this.addFriendMessage = { type: "success", text: "Request sent to " + user.username };
+  },
+
+  setFriendCodeCopied(copied) {
+    this.friendCodeCopied = copied;
   },
 };
