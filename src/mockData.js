@@ -58,3 +58,10 @@ export const mockFriendRequests = [
   { username: "Bandit", friendCode: "BA-8020", rep: 71 },
   { username: "Kapkan", friendCode: "KA-3141", rep: 45 },
 ];
+
+// Mock data, users  in the app that are not friends yet
+export const mockUsers = [
+  { username: "Smoke", friendCode: "SM-6611", rep: 69 },
+  { username: "Hibana", friendCode: "HI-2024", rep: 82 },
+  { username: "Lesion", friendCode: "LE-4040", rep: 47 },
+];

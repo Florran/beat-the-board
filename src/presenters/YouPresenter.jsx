@@ -2,6 +2,7 @@ import { observer } from "mobx-react-lite";
 import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalHonor } from "../honor";
+import { AddFriendView } from "../views/AddFriendView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -13,6 +14,14 @@ const You = observer(
 
         function declineRequestACB(request) {
             props.model.declineRequest(request);
+        }
+
+        function friendSearchTextACB(text) {
+            props.model.setFriendSearchText(text);
+        }
+
+        function sendFriendRequestACB() {
+            props.model.sendFriendRequest();
         }
 
         const me = {
@@ -31,6 +40,12 @@ const You = observer(
                     />
                 )}
                 <FriendRankingView friends={[...props.model.friends, me]} />
+                <AddFriendView
+                    text={props.model.friendSearchText}
+                    message={props.model.addFriendMessage}
+                    onTextChange={friendSearchTextACB}
+                    onSend={sendFriendRequestACB}
+                />
             </>
         );
     }

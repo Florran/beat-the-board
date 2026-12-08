@@ -211,3 +211,19 @@ button {
   border-color: var(--ink);
   color: white;
 }
+
+.field {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font: inherit;
+}
+
+.error {
+  color: #dc2626;
+}
+
+.success {
+  color: #16a34a;
+}

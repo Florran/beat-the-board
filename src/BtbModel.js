@@ -12,6 +12,11 @@ export const model = {
   profile: null, // sub object like: {username, friendCode, streak, ...}
   friends: [],
   friendRequests: [],
+  allUsers: [],
+  sentRequests: [],
+  friendSearchText: "",
+  addFriendMessage: null,
+
 
   meetups: [],
   currentMeetupId: null,
@@ -93,5 +98,54 @@ export const model = {
       return r.username !== request.username;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
+  },
+
+  setAllUsers(users) {
+    this.allUsers = users;
+  },
+
+  setFriendSearchText(text) {
+    this.friendSearchText = text;
+  },
+
+  // Sends a friend request to the user matching the search text
+  sendFriendRequest() {
+    const search = this.friendSearchText.trim().replace("@", "").toLowerCase();
+
+    function matchesSearchCB(user) {
+      return user.username.toLowerCase() === search || user.friendCode.toLowerCase() === search;
+    }
+
+    if (!search) {
+      this.addFriendMessage = { type: "error", text: "Type a username or friend code" };
+      return;
+    }
+
+    if (matchesSearchCB(this.profile)) {
+      this.addFriendMessage = { type: "error", text: "That's your own code" };
+      return;
+    }
+
+    const friend = this.friends.find(matchesSearchCB);
+    if (friend) {
+      this.addFriendMessage = { type: "error", text: friend.username + " is already your friend" };
+      return;
+    }
+
+    const sent = this.sentRequests.find(matchesSearchCB);
+    if (sent) {
+      this.addFriendMessage = { type: "error", text: "Request already sent to " + sent.username };
+      return;
+    }
+
+    const user = this.allUsers.find(matchesSearchCB);
+    if (!user) {
+      this.addFriendMessage = { type: "error", text: "No user found with that name or code" };
+      return;
+    }
+
+    this.sentRequests = [...this.sentRequests, user];
+    this.friendSearchText = "";
+    this.addFriendMessage = { type: "success", text: "Request sent to " + user.username };
   },
 };
