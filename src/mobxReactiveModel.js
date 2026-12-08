@@ -1,6 +1,8 @@
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup } from "./utilities";
+import { connectToPersistence } from "./firestoreModel";
+import { mockUsers } from "./mockData";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -22,16 +24,16 @@ hashChangedACB();
 // used only as debugging
 window.myModel = reactiveModel; // TODO: remove this before prod
 
-// TODO: remove everything around mockData from this file before prod
-import { mockMeetups, mockProfile, mockFriends, mockFriendRequests, mockUsers } from "./mockData";
-reactiveModel.setProfile(mockProfile);
-reactiveModel.setMeetups(mockMeetups);
+// login and saving/reading the user's data in Firestore
+connectToPersistence(reactiveModel, reaction);
+
+// TODO: other users should come from Firestore, until then friend search uses mock users
 reactiveModel.setAllUsers(mockUsers);
 
-// This should be called at start in prod but it relies on mockData right now
-// hence it needs to be called down here after the import
-reactiveModel.setFriends(mockFriends);
-reactiveModel.setFriendRequests(mockFriendRequests);
+// When SL answers with a new trip, save my delay on the next meetup
+
+
+
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {
@@ -63,4 +65,3 @@ reaction(currentPathACB, newMeetupOpenedACB);
 
 // TODO: the trip (and the delay) is only fetched again when the next meetup changes.
 // It should also refresh every few minutes so the delay stays up to date.
-reactiveModel.planNextTrip();

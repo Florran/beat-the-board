@@ -83,3 +83,15 @@ export function isValidMeetupDraft(draft, now) {
   const start = meetupStartTime(draft.date, draft.time);
   return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now;
 }
+
+// the profile a new user starts with, made from their Google account
+export function makeProfile(user) {
+  const name = user.displayName || user.email || "user";
+  const username = name.split(" ")[0].split("@")[0];
+  const digits = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+  return {
+    username: username,
+    friendCode: username.slice(0, 2).toUpperCase() + "-" + digits,
+    streak: 0,
+  };
+}

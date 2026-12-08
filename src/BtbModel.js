@@ -12,8 +12,9 @@ function emptyMeetupDraft() {
 // - Methods to change model state
 
 export const model = {
-  user: undefined, // undefined until auth has been added, null == signed out
+  user: undefined, // undefined until Firebase knows if someone is logged in, null == signed out
   ready: false, // for persistence and remote updates etc
+  authError: null, // error from login or from reading the user's data
 
   profile: null, // sub object like: {username, friendCode, streak, ...}
   friends: [],
@@ -23,7 +24,6 @@ export const model = {
   friendSearchText: "",
   addFriendMessage: null,
   friendCodeCopied: false,
-
 
   meetups: [],
   currentMeetupId: null,
@@ -35,6 +35,34 @@ export const model = {
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
 
   nextTripPromiseState: {},
+
+  setUser(user) {
+    this.user = user;
+  },
+
+  setReady(ready) {
+    this.ready = ready;
+  },
+
+  setAuthError(error) {
+    this.authError = error;
+  },
+
+  // clears everything that belongs to the logged in user
+  resetUserData() {
+    this.profile = null;
+    this.friends = [];
+    this.friendRequests = [];
+    this.sentRequests = [];
+    this.friendSearchText = "";
+    this.addFriendMessage = null;
+    this.friendCodeCopied = false;
+    this.meetups = [];
+    this.currentMeetupId = null;
+    this.newMeetup = emptyMeetupDraft();
+    this.upcomingExpanded = false;
+    resolvePromise(null, this.nextTripPromiseState);
+  },
 
   toggleUpcomingExpanded() {
     this.upcomingExpanded = !this.upcomingExpanded;
@@ -110,7 +138,7 @@ export const model = {
       attendees: [me],
       invited: draft.invited,
       reports: [],
-      delays: {}, // used by the SL delay feature (PR #9)
+      delays: {}, // used by the SL delay feature
     };
 
     this.meetups = [...this.meetups, meetup];
@@ -125,18 +153,27 @@ export const model = {
     this.meetups = meetups;
   },
 
-  answerInvite(meetupId, answer) {
-    const meetup = this.meetups.find(m => m.id === meetupId)
-    meetup.myAnswer = answer;
+  // replaces the meetup with a changed copy instead of changing it
+  updateMeetup(meetupId, changes) {
+    function replaceMeetupCB(meetup) {
+      return meetup.id === meetupId ? { ...meetup, ...changes } : meetup;
+    }
+    this.meetups = this.meetups.map(replaceMeetupCB);
   },
 
-  reportLate(meetupId, username) {
+  findMeetup(meetupId) {
     function isMeetupCB(meetup) {
       return meetup.id === meetupId;
     }
+    return this.meetups.find(isMeetupCB);
+  },
 
-    const meetup = this.meetups.find(isMeetupCB);
+  answerInvite(meetupId, answer) {
+    this.updateMeetup(meetupId, { myAnswer: answer });
+  },
 
+  reportLate(meetupId, username) {
+    const meetup = this.findMeetup(meetupId);
     const me = this.profile.username;
 
     function isSameReportCB(report) {
@@ -146,29 +183,26 @@ export const model = {
     // Don't add the same report twice (e.g. if the button is clicked again)
     if (meetup.reports.find(isSameReportCB)) return;
 
-    meetup.reports = [...meetup.reports, { from: me, about: username }];
+    this.updateMeetup(meetupId, { reports: [...meetup.reports, { from: me, about: username }] });
   },
 
   recordDelay(meetupId, username, minutes) {
-    function isMeetupCB(meetup) {
-      return meetup.id === meetupId;
-    }
-
-    const meetup = this.meetups.find(isMeetupCB);
-    meetup.delays = { ...meetup.delays, [username]: minutes };
+    const meetup = this.findMeetup(meetupId);
+    this.updateMeetup(meetupId, { delays: { ...meetup.delays, [username]: minutes } });
   },
 
   // Saves my SL delay on the next meetup. Run by a reaction when a new trip arrives.
   saveNextTripDelay() {
     const trips = this.nextTripPromiseState.data;
     const next = nextMeetup(this.meetups, this.now);
-    if (!trips || trips.length === 0 || !next) return;
+    if (!trips || trips.length === 0 || !next || !this.profile) return;
     this.recordDelay(next.id, this.profile.username, trips[0].delay);
   },
 
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
-    if (!next || !next.stopId) {
+    // new users have no home stop yet
+    if (!next || !next.stopId || !this.profile || !this.profile.homeStopId) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
@@ -183,6 +217,10 @@ export const model = {
 
   setFriendRequests(requests) {
     this.friendRequests = requests;
+  },
+
+  setSentRequests(requests) {
+    this.sentRequests = requests;
   },
 
   acceptRequest(request) {
