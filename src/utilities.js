@@ -1,3 +1,25 @@
+const METRO_COLORS = {
+  "10": "blue",
+  "11": "blue",
+  "13": "red",
+  "14": "red",
+  "17": "green",
+  "18": "green",
+  "19": "green",
+};
+
+const MODE_COLORS = {
+  "Tåg": "pink",
+  "Spårvagn": "gray",
+  "Buss": "red",
+  "Båt": "teal",
+};
+
+export function lineColor(line) {
+  if (line.mode === "Tunnelbana") return METRO_COLORS[line.name] || "gray";
+  return MODE_COLORS[line.mode] || "gray";
+}
+
 export function pendingInvites(meetups) {
   return meetups.filter(m => m.myAnswer === null);
 }
@@ -9,9 +31,12 @@ export function pastMeetups(meetups, now) {
   return meetups.filter(isPastCB);
 }
 
+export function formatDay(ms) {
+  return new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
 export function formatDayTime(ms) {
-  const day = new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-  return day + " " + formatTime(ms);
+  return formatDay(ms) + " " + formatTime(ms);
 }
 
 export function formatTime(iso) {
@@ -88,5 +113,5 @@ export function leaveText(departureIso, now) {
   const minutes = Math.round((new Date(departureIso) - now) / 60000);
   if (minutes <= 0) return { label: "Leave", value: "NOW" };
   if (minutes < 60) return { label: "Leave in", value: minutes + " MIN" };
-  return { label: "Leave", value: formatDayTime(departureIso) };
+  return { label: "Leave " + formatDay(departureIso), value: formatTime(departureIso) };;
 }

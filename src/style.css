@@ -9,6 +9,14 @@
     /* TODO: look in to if the "logo" should change */
     --amber: #F5A524;   /* the brand square */
     --hero: radial-gradient(140% 120% at 0% 85%, #4A4A4D 0%, #1E1E20 38%, #050505 75%);
+
+    /* SL line colors, close to SL's own */
+    --sl-red: #E3242B;
+    --sl-green: #4BA946;
+    --sl-blue: #0074BF;
+    --sl-pink: #EC619F;
+    --sl-teal: #0E8A9A;
+    --sl-gray: #6B7280;
 }
 
 /* reset all paddings etc to make elements always have their true widths */
@@ -326,6 +334,8 @@ button {
 /* overlapping avatars */
 .stack {
   display: flex;
+  flex: none;
+  align-self: flex-start;
 }
 
 .stack .avatar + .avatar {
@@ -337,6 +347,9 @@ button {
   color: var(--ink);
   border-radius: 12px;
   padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .cap {
@@ -368,3 +381,22 @@ a.btn {
   justify-content: center;
   text-decoration: none;
 }
+
+.lineBadge {
+  min-width: 28px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: white;
+}
+
+.lineBadge.red { background: var(--sl-red); }
+.lineBadge.green { background: var(--sl-green); }
+.lineBadge.blue { background: var(--sl-blue); }
+.lineBadge.pink { background: var(--sl-pink); }
+.lineBadge.teal { background: var(--sl-teal); }
+.lineBadge.gray { background: var(--sl-gray); }
