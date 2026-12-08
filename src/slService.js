@@ -37,7 +37,12 @@ export function searchTrips(fromId, toId, arriveBy) {
 
     // Walking paths have no disassembledName so we filter those out
     function hasLineCB(leg) { return leg.transportation?.disassembledName; }
-    function lineCB(leg) { return leg.transportation.disassembledName; }
+    function lineCB(leg) {
+      return {
+        name: leg.transportation.disassembledName,
+        mode: leg.transportation.product.name,
+      };
+    }
 
     return {
       departure: first.departureTimeEstimated || first.departureTimePlanned,

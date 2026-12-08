@@ -1,29 +1,53 @@
-import { formatDayTime, formatTime } from "../utilities";
+import { formatDayTime, formatTime, leaveText, lineColor } from "../utilities";
+
+import { Fragment } from "react";
+
+
 
 export function NextMeetupView(props) {
+  const leave = props.trip && leaveText(props.trip.departure, props.now);
   return (
     <div className="col">
       <div className="label">Next meetup</div>
-      <div className="card col">
-        <div>
-          <div className="t2">{props.meetup.emoji} {props.meetup.title} @ {props.meetup.place}</div>
-          <div className="sub">{formatDayTime(props.meetup.startTime)}</div>
+      <div className="hero">
+        <div className="between">
+          <div>
+            <div className="t1">{props.meetup.emoji} {props.meetup.title} @ {props.meetup.place}</div>
+            <div className="sub">{formatDayTime(props.meetup.startTime)}</div>
+          </div>
+          <div className="stack">{props.meetup.attendees.map(avatarCB)}</div>
         </div>
         {props.trip && (
-          <>
-            <div className="between">
-              <span>Leave {formatTime(props.trip.departure)} </span>
-              <span>Arrive {formatTime(props.trip.arrival)}</span>
+          <div className="panel">
+            <div>
+              <div className="between cap">
+                <span>{leave.label}</span>
+                <span>Arrive</span>
+              </div>
+              <div className="between">
+                <span className="num">{leave.value}</span>
+                <span className="num2">{formatTime(props.trip.arrival)}</span>
+              </div>
             </div>
             <div className="row">{props.trip.lines.map(lineBadgeCB)}</div>
             {props.trip.delay > 0 && <div className="sub">⚠ Delayed {props.trip.delay} min</div>}
-          </>
+          </div>
         )}
+        <a className="btn light" href="#/meetup">Open meetup →</a>
       </div>
     </div>
   );
 
   function lineBadgeCB(line, index) {
-    return <span key={index} className="pill sm">{line}</span>;
+    return (
+      <Fragment key={index}>
+        {index > 0 && <span>→</span>}
+        <span className={"lineBadge " + lineColor(line)}>{line.name}</span>
+      </Fragment>
+    );
+  }
+
+  function avatarCB(name) {
+    return <div key={name} className="avatar">{name.slice(0, 2).toUpperCase()}</div>;
   }
 }
