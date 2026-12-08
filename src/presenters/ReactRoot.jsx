@@ -3,6 +3,8 @@ import { observer } from "mobx-react-lite";
 import { Nav } from "./NavPresenter";
 import { createHashRouter, RouterProvider } from "react-router-dom";
 import { Home } from "./HomePresenter";
+import { You } from "./YouPresenter";
+import { NewMeetup } from "./NewMeetupPresenter";
 
 // TODO:
 // - change static divs to actual custom components when they are available
@@ -10,8 +12,8 @@ function createRouter(model) {
   return createHashRouter([
     { path: "/", element: <Home model={model} /> },
     { path: "/meetup", element: <Meetup model={model} /> },
-    { path: "/new", element: <div>New meetup</div> },
-    { path: "/you", element: <div>You</div> }
+    { path: "/new", element: <NewMeetup model={model} /> },
+    { path: "/you", element: <You model={model} /> }
   ]);
 }
 
