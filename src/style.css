@@ -211,3 +211,40 @@ button {
   border-color: var(--ink);
   color: white;
 }
+/* Loading dots: slide in from the left, slow down in the middle,
+   speed up to the right and fade out, then start over */
+.loader {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 280px;
+  height: 14px;
+  overflow: hidden;
+}
+
+.loader .dot {
+  position: absolute;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0;
+  animation: slide-dot 3s infinite;
+}
+
+.loader .dot:nth-child(2) { animation-delay: 0.25s; }
+.loader .dot:nth-child(3) { animation-delay: 0.5s; }
+.loader .dot:nth-child(4) { animation-delay: 0.75s; }
+.loader .dot:nth-child(5) { animation-delay: 1s; }
+
+/* Strong ease-out on the way in, slow glide in the middle,
+   strong ease-in on the way out, then a short pause */
+@keyframes slide-dot {
+  0%   { left: 0%;   opacity: 0; animation-timing-function: cubic-bezier(0.05, 0.8, 0.2, 1); }
+  35%  { left: 40%;  opacity: 1; animation-timing-function: linear; }
+  55%  { left: 60%;  opacity: 1; animation-timing-function: cubic-bezier(0.8, 0, 0.95, 0.2); }
+  85%  { left: 100%; opacity: 0; }
+  100% { left: 100%; opacity: 0; }
+}
