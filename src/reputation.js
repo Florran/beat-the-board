@@ -1,4 +1,4 @@
-// honorChange: how much one meetup changes a user's honor.
+// reputationChange: how much one meetup changes a user's reputation.
 //
 // Cases:
 // 1. Meetup hasn't happened yet              -> 0
@@ -6,7 +6,7 @@
 // 3. Reported late (or didn't show up)       -> -1
 // 4. Meetup is over, nobody reported them    -> +1
 
-export function honorChange(meetup, now, username) {
+export function reputationChange(meetup, now, username) {
   function validReportCB(report) {
     return report.about === username;
   }
@@ -28,20 +28,20 @@ export function honorChange(meetup, now, username) {
   return 1;
 }
 
-// totalHonor: the user's total honor from all their meetups.
+// totalReputation: the user's total reputation from all their meetups.
 // Only meetups where myAnswer is "join" count.
 
-export function totalHonor(meetups, now, username) {
+export function totalReputation(meetups, now, username) {
   function isJoinedCB(meetup) {
     return meetup.myAnswer === "join"; // TODO: use user should use database
   }
 
-  function addHonorCB(sum, meetup) {
-    return sum + honorChange(meetup, now, username);
+  function addReputationCB(sum, meetup) {
+    return sum + reputationChange(meetup, now, username);
   }
 
   const joined = meetups.filter(isJoinedCB);
-  return joined.reduce(addHonorCB, 0);
+  return joined.reduce(addReputationCB, 0);
 
 
 
