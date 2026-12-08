@@ -23,7 +23,7 @@ export const model = {
   friendSearchText: "",
   addFriendMessage: null,
   friendCodeCopied: false,
-
+  friendToRemove: null,
 
   meetups: [],
   currentMeetupId: null,
@@ -265,5 +265,18 @@ export const model = {
       return u.username !== user.username;
     }
     this.sentRequests = this.sentRequests.filter(isOtherUserCB);
+  },
+
+  setFriendToRemove(username) {
+    this.friendToRemove = username;
+  },
+
+  // Removes a friend and closes the confirmation
+  removeFriend(username) {
+    function isOtherFriendCB(friend) {
+      return friend.username !== username;
+    }
+    this.friends = this.friends.filter(isOtherFriendCB);
+    this.friendToRemove = null;
   },
 };

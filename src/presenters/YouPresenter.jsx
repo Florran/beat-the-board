@@ -46,6 +46,18 @@ const You = observer(
             props.model.cancelSentRequest(user);
         }
 
+        function askRemoveFriendACB(friend) {
+            props.model.setFriendToRemove(friend.username);
+        }
+
+        function confirmRemoveFriendACB(friend) {
+            props.model.removeFriend(friend.username);
+        }
+
+        function cancelRemoveFriendACB() {
+            props.model.setFriendToRemove(null);
+        }
+
         function usernameCB(user) {
             return user.username;
         }
@@ -87,7 +99,13 @@ const You = observer(
                         onDecline={declineRequestACB}
                     />
                 )}
-                <FriendRankingView friends={[...props.model.friends, me]} />
+                <FriendRankingView
+                    friends={[...props.model.friends, me]}
+                    removing={props.model.friendToRemove}
+                    onRemove={askRemoveFriendACB}
+                    onConfirmRemove={confirmRemoveFriendACB}
+                    onCancelRemove={cancelRemoveFriendACB}
+                />
             </>
         );
     }

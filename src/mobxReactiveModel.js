@@ -26,7 +26,7 @@ window.myModel = reactiveModel; // TODO: remove this before prod
 import { mockMeetups, mockProfile, mockFriends, mockFriendRequests, mockUsers } from "./mockData";
 reactiveModel.setProfile(mockProfile);
 reactiveModel.setMeetups(mockMeetups);
-reactiveModel.setAllUsers(mockUsers);
+reactiveModel.setAllUsers([...mockFriends, ...mockFriendRequests, ...mockUsers]);
 
 // This should be called at start in prod but it relies on mockData right now
 // hence it needs to be called down here after the import
