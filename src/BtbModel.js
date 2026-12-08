@@ -96,4 +96,19 @@ export const model = {
   setFriendRequests(requests) {
     this.friendRequests = requests;
   },
+
+  acceptRequest(request) {
+    function isOtherRequestCB(r) {
+      return r.username !== request.username;
+    }
+    this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
+    this.friends = [...this.friends, request];
+  },
+
+  declineRequest(request) {
+    function isOtherRequestCB(r) {
+      return r.username !== request.username;
+    }
+    this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
+  },
 };
