@@ -32,6 +32,7 @@ export function upcomingMeetups(meetups, now) {
 export function nextMeetup(meetups, now) {
   return upcomingMeetups(meetups, now)[0];
 }
+
 export function matchingUsers(users, text, excludedUsernames) {
   const search = text.trim().replace("@", "").toLowerCase();
 

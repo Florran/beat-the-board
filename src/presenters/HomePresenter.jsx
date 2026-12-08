@@ -1,10 +1,9 @@
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { pendingInvites, pastMeetups } from "../utilities";
+import { pendingInvites, pastMeetups, upcomingMeetups } from "../utilities";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
 import { totalReputation, reputationChange } from "../reputation";
-import { nextMeetup, upcomingMeetups } from "../utilities";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
@@ -33,9 +32,10 @@ const Home = observer(
     }
     const pastWithReputation = past.map(withReputationCB);
 
-    const next = nextMeetup(props.model.meetups, props.model.now);
+    const allUpcoming = upcomingMeetups(props.model.meetups, props.model.now);
+    const next = allUpcoming[0];
     // Everything after the next meetup, which already has its own card
-    const upcoming = upcomingMeetups(props.model.meetups, props.model.now).slice(1);
+    const upcoming = allUpcoming.slice(1);
     const tripState = props.model.nextTripPromiseState;
 
     return (

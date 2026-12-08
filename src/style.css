@@ -212,6 +212,11 @@ button {
   color: white;
 }
 
+/* "Show all" / "Show less" under a list, as wide as its text instead of the whole column */
+.showMore {
+  align-self: flex-start;
+}
+
 .field {
   flex: 1;
   padding: 10px 14px;

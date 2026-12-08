@@ -99,7 +99,7 @@ export const model = {
     const me = this.profile.username;
     // TODO: let the user pick an SL stop, without stopId no trip can be planned
     const meetup = {
-      id: "m" + now,
+      id: crypto.randomUUID(), // unique even if several meetups are created in the same millisecond
       emoji: "📅",
       title: draft.title.trim(),
       place: draft.place.trim(),

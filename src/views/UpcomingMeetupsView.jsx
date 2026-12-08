@@ -24,7 +24,7 @@ export function UpcomingMeetupsView(props) {
       <div className="label">Upcoming</div>
       {shown.map(meetupCardCB)}
       {props.meetups.length > VISIBLE_COUNT && (
-        <button className="pill" onClick={toggleClickACB}>
+        <button className="pill showMore" onClick={toggleClickACB}>
           {props.expanded ? "Show less" : "Show all (" + props.meetups.length + ")"}
         </button>
       )}
