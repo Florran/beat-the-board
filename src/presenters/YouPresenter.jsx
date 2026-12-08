@@ -61,14 +61,6 @@ const You = observer(
                     copied={props.model.friendCodeCopied}
                     onCopy={copyFriendCodeACB}
                 />
-                {props.model.friendRequests.length > 0 && (
-                    <FriendRequestsView
-                        requests={props.model.friendRequests}
-                        onAccept={acceptRequestACB}
-                        onDecline={declineRequestACB}
-                    />
-                )}
-                <FriendRankingView friends={[...props.model.friends, me]} />
                 <AddFriendView
                     text={props.model.friendSearchText}
                     message={props.model.addFriendMessage}
@@ -83,6 +75,14 @@ const You = observer(
                         onCancel={cancelSentRequestACB}
                     />
                 )}
+                {props.model.friendRequests.length > 0 && (
+                    <FriendRequestsView
+                        requests={props.model.friendRequests}
+                        onAccept={acceptRequestACB}
+                        onDecline={declineRequestACB}
+                    />
+                )}
+                <FriendRankingView friends={[...props.model.friends, me]} />
             </>
         );
     }
