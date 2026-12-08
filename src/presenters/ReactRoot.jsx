@@ -7,6 +7,8 @@ import { You } from "./YouPresenter";
 import { NewMeetup } from "./NewMeetupPresenter";
 import { FriendProfile } from "./FriendProfilePresenter";
 import { Route } from "./RoutePresenter";
+import { GoogleAuth } from "./GoogleAuthPresenter";
+import { SuspenseView } from "../views/SuspenseView";
 
 // TODO:
 // - change static divs to actual custom components when they are available
@@ -23,12 +25,20 @@ function createRouter(model) {
 
 const ReactRoot = observer(
   function ReactRoot(props) {
+    // the app is only shown when logged in and the data is loaded
+    function appCB() {
+      if (!props.model.user) return null;
+      if (!props.model.ready) return <SuspenseView promise="loading" error={props.model.authError} />;
+      return <RouterProvider router={createRouter(props.model)} />;
+    }
+
     return (
       <div className="shell">
         <div className="shellMain">
-          <RouterProvider router={createRouter(props.model)} />
+          {appCB()}
+          <GoogleAuth model={props.model} />
         </div>
-        <Nav model={props.model} />
+        {props.model.ready && <Nav model={props.model} />}
       </div>
     )
   }
