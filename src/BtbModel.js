@@ -1,6 +1,12 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips } from "./slService";
-import { nextMeetup } from "./utilities";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft } from "./utilities";
+
+// An empty "New meetup" form
+function emptyMeetupDraft() {
+  return { title: "", place: "", day: "today", time: "18:00", invited: [] };
+}
+
 // TODO:
 // - Fields for trips, like chosenTrip
 // - Methods to change model state
@@ -15,6 +21,8 @@ export const model = {
 
   meetups: [],
   currentMeetupId: null,
+  // What the user has typed in the "New meetup" form so far
+  newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
   currentPath: "/",
@@ -27,6 +35,69 @@ export const model = {
 
   setCurrentMeetupId(id) {
     this.currentMeetupId = id;
+  },
+
+  setNewMeetupTitle(title) {
+    this.newMeetup = { ...this.newMeetup, title: title };
+  },
+
+  setNewMeetupPlace(place) {
+    this.newMeetup = { ...this.newMeetup, place: place };
+  },
+
+  setNewMeetupDay(day) {
+    this.newMeetup = { ...this.newMeetup, day: day };
+  },
+
+  setNewMeetupTime(time) {
+    this.newMeetup = { ...this.newMeetup, time: time };
+  },
+
+  // Adds the friend to the invite list, or removes them if already there
+  toggleNewMeetupInvite(username) {
+    function isOtherCB(name) {
+      return name !== username;
+    }
+
+    const invited = this.newMeetup.invited;
+    if (invited.includes(username)) {
+      this.newMeetup = { ...this.newMeetup, invited: invited.filter(isOtherCB) };
+    } else {
+      this.newMeetup = { ...this.newMeetup, invited: [...invited, username] };
+    }
+  },
+
+  resetNewMeetup() {
+    this.newMeetup = emptyMeetupDraft();
+  },
+
+  // Creates a meetup from the draft, adds it to meetups and clears the draft
+  createMeetup() {
+    const draft = this.newMeetup;
+    const now = Date.now();
+    if (!isValidMeetupDraft(draft, now)) {
+      throw new Error("meetup needs a title, a place and a start time in the future");
+    }
+
+    const me = this.profile.username;
+    // TODO: let the user pick an SL stop, without stopId no trip can be planned
+    const meetup = {
+      id: "m" + now,
+      emoji: "📅",
+      title: draft.title.trim(),
+      place: draft.place.trim(),
+      startTime: meetupStartTime(draft.day, draft.time, now),
+      host: me,
+      going: 1,
+      myAnswer: "join",
+      attendees: [me],
+      invited: draft.invited,
+      reports: [],
+      delays: {}, // used by the SL delay feature (PR #9)
+    };
+
+    this.meetups = [...this.meetups, meetup];
+    this.resetNewMeetup();
   },
 
   setProfile(profile) {
@@ -80,7 +151,7 @@ export const model = {
 
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
-    if (!next) {
+    if (!next || !next.stopId) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
