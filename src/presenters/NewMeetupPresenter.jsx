@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { isValidMeetupDraft, toDateInput } from "../utilities";
+import { isValidMeetupDraft, toDateInput, addDays } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -29,20 +29,19 @@ const NewMeetup = observer(
     }
 
     const draft = props.model.newMeetup;
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const now = Date.now();
 
     return (
       <NewMeetupView
         title={draft.title}
         place={draft.place}
         date={draft.date}
-        today={toDateInput(Date.now())}
-        tomorrow={toDateInput(tomorrow.getTime())}
+        today={toDateInput(now)}
+        tomorrow={toDateInput(addDays(now, 1))}
         time={draft.time}
         invited={draft.invited}
         friends={props.model.friends}
-        canCreate={isValidMeetupDraft(draft, Date.now())}
+        canCreate={isValidMeetupDraft(draft, now)}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
         onDateChange={dateChangeACB}

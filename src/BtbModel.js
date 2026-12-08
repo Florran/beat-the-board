@@ -49,6 +49,12 @@ export const model = {
     this.newMeetup = { ...this.newMeetup, date: date };
   },
 
+  // Moves the draft's date to today if it is in the past (e.g. the tab stayed open past midnight)
+  refreshNewMeetupDate() {
+    const today = toDateInput(Date.now());
+    if (this.newMeetup.date < today) this.setNewMeetupDate(today);
+  },
+
   setNewMeetupTime(time) {
     this.newMeetup = { ...this.newMeetup, time: time };
   },

@@ -51,6 +51,15 @@ function planTripACB() {
 }
 reaction(nextMeetupIdACB, planTripACB);
 
+// When the New meetup page is opened, make sure the draft's date isn't in the past
+function currentPathACB() {
+  return reactiveModel.currentPath;
+}
+function newMeetupOpenedACB(path) {
+  if (path === "/new") reactiveModel.refreshNewMeetupDate();
+}
+reaction(currentPathACB, newMeetupOpenedACB);
+
 // TODO: the trip (and the delay) is only fetched again when the next meetup changes.
 // It should also refresh every few minutes so the delay stays up to date.
 reactiveModel.planNextTrip();
