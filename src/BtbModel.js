@@ -153,4 +153,11 @@ export const model = {
   setFriendCodeCopied(copied) {
     this.friendCodeCopied = copied;
   },
+
+  cancelSentRequest(user) {
+    function isOtherUserCB(u) {
+      return u.username !== user.username;
+    }
+    this.sentRequests = this.sentRequests.filter(isOtherUserCB);
+  },
 };

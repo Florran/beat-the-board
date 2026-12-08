@@ -5,6 +5,7 @@ import { totalHonor } from "../honor";
 import { AddFriendView } from "../views/AddFriendView";
 import { matchingUsers } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
+import { SentRequestsView } from "../views/SentRequestsView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -34,6 +35,10 @@ const You = observer(
         function copyFriendCodeACB() {
             navigator.clipboard.writeText(props.model.profile.friendCode);
             props.model.setFriendCodeCopied(true);
+        }
+
+        function cancelSentRequestACB(user) {
+            props.model.cancelSentRequest(user);
         }
 
         function usernameCB(user) {
@@ -72,6 +77,12 @@ const You = observer(
                     suggestions={suggestions}
                     onPick={pickSuggestionACB}
                 />
+                {props.model.sentRequests.length > 0 && (
+                    <SentRequestsView
+                        sent={props.model.sentRequests}
+                        onCancel={cancelSentRequestACB}
+                    />
+                )}
             </>
         );
     }
