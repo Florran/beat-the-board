@@ -7,10 +7,13 @@ export function NewMeetupView(props) {
     props.onPlaceChange(event.target.value);
   }
   function todayClickACB() {
-    props.onDayChange("today");
+    props.onDateChange(props.today);
   }
   function tomorrowClickACB() {
-    props.onDayChange("tomorrow");
+    props.onDateChange(props.tomorrow);
+  }
+  function dateInputACB(event) {
+    props.onDateChange(event.target.value);
   }
   function timeInputACB(event) {
     props.onTimeChange(event.target.value);
@@ -53,8 +56,11 @@ export function NewMeetupView(props) {
       <div className="label">Where & when</div>
       <input className="input" placeholder="Café String, Mariatorget" value={props.place} onChange={placeInputACB} />
       <div className="row">
-        <button className={props.day === "today" ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>
-        <button className={props.day === "tomorrow" ? "pill on" : "pill"} onClick={tomorrowClickACB}>Tomorrow</button>
+        <button className={props.date === props.today ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>
+        <button className={props.date === props.tomorrow ? "pill on" : "pill"} onClick={tomorrowClickACB}>Tomorrow</button>
+      </div>
+      <div className="row">
+        <input className="input" type="date" min={props.today} value={props.date} onChange={dateInputACB} />
         <input className="input" type="time" value={props.time} onChange={timeInputACB} />
       </div>
 
