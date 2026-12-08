@@ -70,6 +70,14 @@ export const model = {
     meetup.delays = { ...meetup.delays, [username]: minutes };
   },
 
+  // Saves my SL delay on the next meetup. Run by a reaction when a new trip arrives.
+  saveNextTripDelay() {
+    const trips = this.nextTripPromiseState.data;
+    const next = nextMeetup(this.meetups, this.now);
+    if (!trips || trips.length === 0 || !next) return;
+    this.recordDelay(next.id, this.profile.username, trips[0].delay);
+  },
+
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
     if (!next) {
@@ -77,18 +85,8 @@ export const model = {
       return;
     }
 
-    const model = this;
-    const me = this.profile.username;
-
-    // When SL answers, save my delay on the meetup so the honor system can use it
-    function saveDelayACB(trips) {
-      if (trips.length > 0) model.recordDelay(next.id, me, trips[0].delay);
-      return trips;
-    }
-
     // TODO: make sure homeStopId is not hardcoded and that other stops can be used
-    const tripsPromise = searchTrips(this.profile.homeStopId, next.stopId, next.startTime).then(saveDelayACB);
-    resolvePromise(tripsPromise, this.nextTripPromiseState);
+    resolvePromise(searchTrips(this.profile.homeStopId, next.stopId, next.startTime), this.nextTripPromiseState);
   },
 
   setFriends(friends) {
