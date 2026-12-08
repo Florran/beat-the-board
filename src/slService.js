@@ -43,6 +43,7 @@ export function searchTrips(fromId, toId, arriveBy) {
       departure: first.departureTimeEstimated || first.departureTimePlanned,
       arrival: last.arrivalTimeEstimated || last.arrivalTimePlanned,
       lines: journey.legs.filter(hasLineCB).map(lineCB),
+      delay: delayMinutes(last.arrivalTimePlanned, last.arrivalTimeEstimated),
     }
   }
 }
@@ -59,4 +60,10 @@ function toSlDate(date) {
 
 function toSlTime(date) {
   return pad2(date.getHours()) + pad2(date.getMinutes());
+}
+
+// How many minutes later than planned the trip is. 0 if SL has no real-time data.
+function delayMinutes(planned, estimated) {
+  if (!estimated) return 0;
+  return Math.round((new Date(estimated) - new Date(planned)) / 60000);
 }

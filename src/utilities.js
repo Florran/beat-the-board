@@ -34,3 +34,18 @@ export function matchingUsers(users, text, excludedUsernames) {
 
   return users.filter(matchesCB);
 }
+
+// Turns "today"/"tomorrow" + "18:45" into a timestamp. Gives NaN if the time is empty.
+export function meetupStartTime(day, time, now) {
+  const parts = time.split(":");
+  const start = new Date(now);
+  if (day === "tomorrow") start.setDate(start.getDate() + 1);
+  start.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+  return start.getTime();
+}
+
+// True if the "New meetup" draft has a title, a place and a start time in the future
+export function isValidMeetupDraft(draft, now) {
+  const start = meetupStartTime(draft.day, draft.time, now);
+  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now;
+}

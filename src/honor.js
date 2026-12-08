@@ -17,7 +17,7 @@ export function honorChange(meetup, now, username) {
     return 0;
   }
 
-  if (myReports.length > 0 && meetup.slDelayed) { // TODO:fix so its for a singular person
+    if (myReports.length > 0 && meetup.delays[username] > 0) {
     return 0;
   }
 
@@ -42,4 +42,7 @@ export function totalHonor(meetups, now, username) {
 
   const joined = meetups.filter(isJoinedCB);
   return joined.reduce(addHonorCB, 0);
+
+
+
 }
