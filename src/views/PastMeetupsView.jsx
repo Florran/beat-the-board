@@ -2,7 +2,7 @@ import { formatDayTime } from "../utilities";
 
 export function PastMeetupsView(props) {
   function meetupCardCB(meetup) {
-    const sign = meetup.honor > 0 ? "+" : "";
+    const sign = meetup.reputation > 0 ? "+" : "";
 
     function cardClickACB() {
       props.onMeetupSelect(meetup.id);
@@ -15,7 +15,7 @@ export function PastMeetupsView(props) {
           <div className="t2">{meetup.emoji} {meetup.title} @ {meetup.place}</div>
           <div className="sub">{formatDayTime(meetup.startTime)}</div>
         </div>
-        <span className="pill sm">{sign}{meetup.honor} rep</span>
+        <span className="pill sm">{sign}{meetup.reputation} rep</span>
       </div>
     );
   }

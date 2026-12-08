@@ -3,7 +3,7 @@ import { HomeHeaderView } from "../views/HomeHeaderView";
 import { pendingInvites, pastMeetups } from "../utilities";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
-import { totalHonor, honorChange } from "../honor";
+import { totalReputation, reputationChange } from "../reputation";
 import { nextMeetup } from "../utilities"
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
@@ -23,10 +23,10 @@ const Home = observer(
 
     const invites = pendingInvites(props.model.meetups);
     const past = pastMeetups(props.model.meetups, props.model.now);
-    function withHonorCB(meetup) {
-      return { ...meetup, honor: honorChange(meetup, props.model.now, props.model.profile.username) };
+    function withReputationCB(meetup) {
+      return { ...meetup, reputation: reputationChange(meetup, props.model.now, props.model.profile.username) };
     }
-    const pastWithHonor = past.map(withHonorCB);
+    const pastWithReputation = past.map(withReputationCB);
 
     const next = nextMeetup(props.model.meetups, props.model.now)
     const tripState = props.model.nextTripPromiseState;
@@ -36,13 +36,13 @@ const Home = observer(
         <HomeHeaderView
           username={props.model.profile.username}
           streak={props.model.profile.streak}
-          rep={totalHonor(props.model.meetups, props.model.now, props.model.profile.username)}
+          rep={totalReputation(props.model.meetups, props.model.now, props.model.profile.username)}
         />
         {next && (tripState.data
           ? <NextMeetupView meetup={next} trip={tripState.data[0]} now={props.model.now} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
-        {past.length > 0 && <PastMeetupsView meetups={pastWithHonor} onMeetupSelect={meetupSelectACB} />}
+        {past.length > 0 && <PastMeetupsView meetups={pastWithReputation} onMeetupSelect={meetupSelectACB} />}
 
       </>
     )
