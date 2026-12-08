@@ -1,11 +1,11 @@
 import { describe, test, expect } from "vitest";
-import { honorChange, totalHonor } from "./honor.js";
+import { reputationChange, totalReputation } from "./reputation.js";
 
 // A fixed "now" so the tests give the same result every time they run
 const NOW = 1_000_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
 
-// The user whose honor we calculate in every test
+// The user whose reputation we calculate in every test
 const ME = "du";
 
 // Builds a meetup that already happened, with no reports and no SL delay.
@@ -19,54 +19,54 @@ function report(from, about) {
   return { from, about };
 }
 
-describe("honorChange", function honorChangeTestsCB() {
+describe("reputationChange", function reputationChangeTestsCB() {
   test("meetup that hasn't happened yet gives 0", function futureMeetupCB() {
     const meetup = makeMeetup({ startTime: NOW + DAY });
-    expect(honorChange(meetup, NOW, ME)).toBe(0);
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
   });
 
   test("on time (nobody reported) gives +1", function onTimeCB() {
     const meetup = makeMeetup({});
-    expect(honorChange(meetup, NOW, ME)).toBe(1);
+    expect(reputationChange(meetup, NOW, ME)).toBe(1);
   });
 
   test("reported late gives -1", function reportedLateCB() {
     const meetup = makeMeetup({ reports: [report("Moa", ME)] });
-    expect(honorChange(meetup, NOW, ME)).toBe(-1);
+    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
   });
 
   test("several reports still give -1", function severalReportsCB() {
     const meetup = makeMeetup({ reports: [report("Moa", ME), report("Erik", ME)] });
-    expect(honorChange(meetup, NOW, ME)).toBe(-1);
+    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
   });
 
   test("reports about someone else don't count", function otherUserReportedCB() {
     const meetup = makeMeetup({ reports: [report("Moa", "Erik")] });
-    expect(honorChange(meetup, NOW, ME)).toBe(1);
+    expect(reputationChange(meetup, NOW, ME)).toBe(1);
   });
 
   test("reported late but SL was delayed gives 0", function slExcuseCB() {
     const meetup = makeMeetup({ reports: [report("Erik", ME)], delays: { [ME]: 8 } });
-    expect(honorChange(meetup, NOW, ME)).toBe(0);
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
   });
 
   test("someone else's SL delay doesn't excuse me", function otherUserDelayedCB() {
     const meetup = makeMeetup({ reports: [report("Moa", ME)], delays: { Erik: 8 } });
-    expect(honorChange(meetup, NOW, ME)).toBe(-1);
+    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
   });
 
   test("SL delayed but nobody reported still gives +1", function slDelayOnTimeCB() {
     const meetup = makeMeetup({ delays: { [ME]: 8 } });
-    expect(honorChange(meetup, NOW, ME)).toBe(1);
+    expect(reputationChange(meetup, NOW, ME)).toBe(1);
   });
 });
 
-describe("totalHonor", function totalHonorTestsCB() {
+describe("totalReputation", function totalReputationTestsCB() {
   test("no meetups gives 0", function emptyListCB() {
-    expect(totalHonor([], NOW, ME)).toBe(0);
+    expect(totalReputation([], NOW, ME)).toBe(0);
   });
 
-  test("adds up honor from joined meetups", function sumJoinedCB() {
+  test("adds up reputation from joined meetups", function sumJoinedCB() {
     const meetups = [
       makeMeetup({}),                                                 // on time   -> +1
       makeMeetup({ reports: [report("Moa", "Erik")] }),               // not me    -> +1
@@ -74,7 +74,7 @@ describe("totalHonor", function totalHonorTestsCB() {
       makeMeetup({ reports: [report("Erik", ME)], delays: { [ME]: 8 } }), // SL excuse -> 0
       makeMeetup({ startTime: NOW + DAY }),                           // future    -> 0
     ];
-    expect(totalHonor(meetups, NOW, ME)).toBe(1);
+    expect(totalReputation(meetups, NOW, ME)).toBe(1);
   });
 
   test("meetups not joined don't count", function notJoinedCB() {
@@ -83,6 +83,6 @@ describe("totalHonor", function totalHonorTestsCB() {
       makeMeetup({ myAnswer: "cant", reports: [report("Moa", ME)] }),
       makeMeetup({ myAnswer: null }),
     ];
-    expect(totalHonor(meetups, NOW, ME)).toBe(0);
+    expect(totalReputation(meetups, NOW, ME)).toBe(0);
   });
 });

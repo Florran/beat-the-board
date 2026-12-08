@@ -1,8 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
-import { totalHonor } from "../honor";
-
+import { totalReputation } from "../reputation";
 const You = observer(
     function YouRenderer(props) {
         if (!props.model.profile) return null;
@@ -17,7 +16,7 @@ const You = observer(
 
         const me = {
             username: props.model.profile.username,
-            rep: totalHonor(props.model.meetups, props.model.now, props.model.profile.username),
+            rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
             isMe: true,
         };
 

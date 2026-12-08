@@ -23,7 +23,7 @@ export const mockMeetups = [
     stopId: "9091001000009204" // Tekniska högskolan
   },
 
-  // Past meetups, for testing honorChange
+  // Past meetups, for testing reputationChange
   { id: "m3", emoji: "☕", title: "Fika", place: "Söder",
     startTime: Date.now() - 1 * DAY, host: "Moa", going: 2, myAnswer: "join",
     attendees: ["du", "Moa"],
