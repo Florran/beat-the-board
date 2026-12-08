@@ -26,8 +26,13 @@ export const model = {
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
   currentPath: "/",
+  upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
 
   nextTripPromiseState: {},
+
+  toggleUpcomingExpanded() {
+    this.upcomingExpanded = !this.upcomingExpanded;
+  },
 
   setCurrentPath(path) {
     this.currentPath = path;
