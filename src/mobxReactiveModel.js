@@ -1,5 +1,6 @@
 import { model } from "./BtbModel";
-import { observable, configure } from "mobx";
+import { observable, configure, reaction } from "mobx";
+import { nextMeetup } from "./utilities";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -30,4 +31,15 @@ reactiveModel.setMeetups(mockMeetups);
 // hence it needs to be called down here after the import
 reactiveModel.setFriends(mockFriends);
 reactiveModel.setFriendRequests(mockFriendRequests);
+
+// When the next meetup changes (e.g. a new one is created), plan a new trip for it
+function nextMeetupIdACB() {
+  const next = nextMeetup(reactiveModel.meetups, reactiveModel.now);
+  return next ? next.id : null;
+}
+function planTripACB() {
+  reactiveModel.planNextTrip();
+}
+reaction(nextMeetupIdACB, planTripACB);
+
 reactiveModel.planNextTrip();
