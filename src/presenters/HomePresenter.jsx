@@ -31,11 +31,6 @@ const Home = observer(
     const next = nextMeetup(props.model.meetups, props.model.now)
     const tripState = props.model.nextTripPromiseState;
 
-    // Show only the loading dots until the next trip has loaded (or failed)
-    if (next && !tripState.data && !tripState.error) {
-      return <SuspenseView promise={tripState.promise} error={tripState.error} />;
-    }
-
     return (
       <>
         <HomeHeaderView
