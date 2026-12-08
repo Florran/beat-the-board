@@ -1,7 +1,13 @@
 import { observer } from "mobx-react-lite";
 import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
+
 import { totalReputation } from "../reputation";
+import { AddFriendView } from "../views/AddFriendView";
+import { matchingUsers } from "../utilities";
+import { FriendCodeView } from "../views/FriendCodeView";
+import { SentRequestsView } from "../views/SentRequestsView";
+
 const You = observer(
     function YouRenderer(props) {
         if (!props.model.profile) return null;
@@ -14,6 +20,39 @@ const You = observer(
             props.model.declineRequest(request);
         }
 
+        function friendSearchTextACB(text) {
+            props.model.setFriendSearchText(text);
+        }
+
+        function sendFriendRequestACB() {
+            props.model.sendFriendRequest();
+        }
+
+        function pickSuggestionACB(user) {
+            props.model.setFriendSearchText(user.username);
+            props.model.sendFriendRequest();
+        }
+
+        function copyFriendCodeACB() {
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(props.model.profile.friendCode).then(copiedACB);
+        }
+
+        function copiedACB() {
+            props.model.setFriendCodeCopied(true);
+        }
+
+        function cancelSentRequestACB(user) {
+            props.model.cancelSentRequest(user);
+        }
+
+        function usernameCB(user) {
+            return user.username;
+        }
+
+        const excluded = [...props.model.friends, ...props.model.sentRequests].map(usernameCB);
+        const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded);
+
         const me = {
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
@@ -22,6 +61,25 @@ const You = observer(
 
         return (
             <>
+                <FriendCodeView
+                    code={props.model.profile.friendCode}
+                    copied={props.model.friendCodeCopied}
+                    onCopy={copyFriendCodeACB}
+                />
+                <AddFriendView
+                    text={props.model.friendSearchText}
+                    message={props.model.addFriendMessage}
+                    onTextChange={friendSearchTextACB}
+                    onSend={sendFriendRequestACB}
+                    suggestions={suggestions}
+                    onPick={pickSuggestionACB}
+                />
+                {props.model.sentRequests.length > 0 && (
+                    <SentRequestsView
+                        sent={props.model.sentRequests}
+                        onCancel={cancelSentRequestACB}
+                    />
+                )}
                 {props.model.friendRequests.length > 0 && (
                     <FriendRequestsView
                         requests={props.model.friendRequests}

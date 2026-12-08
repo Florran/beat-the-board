@@ -1,10 +1,10 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft } from "./utilities";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
-  return { title: "", place: "", day: "today", time: "18:00", invited: [] };
+  return { title: "", place: "", date: toDateInput(Date.now()), time: "18:00", invited: [] };
 }
 
 // TODO:
@@ -18,6 +18,12 @@ export const model = {
   profile: null, // sub object like: {username, friendCode, streak, ...}
   friends: [],
   friendRequests: [],
+  allUsers: [],
+  sentRequests: [],
+  friendSearchText: "",
+  addFriendMessage: null,
+  friendCodeCopied: false,
+
 
   meetups: [],
   currentMeetupId: null,
@@ -50,8 +56,14 @@ export const model = {
     this.newMeetup = { ...this.newMeetup, place: place };
   },
 
-  setNewMeetupDay(day) {
-    this.newMeetup = { ...this.newMeetup, day: day };
+  setNewMeetupDate(date) {
+    this.newMeetup = { ...this.newMeetup, date: date };
+  },
+
+  // Moves the draft's date to today if it is in the past (e.g. the tab stayed open past midnight)
+  refreshNewMeetupDate() {
+    const today = toDateInput(Date.now());
+    if (this.newMeetup.date < today) this.setNewMeetupDate(today);
   },
 
   setNewMeetupTime(time) {
@@ -91,7 +103,7 @@ export const model = {
       emoji: "📅",
       title: draft.title.trim(),
       place: draft.place.trim(),
-      startTime: meetupStartTime(draft.day, draft.time, now),
+      startTime: meetupStartTime(draft.date, draft.time),
       host: me,
       going: 1,
       myAnswer: "join",
@@ -186,5 +198,72 @@ export const model = {
       return r.username !== request.username;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
+  },
+
+  setAllUsers(users) {
+    this.allUsers = users;
+  },
+
+  setFriendSearchText(text) {
+    this.friendSearchText = text;
+    this.addFriendMessage = null;
+  },
+
+  // Sends a friend request to the user matching the search text
+  sendFriendRequest() {
+    const search = this.friendSearchText.trim().replace("@", "").toLowerCase();
+
+    function matchesSearchCB(user) {
+      return user.username.toLowerCase() === search || user.friendCode.toLowerCase() === search;
+    }
+
+    if (!search) {
+      this.addFriendMessage = { type: "error", text: "Type a username or friend code" };
+      return;
+    }
+
+    if (matchesSearchCB(this.profile)) {
+      this.addFriendMessage = { type: "error", text: "That's your own code" };
+      return;
+    }
+
+    const friend = this.friends.find(matchesSearchCB);
+    if (friend) {
+      this.addFriendMessage = { type: "error", text: friend.username + " is already your friend" };
+      return;
+    }
+
+    const sent = this.sentRequests.find(matchesSearchCB);
+    if (sent) {
+      this.addFriendMessage = { type: "error", text: "Request already sent to " + sent.username };
+      return;
+    }
+
+    const requester = this.friendRequests.find(matchesSearchCB);
+    if (requester) {
+      this.addFriendMessage = { type: "error", text: requester.username + " already sent you a request, accept it below" };
+      return;
+    }
+
+    const user = this.allUsers.find(matchesSearchCB);
+    if (!user) {
+      this.addFriendMessage = { type: "error", text: "No user found with that name or code" };
+      return;
+    }
+
+    this.sentRequests = [...this.sentRequests, user];
+    this.friendSearchText = "";
+    this.addFriendMessage = { type: "success", text: "Request sent to " + user.username };
+  },
+
+  setFriendCodeCopied(copied) {
+    this.friendCodeCopied = copied;
+  },
+
+  cancelSentRequest(user) {
+    function isOtherUserCB(u) {
+      return u.username !== user.username;
+    }
+    this.sentRequests = this.sentRequests.filter(isOtherUserCB);
   },
 };
