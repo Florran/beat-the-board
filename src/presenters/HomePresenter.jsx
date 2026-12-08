@@ -1,12 +1,12 @@
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { pendingInvites, pastMeetups } from "../utilities";
+import { pendingInvites, pastMeetups, upcomingMeetups } from "../utilities";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
 import { totalReputation, reputationChange } from "../reputation";
-import { nextMeetup } from "../utilities"
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
+import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
 
 const Home = observer(
   function HomeRenderer(props) {
@@ -21,6 +21,10 @@ const Home = observer(
       props.model.setCurrentMeetupId(meetupId);
     }
 
+    function toggleExpandedACB() {
+      props.model.toggleUpcomingExpanded();
+    }
+
     const invites = pendingInvites(props.model.meetups);
     const past = pastMeetups(props.model.meetups, props.model.now);
     function withReputationCB(meetup) {
@@ -28,7 +32,10 @@ const Home = observer(
     }
     const pastWithReputation = past.map(withReputationCB);
 
-    const next = nextMeetup(props.model.meetups, props.model.now)
+    const allUpcoming = upcomingMeetups(props.model.meetups, props.model.now);
+    const next = allUpcoming[0];
+    // Everything after the next meetup, which already has its own card
+    const upcoming = allUpcoming.slice(1);
     const tripState = props.model.nextTripPromiseState;
 
     return (
@@ -42,6 +49,13 @@ const Home = observer(
           ? <NextMeetupView meetup={next} trip={tripState.data && tripState.data[0]} now={props.model.now} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
+        {upcoming.length > 0 && (
+          <UpcomingMeetupsView
+            meetups={upcoming}
+            expanded={props.model.upcomingExpanded}
+            onToggleExpanded={toggleExpandedACB}
+          />
+        )}
         {past.length > 0 && <PastMeetupsView meetups={pastWithReputation} onMeetupSelect={meetupSelectACB} />}
 
       </>

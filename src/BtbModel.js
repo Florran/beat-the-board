@@ -32,8 +32,13 @@ export const model = {
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
   currentPath: "/",
+  upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
 
   nextTripPromiseState: {},
+
+  toggleUpcomingExpanded() {
+    this.upcomingExpanded = !this.upcomingExpanded;
+  },
 
   setCurrentPath(path) {
     this.currentPath = path;
@@ -94,7 +99,7 @@ export const model = {
     const me = this.profile.username;
     // TODO: let the user pick an SL stop, without stopId no trip can be planned
     const meetup = {
-      id: "m" + now,
+      id: crypto.randomUUID(), // unique even if several meetups are created in the same millisecond
       emoji: "📅",
       title: draft.title.trim(),
       place: draft.place.trim(),

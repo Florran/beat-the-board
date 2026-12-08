@@ -10,7 +10,7 @@ export function pastMeetups(meetups, now) {
 }
 
 export function formatDayTime(ms) {
-  const day = new Date(ms).toLocaleDateString("en-GB", { weekday: "short" });
+  const day = new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   return day + " " + formatTime(ms);
 }
 
@@ -18,11 +18,21 @@ export function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export function nextMeetup(meetups, now) {
-  function isUpcomingJoinedCB(m) { return m.startTime > now && m.myAnswer === "join"; }
-  function byStartCB(a, b) { return a.startTime - b.startTime; }
-  return [...meetups].filter(isUpcomingJoinedCB).sort(byStartCB)[0];
+// All joined meetups that haven't happened yet, soonest first
+export function upcomingMeetups(meetups, now) {
+  function isUpcomingJoinedCB(meetup) {
+    return meetup.startTime > now && meetup.myAnswer === "join";
+  }
+  function byStartCB(a, b) {
+    return a.startTime - b.startTime;
+  }
+  return meetups.filter(isUpcomingJoinedCB).sort(byStartCB);
 }
+
+export function nextMeetup(meetups, now) {
+  return upcomingMeetups(meetups, now)[0];
+}
+
 export function matchingUsers(users, text, excludedUsernames) {
   const search = text.trim().replace("@", "").toLowerCase();
 
