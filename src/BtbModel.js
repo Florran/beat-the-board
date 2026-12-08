@@ -24,6 +24,7 @@ export const model = {
   addFriendMessage: null,
   friendCodeCopied: false,
   friendToRemove: null,
+  currentFriendUsername: null,
 
   meetups: [],
   currentMeetupId: null,
@@ -281,6 +282,11 @@ export const model = {
       return friend.username !== username;
     }
     this.friends = this.friends.filter(isOtherFriendCB);
+    this.friendToRemove = null;
+  },
+
+  setCurrentFriend(username) {
+    this.currentFriendUsername = username;
     this.friendToRemove = null;
   },
 };
