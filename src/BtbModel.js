@@ -1,10 +1,10 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft } from "./utilities";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
-  return { title: "", place: "", day: "today", time: "18:00", invited: [] };
+  return { title: "", place: "", date: toDateInput(Date.now()), time: "18:00", invited: [] };
 }
 
 // TODO:
@@ -45,8 +45,8 @@ export const model = {
     this.newMeetup = { ...this.newMeetup, place: place };
   },
 
-  setNewMeetupDay(day) {
-    this.newMeetup = { ...this.newMeetup, day: day };
+  setNewMeetupDate(date) {
+    this.newMeetup = { ...this.newMeetup, date: date };
   },
 
   setNewMeetupTime(time) {
@@ -86,7 +86,7 @@ export const model = {
       emoji: "📅",
       title: draft.title.trim(),
       place: draft.place.trim(),
-      startTime: meetupStartTime(draft.day, draft.time, now),
+      startTime: meetupStartTime(draft.date, draft.time),
       host: me,
       going: 1,
       myAnswer: "join",

@@ -24,17 +24,21 @@ export function nextMeetup(meetups, now) {
   return [...meetups].filter(isUpcomingJoinedCB).sort(byStartCB)[0];
 }
 
-// Turns "today"/"tomorrow" + "18:45" into a timestamp. Gives NaN if the time is empty.
-export function meetupStartTime(day, time, now) {
-  const parts = time.split(":");
-  const start = new Date(now);
-  if (day === "tomorrow") start.setDate(start.getDate() + 1);
-  start.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
-  return start.getTime();
+// Turns a timestamp into "YYYY-MM-DD" (local time), the format <input type="date"> uses
+export function toDateInput(ms) {
+  const date = new Date(ms);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return date.getFullYear() + "-" + month + "-" + day;
+}
+
+// Turns "2026-12-08" + "18:45" into a timestamp. Gives NaN if the date or time is empty.
+export function meetupStartTime(date, time) {
+  return new Date(date + "T" + time).getTime();
 }
 
 // True if the "New meetup" draft has a title, a place and a start time in the future
 export function isValidMeetupDraft(draft, now) {
-  const start = meetupStartTime(draft.day, draft.time, now);
+  const start = meetupStartTime(draft.date, draft.time);
   return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now;
 }
