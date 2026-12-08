@@ -16,6 +16,7 @@ export function NextMeetupView(props) {
               <span>Arrive {formatTime(props.trip.arrival)}</span>
             </div>
             <div className="row">{props.trip.lines.map(lineBadgeCB)}</div>
+            {props.trip.delay > 0 && <div className="sub">⚠ Delayed {props.trip.delay} min</div>}
           </>
         )}
       </div>

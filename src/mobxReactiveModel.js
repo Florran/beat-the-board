@@ -32,6 +32,15 @@ reactiveModel.setMeetups(mockMeetups);
 reactiveModel.setFriends(mockFriends);
 reactiveModel.setFriendRequests(mockFriendRequests);
 
+// When SL answers with a new trip, save my delay on the next meetup
+function nextTripDataACB() {
+  return reactiveModel.nextTripPromiseState.data;
+}
+function saveDelayACB() {
+  reactiveModel.saveNextTripDelay();
+}
+reaction(nextTripDataACB, saveDelayACB);
+
 // When the next meetup changes (e.g. a new one is created), plan a new trip for it
 function nextMeetupIdACB() {
   const next = nextMeetup(reactiveModel.meetups, reactiveModel.now);
@@ -42,4 +51,6 @@ function planTripACB() {
 }
 reaction(nextMeetupIdACB, planTripACB);
 
+// TODO: the trip (and the delay) is only fetched again when the next meetup changes.
+// It should also refresh every few minutes so the delay stays up to date.
 reactiveModel.planNextTrip();
