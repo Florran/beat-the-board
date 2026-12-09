@@ -1,3 +1,5 @@
+import { MeetupIconView } from "./MeetupIconView";
+
 export function MeetupResultsView(props) {
   function attendeeRowCB(name) {
     function lateClickACB() {
@@ -17,7 +19,7 @@ export function MeetupResultsView(props) {
   return (
     <div className="col">
       <a href="#/" className="sub">← Home</a>
-      <div className="t2">{props.meetup.emoji} {props.meetup.title} @ {props.meetup.place}</div>
+      <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
       <div className="label">Results</div>
       <div className="card col">
         {props.meetup.attendees.map(attendeeRowCB)}

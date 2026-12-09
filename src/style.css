@@ -8,6 +8,8 @@
     --me: #0EA5E9;      /* the blue "you" avatar */
     /* TODO: look in to if the "logo" should change */
     --amber: #F5A524;   /* the brand square */
+    --star: #FFE100;    /* reputation star icon */
+    --flame: #FCA103;   /* streak flame icon */
     --hero: radial-gradient(140% 120% at 0% 85%, #4A4A4D 0%, #1E1E20 38%, #050505 75%);
 
     /* SL line colors, close to SL's own */
@@ -32,6 +34,11 @@ body {
     font-family: "Inter", system-ui, sans-serif;
     font-size: 14px;
     line-height: 1.35;
+}
+
+.lucide {
+  vertical-align: middle;
+  flex-shrink: 0;
 }
 
 .shell {
@@ -72,7 +79,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 2px;
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
@@ -85,8 +92,7 @@ body {
 }
 
 .tabIcon {
-  font-size: 10px;
-  line-height: 1;
+  display: flex;
 }
 
 .plus {
@@ -481,4 +487,14 @@ a.btn {
     .newLabel {
       display: inline;
     }
+}
+
+/* icon colors */
+.star {
+  color: var(--star);
+  fill: var(--star);
+}
+
+.flame {
+  color: var(--flame);
 }

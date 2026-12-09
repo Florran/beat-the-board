@@ -17,6 +17,7 @@
     },
     "dependencies": {
         "firebase": "latest",
+        "lucide-react": "^1.89.0",
         "mobx": "latest",
         "mobx-react-lite": "latest",
         "react": "latest",

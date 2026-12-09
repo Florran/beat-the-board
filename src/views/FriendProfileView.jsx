@@ -1,3 +1,5 @@
+import { Star } from "lucide-react";
+
 export function FriendProfileView(props) {
     function removeACB() {
         props.onRemove();
@@ -37,7 +39,7 @@ export function FriendProfileView(props) {
             </div>
             <div className="card between">
                 <div className="sub">Reputation</div>
-                <span className="pill sm">⭐ {props.friend.rep}</span>
+                <span className="pill sm"><Star size={14} className="star" /> {props.friend.rep}</span>
             </div>
             {props.confirmingRemove ? (
                 <div className="card between">

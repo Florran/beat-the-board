@@ -1,4 +1,5 @@
 import { formatDayTime } from "../utilities";
+import { MeetupIconView } from "./MeetupIconView";
 
 // How many upcoming meetups are shown before the list is expanded
 const VISIBLE_COUNT = 3;
@@ -11,7 +12,7 @@ export function UpcomingMeetupsView(props) {
   function meetupCardCB(meetup) {
     return (
       <div key={meetup.id} className="card">
-        <div className="t2">{meetup.emoji} {meetup.title} @ {meetup.place}</div>
+        <div className="t2"><MeetupIconView icon={meetup.icon} /> {meetup.title} @ {meetup.place}</div>
         <div className="sub">{formatDayTime(meetup.startTime)}</div>
       </div>
     );
