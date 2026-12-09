@@ -1,3 +1,5 @@
+import { Star } from "lucide-react";
+
 export function FriendRankingView(props) {
     function friendRowCB(friend) {
         function selectACB() {
@@ -15,7 +17,7 @@ export function FriendRankingView(props) {
                     </div>
                     <div className="t2">{friend.isMe ? "You" : friend.username}</div>
                 </div>
-                <span className="pill sm">⭐ {friend.rep}</span>
+                <span className="pill sm"><Star size={14} className="star" /> {friend.rep}</span>
             </div>
         );
     }
