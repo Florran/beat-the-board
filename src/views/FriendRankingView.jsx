@@ -17,7 +17,7 @@ export function FriendRankingView(props) {
                     </div>
                     <div className="t2">{friend.isMe ? "You" : friend.username}</div>
                 </div>
-                <span className="pill sm"><Star size={14} className="star" /> {friend.rep}</span>
+                <span className="pill sm repPill"><Star size={14} className="star" /> {friend.rep}</span>
             </div>
         );
     }

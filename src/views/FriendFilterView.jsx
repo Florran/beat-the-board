@@ -12,19 +12,21 @@ export function FriendFilterView(props) {
     }
 
     return (
-        <div className="row">
+        <div className="col">
             <input
                 className="input"
                 value={props.text}
                 onChange={textChangeACB}
                 placeholder="Search"
             />
-            <button className={props.sortBy === "recent" ? "pill sm on" : "pill sm"} onClick={recentACB}>
-                Recent
-            </button>
-            <button className={props.sortBy === "rep" ? "pill sm on" : "pill sm"} onClick={leaderboardACB}>
-                Leaderboard
-            </button>
+            <div className="row">
+                <button className={props.sortBy === "recent" ? "pill sm on" : "pill sm"} onClick={recentACB}>
+                    Recent
+                </button>
+                <button className={props.sortBy === "rep" ? "pill sm on" : "pill sm"} onClick={leaderboardACB}>
+                    Leaderboard
+                </button>
+            </div>
         </div>
     );
 }
