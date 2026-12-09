@@ -1,12 +1,12 @@
 import { observer } from "mobx-react-lite";
 import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
-
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
-import { matchingUsers } from "../utilities";
+import { matchingUsers, mutualFriends } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
+import { BlockedUsersView } from "../views/BlockedUsersView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -46,24 +46,26 @@ const You = observer(
             props.model.cancelSentRequest(user);
         }
 
-        function askRemoveFriendACB(friend) {
-            props.model.setFriendToRemove(friend.username);
+        function selectFriendACB(friend) {
+            props.model.setCurrentFriend(friend.username);
         }
 
-        function confirmRemoveFriendACB(friend) {
-            props.model.removeFriend(friend.username);
-        }
-
-        function cancelRemoveFriendACB() {
-            props.model.setFriendToRemove(null);
+        function unblockUserACB(user) {
+            props.model.unblockUser(user);
         }
 
         function usernameCB(user) {
             return user.username;
         }
 
-        const excluded = [...props.model.friends, ...props.model.sentRequests].map(usernameCB);
+        const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
         const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded);
+
+        function withMutualCB(request) {
+            return { ...request, mutual: mutualFriends(request, props.model.friends).length };
+        }
+
+        const requests = props.model.friendRequests.map(withMutualCB);
 
         const me = {
             username: props.model.profile.username,
@@ -94,18 +96,21 @@ const You = observer(
                 )}
                 {props.model.friendRequests.length > 0 && (
                     <FriendRequestsView
-                        requests={props.model.friendRequests}
+                        requests={requests}
                         onAccept={acceptRequestACB}
                         onDecline={declineRequestACB}
                     />
                 )}
                 <FriendRankingView
                     friends={[...props.model.friends, me]}
-                    removing={props.model.friendToRemove}
-                    onRemove={askRemoveFriendACB}
-                    onConfirmRemove={confirmRemoveFriendACB}
-                    onCancelRemove={cancelRemoveFriendACB}
+                    onSelect={selectFriendACB}
                 />
+                {props.model.blockedUsers.length > 0 && (
+                    <BlockedUsersView
+                        blocked={props.model.blockedUsers}
+                        onUnblock={unblockUserACB}
+                    />
+                )}
             </>
         );
     }

@@ -14,7 +14,10 @@ export function FriendRequestsView(props) {
                     <div className="avatar">{request.username.slice(0, 2).toUpperCase()}</div>
                     <div>
                         <div className="t2">{request.username}</div>
-                        <div className="sub">⭐ {request.rep}</div>
+                        <div className="sub">
+                            ⭐ {request.rep}
+                            {request.mutual > 0 && " · " + request.mutual + (request.mutual === 1 ? " mutual friend" : " mutual friends")}
+                        </div>
                     </div>
                 </div>
                 <div className="row">

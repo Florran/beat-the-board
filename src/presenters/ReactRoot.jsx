@@ -5,6 +5,7 @@ import { createHashRouter, RouterProvider } from "react-router-dom";
 import { Home } from "./HomePresenter";
 import { You } from "./YouPresenter";
 import { NewMeetup } from "./NewMeetupPresenter";
+import { FriendProfile } from "./FriendProfilePresenter";
 
 // TODO:
 // - change static divs to actual custom components when they are available
@@ -13,7 +14,8 @@ function createRouter(model) {
     { path: "/", element: <Home model={model} /> },
     { path: "/meetup", element: <Meetup model={model} /> },
     { path: "/new", element: <NewMeetup model={model} /> },
-    { path: "/you", element: <You model={model} /> }
+    { path: "/you", element: <You model={model} /> },
+    { path: "/friend", element: <FriendProfile model={model} /> }
   ]);
 }
 

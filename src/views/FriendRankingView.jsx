@@ -4,22 +4,14 @@ export function FriendRankingView(props) {
     }
 
     function friendRowCB(friend, index) {
-        function removeACB() {
-            props.onRemove(friend);
+        function selectACB() {
+            if (friend.isMe) return;
+            props.onSelect(friend);
+            window.location.hash = "#/friend";
         }
-
-        function confirmACB() {
-            props.onConfirmRemove(friend);
-        }
-
-        function cancelACB() {
-            props.onCancelRemove();
-        }
-
-        const confirming = friend.username === props.removing;
 
         return (
-            <div key={friend.username} className="between">
+            <div key={friend.username} className="between" onClick={selectACB}>
                 <div className="row">
                     <span className="sub">{index + 1}</span>
                     <div className={friend.isMe ? "avatar me" : "avatar"}>
@@ -27,18 +19,7 @@ export function FriendRankingView(props) {
                     </div>
                     <div className="t2">{friend.isMe ? "You" : friend.username}</div>
                 </div>
-                {confirming ? (
-                    <div className="row">
-                        <span className="sub">Remove?</span>
-                        <button className="pill sm on" onClick={confirmACB}>Yes</button>
-                        <button className="pill sm" onClick={cancelACB}>No</button>
-                    </div>
-                ) : (
-                    <div className="row">
-                        <span className="pill sm">⭐ {friend.rep}</span>
-                        {!friend.isMe && <button className="pill sm" onClick={removeACB}>✕</button>}
-                    </div>
-                )}
+                <span className="pill sm">⭐ {friend.rep}</span>
             </div>
         );
     }
