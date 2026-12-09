@@ -3,11 +3,12 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
-import { matchingUsers, mutualFriends, recentFriends } from "../utilities";
+import { matchingUsers, mutualFriends, sortFriends } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
 import { SectionView } from "../views/SectionView";
+import { FriendSortView } from "../views/FriendSortView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -77,7 +78,7 @@ const You = observer(
         }
 
         function toggleFriendsACB() {
-            props.model.toggleSection("friends");
+            props.model.toggleAllFriends();
         }
 
         function toggleBlockedACB() {
@@ -85,13 +86,30 @@ const You = observer(
         }
 
         const open = props.model.openSections;
-        const recent = recentFriends(props.model.friends, 3);
 
         const me = {
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
             isMe: true,
         };
+
+        function sortFriendsACB(sort) {
+            props.model.setFriendSort(sort);
+        }
+
+        function showMoreFriendsACB() {
+            props.model.showMoreFriends();
+        }
+
+        function showLessFriendsACB() {
+            props.model.showLessFriends();
+        }
+
+        const sortBy = props.model.friendSort;
+        const friendList = sortBy === "rep"
+            ? sortFriends([...props.model.friends, me], "rep")
+            : sortFriends(props.model.friends, "recent");
+        const previewList = friendList.slice(0, props.model.friendsShown);
 
         return (
             <>
@@ -138,13 +156,18 @@ const You = observer(
                 <SectionView
                     title="Friends"
                     count={props.model.friends.length}
-                    open={open.includes("friends")}
+                    open={props.model.friendsShown > 3}
                     onToggle={toggleFriendsACB}
-                    preview={<FriendRankingView friends={recent} onSelect={selectFriendACB} />}
+                    controls={<FriendSortView sortBy={sortBy} onSort={sortFriendsACB} />}
+                    preview={<FriendRankingView friends={previewList} ranked={sortBy === "rep"} onSelect={selectFriendACB} />}
+                    canShowMore={previewList.length < friendList.length}
+                    onShowMore={showMoreFriendsACB}
+                    canShowLess={props.model.friendsShown > 3}
+                    onShowLess={showLessFriendsACB}
                 >
                     <FriendRankingView
-                        friends={[...props.model.friends, me]}
-                        ranked={true}
+                        friends={previewList}
+                        ranked={sortBy === "rep"}
                         onSelect={selectFriendACB}
                     />
                 </SectionView>

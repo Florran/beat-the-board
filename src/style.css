@@ -482,3 +482,21 @@ a.btn {
       display: inline;
     }
 }
+
+.rank {
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+button.pill {
+  border-color: var(--ink);
+  cursor: pointer;
+}
+
+.sectionHeader {
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  cursor: pointer;
+}

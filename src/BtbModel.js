@@ -28,7 +28,8 @@ export const model = {
   friendToBlock: null,
   blockedUsers: [],
   openSections: [], 
-
+  friendSort: "recent",
+  friendsShown: 3, 
   meetups: [],
   currentMeetupId: null,
   // What the user has typed in the "New meetup" form so far
@@ -337,6 +338,28 @@ export const model = {
       this.openSections = this.openSections.filter(isOtherSectionCB);
     } else {
       this.openSections = [...this.openSections, name];
+    }
+  },
+
+  setFriendSort(sort) {
+    this.friendSort = sort;
+    this.friendsShown = 3;
+  },
+
+  showMoreFriends() {
+    this.friendsShown = this.friendsShown + 3;
+  },
+
+
+  showLessFriends() {
+    this.friendsShown = Math.max(3, this.friendsShown - 3);
+  },
+
+  toggleAllFriends() {
+    if (this.friendsShown > 3) {
+      this.friendsShown = 3;
+    } else {
+      this.friendsShown = this.friends.length + 1;
     }
   },
 };
