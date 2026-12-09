@@ -12,7 +12,7 @@ export function FriendCodeView(props) {
                     <div className="sub">Share it so friends can add you</div>
                 </div>
                 <button className="pill sm" onClick={copyACB}>
-                    {props.copied ? "Copied ✓" : "Copy"}
+                    {props.copied ? "Copied" : "Copy"}
                 </button>
             </div>
         </div>

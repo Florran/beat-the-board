@@ -1,5 +1,6 @@
 import { formatDayTime, formatTime, leaveText, lineColor } from "../utilities";
-
+import { MeetupIconView } from "./MeetupIconView";
+import { TriangleExclamationPoint } from "lucide-react";
 import { Fragment } from "react";
 
 
@@ -12,7 +13,7 @@ export function NextMeetupView(props) {
       <div className="hero">
         <div className="between">
           <div>
-            <div className="t1">{props.meetup.emoji} {props.meetup.title} @ {props.meetup.place}</div>
+            <div className="t1"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
             <div className="sub">{formatDayTime(props.meetup.startTime)}</div>
           </div>
           <div className="stack">{props.meetup.attendees.map(avatarCB)}</div>
@@ -30,7 +31,7 @@ export function NextMeetupView(props) {
               </div>
             </div>
             <div className="row">{props.trip.lines.map(lineBadgeCB)}</div>
-            {props.trip.delay > 0 && <div className="sub">⚠ Delayed {props.trip.delay} min</div>}
+            {props.trip.delay > 0 && <div className="sub"><TriangleExclamationPoint size={14} /> Delayed {props.trip.delay} min</div>}
           </div>
         )}
         <a className="btn light" href="#/meetup">Open meetup →</a>

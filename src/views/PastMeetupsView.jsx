@@ -1,4 +1,5 @@
 import { formatDayTime } from "../utilities";
+import { MeetupIconView } from "./MeetupIconView";
 
 export function PastMeetupsView(props) {
   function meetupCardCB(meetup) {
@@ -12,7 +13,7 @@ export function PastMeetupsView(props) {
     return (
       <div key={meetup.id} className="card between" onClick={cardClickACB}>
         <div>
-          <div className="t2">{meetup.emoji} {meetup.title} @ {meetup.place}</div>
+          <div className="t2"><MeetupIconView icon={meetup.icon} /> {meetup.title} @ {meetup.place}</div>
           <div className="sub">{formatDayTime(meetup.startTime)}</div>
         </div>
         <span className="pill sm">{sign}{meetup.reputation} rep</span>
