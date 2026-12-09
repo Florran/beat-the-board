@@ -25,6 +25,7 @@ export function FriendRankingView(props) {
     return (
         <div className="col">
             <div className="col">{props.friends.map(friendRowCB)}</div>
+            {props.friends.length === 0 && <div className="sub">{props.emptyText}</div>}
         </div>
     );
 }

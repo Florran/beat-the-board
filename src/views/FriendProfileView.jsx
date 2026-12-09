@@ -1,6 +1,15 @@
 import { Star } from "lucide-react";
 
 export function FriendProfileView(props) {
+    function acceptACB() {
+        props.onAccept();
+    }
+
+    function declineACB() {
+        props.onDecline();
+        window.location.hash = "#/you";
+    }
+
     function removeACB() {
         props.onRemove();
     }
@@ -35,13 +44,27 @@ export function FriendProfileView(props) {
                 <div>
                     <div className="t2">{props.friend.username}</div>
                     <div className="sub">Friend code {props.friend.friendCode}</div>
+                    {props.mutual > 0 && (
+                        <div className="sub">
+                            {props.mutual} {props.mutual === 1 ? "mutual friend" : "mutual friends"}
+                        </div>
+                    )}
                 </div>
             </div>
             <div className="card between">
                 <div className="sub">Reputation</div>
                 <span className="pill sm"><Star size={14} className="star" /> {props.friend.rep}</span>
             </div>
-            {props.confirmingRemove ? (
+            {props.isRequest && (
+                <div className="card col">
+                    <div className="t2">{props.friend.username} wants to be your friend</div>
+                    <div className="row">
+                        <button className="pill sm on" onClick={acceptACB}>Accept</button>
+                        <button className="pill sm" onClick={declineACB}>Decline</button>
+                    </div>
+                </div>
+            )}
+            {!props.isRequest && (props.confirmingRemove ? (
                 <div className="card between">
                     <div className="t2">Remove {props.friend.username}?</div>
                     <div className="row">
@@ -51,7 +74,7 @@ export function FriendProfileView(props) {
                 </div>
             ) : (
                 <button className="pill" onClick={removeACB}>Remove friend</button>
-            )}
+            ))}
             {props.confirmingBlock ? (
                 <div className="card col">
                     <div className="t2">Block {props.friend.username}?</div>
