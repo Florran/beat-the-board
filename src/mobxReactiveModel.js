@@ -70,3 +70,12 @@ reaction(currentPathACB, newMeetupOpenedACB);
 // TODO: the trip (and the delay) is only fetched again when the next meetup changes.
 // It should also refresh every few minutes so the delay stays up to date.
 reactiveModel.planNextTrip();
+
+// When dark mode is switched, set the theme on the page so the CSS can change colors
+function darkModeACB() {
+  return reactiveModel.darkMode;
+}
+function applyThemeACB(darkMode) {
+  document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+}
+reaction(darkModeACB, applyThemeACB, { fireImmediately: true });

@@ -27,7 +27,7 @@ export const model = {
   currentFriendUsername: null,
   friendToBlock: null,
   blockedUsers: [],
-  openSections: [], 
+  openSections: [],
   friendSort: "recent",
   friendFilterText: "",
   meetups: [],
@@ -38,11 +38,15 @@ export const model = {
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
-
+  darkMode: false,
   nextTripPromiseState: {},
 
   tick() {
     this.now = Date.now();
+  },
+
+  toggleDarkMode() {
+    this.darkMode = !this.darkMode;
   },
 
   toggleUpcomingExpanded() {
