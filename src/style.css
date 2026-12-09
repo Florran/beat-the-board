@@ -21,6 +21,23 @@
     --sl-gray: #6B7280;
 }
 
+/* dark mode: the same variables with dark colors */
+[data-theme="dark"] {
+    --bg: #0B0F17;
+    --card: #161B26;
+    --ink: #E5E7EB;
+    --muted: #94A3B8;
+    --line: #263041;
+    --chip: #1F2735;
+        --hero: radial-gradient(140% 120% at 0% 85%, #B5B5B2 0%, #E1E1DF 38%, #FAFAFA 75%);
+}
+[data-theme="dark"] .hero {
+    color: #0F172A;
+}
+
+[data-theme="dark"] .hero .sub {
+    color: #475569;
+}
 /* reset all paddings etc to make elements always have their true widths */
 * {
     box-sizing: border-box;
@@ -231,7 +248,7 @@ button {
 .pill.on {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--card);
 }
 
 /* "Show all" / "Show less" under a list, as wide as its text instead of the whole column */
@@ -242,8 +259,10 @@ button {
 .field {
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--line);
   border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
   font: inherit;
 }
 
@@ -275,7 +294,7 @@ button {
   border: none;
   border-radius: 12px;
   background: var(--ink);
-  color: white;
+  color: var(--card);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -470,7 +489,7 @@ a.btn {
       justify-content: center;
       height: 46px;
       background: var(--ink);
-      color: white;
+      color: var(--card);
       font-weight: 700;
     }
 

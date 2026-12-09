@@ -9,6 +9,7 @@ import { SentRequestsView } from "../views/SentRequestsView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
 import { SectionView } from "../views/SectionView";
 import { FriendFilterView } from "../views/FriendFilterView";
+import { DarkModeView } from "../views/DarkModeView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -54,6 +55,10 @@ const You = observer(
 
         function unblockUserACB(user) {
             props.model.unblockUser(user);
+        }
+
+        function toggleDarkModeACB() {
+            props.model.toggleDarkMode();
         }
 
         function usernameCB(user) {
@@ -188,6 +193,10 @@ const You = observer(
                         />
                     </SectionView>
                 )}
+                <DarkModeView
+                    darkMode={props.model.darkMode}
+                    onToggle={toggleDarkModeACB}
+                />
             </>
         );
     }
