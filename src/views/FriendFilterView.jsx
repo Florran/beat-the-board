@@ -9,6 +9,7 @@ export function FriendFilterView(props) {
 
     function leaderboardACB() {
         props.onSort("rep");
+    }
 
     return (
         <div className="row">
