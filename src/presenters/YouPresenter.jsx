@@ -66,7 +66,7 @@ const You = observer(
         }
 
         const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
-        const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded);
+        const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded).slice(0, 5);
 
         function withMutualCB(request) {
             return { ...request, mutual: mutualFriends(request, props.model.friends).length };
@@ -117,6 +117,7 @@ const You = observer(
             ? filterFriends(sortFriends([...props.model.friends, me], "rep").map(withRankCB), filterText)
             : filterFriends(sortFriends(props.model.friends, "recent"), filterText);
         const searching = filterText.trim() !== "";
+        const emptyText = searching ? "No friends found" : "No friends yet";
         const previewList = friendList.slice(0, 3);
 
         return (
@@ -156,6 +157,7 @@ const You = observer(
                             requests={requests}
                             onAccept={acceptRequestACB}
                             onDecline={declineRequestACB}
+                            onSelect={selectFriendACB}
                         />
                     </SectionView>
                 )}
@@ -172,11 +174,12 @@ const You = observer(
                             onSort={sortFriendsACB}
                         />
                     }
-                    preview={<FriendRankingView friends={previewList} ranked={sortBy === "rep"} onSelect={selectFriendACB} />}
+                    preview={<FriendRankingView friends={previewList} ranked={sortBy === "rep"} emptyText={emptyText} onSelect={selectFriendACB} />}
                 >
                     <FriendRankingView
                         friends={friendList}
                         ranked={sortBy === "rep"}
+                        emptyText={emptyText}
                         onSelect={selectFriendACB}
                     />
                 </SectionView>

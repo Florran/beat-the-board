@@ -1,22 +1,33 @@
 import { observer } from "mobx-react-lite";
 import { FriendProfileView } from "../views/FriendProfileView";
+import { mutualFriends } from "../utilities";
 
 const FriendProfile = observer(
     function FriendProfileRenderer(props) {
-        function isCurrentFriendCB(friend) {
-            return friend.username === props.model.currentFriendUsername;
+        function isCurrentUserCB(user) {
+            return user.username === props.model.currentFriendUsername;
         }
 
-        const friend = props.model.friends.find(isCurrentFriendCB);
+        const friend = props.model.friends.find(isCurrentUserCB);
+        const request = props.model.friendRequests.find(isCurrentUserCB);
+        const user = friend || request;
 
-        if (!friend) return <a href="#/you">No friend chosen. Back to You</a>;
+        if (!user) return <a href="#/you">No friend chosen. Back to You</a>;
+
+        function acceptACB() {
+            props.model.acceptRequest(user);
+        }
+
+        function declineACB() {
+            props.model.declineRequest(user);
+        }
 
         function removeACB() {
-            props.model.setFriendToRemove(friend.username);
+            props.model.setFriendToRemove(user.username);
         }
 
         function confirmRemoveACB() {
-            props.model.removeFriend(friend.username);
+            props.model.removeFriend(user.username);
         }
 
         function cancelRemoveACB() {
@@ -24,11 +35,11 @@ const FriendProfile = observer(
         }
 
         function blockACB() {
-            props.model.setFriendToBlock(friend.username);
+            props.model.setFriendToBlock(user.username);
         }
 
         function confirmBlockACB() {
-            props.model.blockUser(friend);
+            props.model.blockUser(user);
         }
 
         function cancelBlockACB() {
@@ -37,12 +48,16 @@ const FriendProfile = observer(
 
         return (
             <FriendProfileView
-                friend={friend}
-                confirmingRemove={props.model.friendToRemove === friend.username}
+                friend={user}
+                isRequest={!friend}
+                mutual={mutualFriends(user, props.model.friends).length}
+                onAccept={acceptACB}
+                onDecline={declineACB}
+                confirmingRemove={props.model.friendToRemove === user.username}
                 onRemove={removeACB}
                 onConfirmRemove={confirmRemoveACB}
                 onCancelRemove={cancelRemoveACB}
-                confirmingBlock={props.model.friendToBlock === friend.username}
+                confirmingBlock={props.model.friendToBlock === user.username}
                 onBlock={blockACB}
                 onConfirmBlock={confirmBlockACB}
                 onCancelBlock={cancelBlockACB}
