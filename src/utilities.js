@@ -115,3 +115,17 @@ export function leaveText(departureIso, now) {
   if (minutes < 60) return { label: "Leave in", value: minutes + " MIN" };
   return { label: "Leave " + formatDay(departureIso), value: formatTime(departureIso) };;
 }
+
+export function mutualFriends(user, myFriends) {
+  function usernameCB(friend) {
+    return friend.username;
+  }
+
+  const myNames = myFriends.map(usernameCB);
+
+  function isMutualCB(name) {
+    return myNames.includes(name);
+  }
+
+  return (user.friends || []).filter(isMutualCB);
+}

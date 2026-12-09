@@ -53,10 +53,12 @@ export const mockFriends = [
 ];
 
 
-// Mock data, incoming friend requests
+// Mock data, incoming friend requests. friends = the requester's own friends, used for mutual friends
 export const mockFriendRequests = [
-  { username: "Bandit", friendCode: "BA-8020", rep: 71 },
-  { username: "Kapkan", friendCode: "KA-3141", rep: 45 },
+  { username: "Bandit", friendCode: "BA-8020", rep: 71, friends: ["Jäger", "Mute", "Kapkan", "Smoke"] },
+  { username: "Kapkan", friendCode: "KA-3141", rep: 45, friends: ["Tachanka", "Glaz", "Bandit"] },
+  { username: "Twitch", friendCode: "TW-3301", rep: 74, friends: ["Ash", "Thermite", "Doc", "Montagne"] },
+  { username: "Rook", friendCode: "RO-1132", rep: 90, friends: ["Montagne", "Lion"] },
 ];
 
 // Mock data, users  in the app that are not friends yet
@@ -68,7 +70,6 @@ export const mockUsers = [
   { username: "Solis", friendCode: "SO-7070", rep: 55 },
   { username: "Skopós", friendCode: "SK-2525", rep: 63 },
   { username: "Striker", friendCode: "ST-1001", rep: 49 },
-  { username: "Twitch", friendCode: "TW-3301", rep: 74 },
   { username: "Montagne", friendCode: "MO-1802", rep: 58 },
   { username: "Fuze", friendCode: "FU-6603", rep: 41 },
   { username: "Blitz", friendCode: "BL-4404", rep: 66 },
@@ -99,7 +100,6 @@ export const mockUsers = [
   { username: "Deimos", friendCode: "DE-6629", rep: 44 },
   { username: "Castle", friendCode: "CS-2130", rep: 53 },
   { username: "Pulse", friendCode: "PU-5531", rep: 72 },
-  { username: "Rook", friendCode: "RO-1132", rep: 90 },
   { username: "Frost", friendCode: "FR-4733", rep: 63 },
   { username: "Echo", friendCode: "EC-8334", rep: 58 },
   { username: "Mira", friendCode: "MI-2635", rep: 81 },

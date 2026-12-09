@@ -3,7 +3,7 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
-import { matchingUsers } from "../utilities";
+import { matchingUsers, mutualFriends } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
@@ -61,6 +61,12 @@ const You = observer(
         const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
         const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded);
 
+        function withMutualCB(request) {
+            return { ...request, mutual: mutualFriends(request, props.model.friends).length };
+        }
+
+        const requests = props.model.friendRequests.map(withMutualCB);
+
         const me = {
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
@@ -90,7 +96,7 @@ const You = observer(
                 )}
                 {props.model.friendRequests.length > 0 && (
                     <FriendRequestsView
-                        requests={props.model.friendRequests}
+                        requests={requests}
                         onAccept={acceptRequestACB}
                         onDecline={declineRequestACB}
                     />
