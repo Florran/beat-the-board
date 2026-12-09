@@ -29,8 +29,15 @@
     --muted: #94A3B8;
     --line: #263041;
     --chip: #1F2735;
+        --hero: radial-gradient(140% 120% at 0% 85%, #B5B5B2 0%, #E1E1DF 38%, #FAFAFA 75%);
+}
+[data-theme="dark"] .hero {
+    color: #0F172A;
 }
 
+[data-theme="dark"] .hero .sub {
+    color: #475569;
+}
 /* reset all paddings etc to make elements always have their true widths */
 * {
     box-sizing: border-box;
