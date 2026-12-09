@@ -3,10 +3,11 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
-import { matchingUsers, mutualFriends } from "../utilities";
+import { matchingUsers, mutualFriends, recentFriends } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
+import { SectionView } from "../views/SectionView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -67,6 +68,25 @@ const You = observer(
 
         const requests = props.model.friendRequests.map(withMutualCB);
 
+        function toggleRequestsACB() {
+            props.model.toggleSection("requests");
+        }
+
+        function togglePendingACB() {
+            props.model.toggleSection("pending");
+        }
+
+        function toggleFriendsACB() {
+            props.model.toggleSection("friends");
+        }
+
+        function toggleBlockedACB() {
+            props.model.toggleSection("blocked");
+        }
+
+        const open = props.model.openSections;
+        const recent = recentFriends(props.model.friends, 3);
+
         const me = {
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
@@ -89,27 +109,57 @@ const You = observer(
                     onPick={pickSuggestionACB}
                 />
                 {props.model.sentRequests.length > 0 && (
-                    <SentRequestsView
-                        sent={props.model.sentRequests}
-                        onCancel={cancelSentRequestACB}
-                    />
+                    <SectionView
+                        title="Pending"
+                        count={props.model.sentRequests.length}
+                        open={open.includes("pending")}
+                        onToggle={togglePendingACB}
+                    >
+                        <SentRequestsView
+                            sent={props.model.sentRequests}
+                            onCancel={cancelSentRequestACB}
+                        />
+                    </SectionView>
                 )}
                 {props.model.friendRequests.length > 0 && (
-                    <FriendRequestsView
-                        requests={requests}
-                        onAccept={acceptRequestACB}
-                        onDecline={declineRequestACB}
-                    />
+                    <SectionView
+                        title="Requests"
+                        count={props.model.friendRequests.length}
+                        open={open.includes("requests")}
+                        onToggle={toggleRequestsACB}
+                    >
+                        <FriendRequestsView
+                            requests={requests}
+                            onAccept={acceptRequestACB}
+                            onDecline={declineRequestACB}
+                        />
+                    </SectionView>
                 )}
-                <FriendRankingView
-                    friends={[...props.model.friends, me]}
-                    onSelect={selectFriendACB}
-                />
-                {props.model.blockedUsers.length > 0 && (
-                    <BlockedUsersView
-                        blocked={props.model.blockedUsers}
-                        onUnblock={unblockUserACB}
+                <SectionView
+                    title="Friends"
+                    count={props.model.friends.length}
+                    open={open.includes("friends")}
+                    onToggle={toggleFriendsACB}
+                    preview={<FriendRankingView friends={recent} onSelect={selectFriendACB} />}
+                >
+                    <FriendRankingView
+                        friends={[...props.model.friends, me]}
+                        ranked={true}
+                        onSelect={selectFriendACB}
                     />
+                </SectionView>
+                {props.model.blockedUsers.length > 0 && (
+                    <SectionView
+                        title="Blocked"
+                        count={props.model.blockedUsers.length}
+                        open={open.includes("blocked")}
+                        onToggle={toggleBlockedACB}
+                    >
+                        <BlockedUsersView
+                            blocked={props.model.blockedUsers}
+                            onUnblock={unblockUserACB}
+                        />
+                    </SectionView>
                 )}
             </>
         );

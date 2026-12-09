@@ -27,6 +27,7 @@ export const model = {
   currentFriendUsername: null,
   friendToBlock: null,
   blockedUsers: [],
+  openSections: [], 
 
   meetups: [],
   currentMeetupId: null,
@@ -197,7 +198,7 @@ export const model = {
       return r.username !== request.username;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
-    this.friends = [...this.friends, request];
+    this.friends = [...this.friends, { ...request, lastInteraction: Date.now() }];
   },
 
   declineRequest(request) {
@@ -325,5 +326,17 @@ export const model = {
 
   setBlockedUsers(users) {
     this.blockedUsers = users;
+  },
+
+  toggleSection(name) {
+    function isOtherSectionCB(section) {
+      return section !== name;
+    }
+
+    if (this.openSections.includes(name)) {
+      this.openSections = this.openSections.filter(isOtherSectionCB);
+    } else {
+      this.openSections = [...this.openSections, name];
+    }
   },
 };

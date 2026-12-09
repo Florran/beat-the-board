@@ -30,7 +30,6 @@ export function FriendRequestsView(props) {
 
     return (
         <div className="col">
-            <div className="label">Requests ({props.requests.length})</div>
             {props.requests.map(requestCardCB)}
         </div>
     );

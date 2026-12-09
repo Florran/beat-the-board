@@ -129,3 +129,11 @@ export function mutualFriends(user, myFriends) {
 
   return (user.friends || []).filter(isMutualCB);
 }
+
+export function recentFriends(friends, count) {
+  function byLastInteractionCB(a, b) {
+    return (b.lastInteraction || 0) - (a.lastInteraction || 0);
+  }
+
+  return [...friends].sort(byLastInteractionCB).slice(0, count);
+}

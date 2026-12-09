@@ -38,20 +38,21 @@ export const mockMeetups = [
     reports: [{ from: "Erik", about: "du" }], delays: { du: 8 } },   // late, SL delay -> 0
 ];
 
-// Mock data, the user's "friends"
-export const mockFriends = [
-  { username: "Ash", friendCode: "AS-1027", rep: 97 },
-  { username: "Thermite", friendCode: "TH-4410", rep: 91 },
-  { username: "Mute", friendCode: "MU-3308", rep: 88 },
-  { username: "Valkyrie", friendCode: "VA-7731", rep: 84 },
-  { username: "Jäger", friendCode: "JA-2209", rep: 79 },
-  { username: "Sledge", friendCode: "SL-5512", rep: 73 },
-  { username: "Caveira", friendCode: "CA-6680", rep: 66 },
-  { username: "Thatcher", friendCode: "TC-1945", rep: 58 },
-  { username: "Doc", friendCode: "DO-0042", rep: 51 },
-  { username: "Tachanka", friendCode: "TA-1337", rep: 12 },
-];
+// Mock data, the user's "friends". lastInteraction = when you last did something together
+const hour = 60 * 60 * 1000;
 
+export const mockFriends = [
+  { username: "Ash", friendCode: "AS-1027", rep: 97, lastInteraction: Date.now() - 50 * hour },
+  { username: "Thermite", friendCode: "TH-4410", rep: 91, lastInteraction: Date.now() - 2 * hour },
+  { username: "Mute", friendCode: "MU-3308", rep: 88, lastInteraction: Date.now() - 120 * hour },
+  { username: "Valkyrie", friendCode: "VA-7731", rep: 84, lastInteraction: Date.now() - 30 * hour },
+  { username: "Jäger", friendCode: "JA-2209", rep: 79, lastInteraction: Date.now() - 5 * hour },
+  { username: "Sledge", friendCode: "SL-5512", rep: 73, lastInteraction: Date.now() - 200 * hour },
+  { username: "Caveira", friendCode: "CA-6680", rep: 66, lastInteraction: Date.now() - 75 * hour },
+  { username: "Thatcher", friendCode: "TC-1945", rep: 58, lastInteraction: Date.now() - 1 * hour },
+  { username: "Doc", friendCode: "DO-0042", rep: 51, lastInteraction: Date.now() - 300 * hour },
+  { username: "Tachanka", friendCode: "TA-1337", rep: 12, lastInteraction: Date.now() - 90 * hour },
+];
 
 // Mock data, incoming friend requests. friends = the requester's own friends, used for mutual friends
 export const mockFriendRequests = [
