@@ -20,7 +20,8 @@ export function SentRequestsView(props) {
 
     return (
         <div className="col">
-            <div className="card col">{props.sent.map(sentRowCB)}</div>
+            <div className="col">{props.sent.map(sentRowCB)}</div>
+            {props.sent.length === 0 && <div className="sub">No pending requests</div>}
         </div>
     );
 }

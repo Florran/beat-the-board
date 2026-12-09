@@ -141,3 +141,13 @@ export function sortFriends(friends, sortBy) {
 
   return [...friends].sort(sortBy === "rep" ? byRepCB : byLastInteractionCB);
 }
+
+export function filterFriends(friends, text) {
+  const search = text.trim().toLowerCase();
+
+  function matchesCB(friend) {
+    return friend.username.toLowerCase().includes(search);
+  }
+
+  return friends.filter(matchesCB);
+}

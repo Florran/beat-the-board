@@ -1,5 +1,5 @@
 export function FriendRankingView(props) {
-    function friendRowCB(friend, index) {
+    function friendRowCB(friend) {
         function selectACB() {
             if (friend.isMe) return;
             props.onSelect(friend);
@@ -9,7 +9,7 @@ export function FriendRankingView(props) {
         return (
             <div key={friend.username} className="between" onClick={selectACB}>
                 <div className="row">
-                    {props.ranked && <span className="sub rank">{index + 1}</span>}
+                    {props.ranked && <span className="sub rank">{friend.rank}</span>}
                     <div className={friend.isMe ? "avatar me" : "avatar"}>
                         {friend.username.slice(0, 2).toUpperCase()}
                     </div>
@@ -22,7 +22,7 @@ export function FriendRankingView(props) {
 
     return (
         <div className="col">
-            <div className="card col">{props.friends.map(friendRowCB)}</div>
+            <div className="col">{props.friends.map(friendRowCB)}</div>
         </div>
     );
 }

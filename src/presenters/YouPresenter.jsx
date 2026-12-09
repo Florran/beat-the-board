@@ -3,12 +3,12 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
-import { matchingUsers, mutualFriends, sortFriends } from "../utilities";
+import { matchingUsers, mutualFriends, sortFriends, filterFriends } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
 import { SectionView } from "../views/SectionView";
-import { FriendSortView } from "../views/FriendSortView";
+import { FriendFilterView } from "../views/FriendFilterView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -78,7 +78,7 @@ const You = observer(
         }
 
         function toggleFriendsACB() {
-            props.model.toggleAllFriends();
+            props.model.toggleSection("friends");
         }
 
         function toggleBlockedACB() {
@@ -97,19 +97,22 @@ const You = observer(
             props.model.setFriendSort(sort);
         }
 
-        function showMoreFriendsACB() {
-            props.model.showMoreFriends();
+        function friendFilterTextACB(text) {
+            props.model.setFriendFilterText(text);
         }
 
-        function showLessFriendsACB() {
-            props.model.showLessFriends();
+        function withRankCB(friend, index) {
+            return { ...friend, rank: index + 1 };
         }
 
+        // Leaderboard includes the user and keeps the real rank when searching, Recent only shows friends
         const sortBy = props.model.friendSort;
+        const filterText = props.model.friendFilterText;
         const friendList = sortBy === "rep"
-            ? sortFriends([...props.model.friends, me], "rep")
-            : sortFriends(props.model.friends, "recent");
-        const previewList = friendList.slice(0, props.model.friendsShown);
+            ? filterFriends(sortFriends([...props.model.friends, me], "rep").map(withRankCB), filterText)
+            : filterFriends(sortFriends(props.model.friends, "recent"), filterText);
+        const searching = filterText.trim() !== "";
+        const previewList = friendList.slice(0, 3);
 
         return (
             <>
@@ -126,19 +129,17 @@ const You = observer(
                     suggestions={suggestions}
                     onPick={pickSuggestionACB}
                 />
-                {props.model.sentRequests.length > 0 && (
-                    <SectionView
-                        title="Pending"
-                        count={props.model.sentRequests.length}
-                        open={open.includes("pending")}
-                        onToggle={togglePendingACB}
-                    >
-                        <SentRequestsView
-                            sent={props.model.sentRequests}
-                            onCancel={cancelSentRequestACB}
-                        />
-                    </SectionView>
-                )}
+                <SectionView
+                    title="Pending"
+                    count={props.model.sentRequests.length}
+                    open={open.includes("pending")}
+                    onToggle={togglePendingACB}
+                >
+                    <SentRequestsView
+                        sent={props.model.sentRequests}
+                        onCancel={cancelSentRequestACB}
+                    />
+                </SectionView>
                 {props.model.friendRequests.length > 0 && (
                     <SectionView
                         title="Requests"
@@ -156,17 +157,20 @@ const You = observer(
                 <SectionView
                     title="Friends"
                     count={props.model.friends.length}
-                    open={props.model.friendsShown > 3}
+                    open={open.includes("friends") || searching}
                     onToggle={toggleFriendsACB}
-                    controls={<FriendSortView sortBy={sortBy} onSort={sortFriendsACB} />}
+                    controls={
+                        <FriendFilterView
+                            text={filterText}
+                            onTextChange={friendFilterTextACB}
+                            sortBy={sortBy}
+                            onSort={sortFriendsACB}
+                        />
+                    }
                     preview={<FriendRankingView friends={previewList} ranked={sortBy === "rep"} onSelect={selectFriendACB} />}
-                    canShowMore={previewList.length < friendList.length}
-                    onShowMore={showMoreFriendsACB}
-                    canShowLess={props.model.friendsShown > 3}
-                    onShowLess={showLessFriendsACB}
                 >
                     <FriendRankingView
-                        friends={previewList}
+                        friends={friendList}
                         ranked={sortBy === "rep"}
                         onSelect={selectFriendACB}
                     />

@@ -9,7 +9,7 @@ export function FriendRequestsView(props) {
         }
 
         return (
-            <div key={request.username} className="card between">
+            <div key={request.username} className="between">
                 <div className="row">
                     <div className="avatar">{request.username.slice(0, 2).toUpperCase()}</div>
                     <div>

@@ -29,7 +29,7 @@ export const model = {
   blockedUsers: [],
   openSections: [], 
   friendSort: "recent",
-  friendsShown: 3, 
+  friendFilterText: "",
   meetups: [],
   currentMeetupId: null,
   // What the user has typed in the "New meetup" form so far
@@ -343,23 +343,9 @@ export const model = {
 
   setFriendSort(sort) {
     this.friendSort = sort;
-    this.friendsShown = 3;
   },
 
-  showMoreFriends() {
-    this.friendsShown = this.friendsShown + 3;
-  },
-
-
-  showLessFriends() {
-    this.friendsShown = Math.max(3, this.friendsShown - 3);
-  },
-
-  toggleAllFriends() {
-    if (this.friendsShown > 3) {
-      this.friendsShown = 3;
-    } else {
-      this.friendsShown = this.friends.length + 1;
-    }
+  setFriendFilterText(text) {
+    this.friendFilterText = text;
   },
 };
