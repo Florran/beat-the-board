@@ -44,11 +44,20 @@ export function searchTrips(fromId, toId, arriveBy) {
       };
     }
 
+    function legToPathCB(leg) {
+      return {
+        mode: leg.transportation.product.name,
+        path: leg.coords
+      }
+    }
+
     return {
       departure: first.departureTimeEstimated || first.departureTimePlanned,
       arrival: last.arrivalTimeEstimated || last.arrivalTimePlanned,
       lines: journey.legs.filter(hasLineCB).map(lineCB),
       delay: delayMinutes(last.arrivalTimePlanned, last.arrivalTimeEstimated),
+      destination: last.coord,
+      legs: journey.legs.map(legToPathCB),
     }
   }
 }

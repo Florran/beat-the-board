@@ -46,7 +46,7 @@ const Home = observer(
           rep={totalReputation(props.model.meetups, props.model.now, props.model.profile.username)}
         />
         {next && (tripState.data || !tripState.promise
-          ? <NextMeetupView meetup={next} trip={tripState.data && tripState.data[0]} now={props.model.now} />
+          ? <NextMeetupView meetup={next} trip={tripState.data && tripState.data[0]} now={props.model.now} onMeetupSelect={meetupSelectACB} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {upcoming.length > 0 && (
