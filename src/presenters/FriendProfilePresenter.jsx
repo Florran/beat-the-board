@@ -23,6 +23,18 @@ const FriendProfile = observer(
             props.model.setFriendToRemove(null);
         }
 
+        function blockACB() {
+            props.model.setFriendToBlock(friend.username);
+        }
+
+        function confirmBlockACB() {
+            props.model.blockUser(friend);
+        }
+
+        function cancelBlockACB() {
+            props.model.setFriendToBlock(null);
+        }
+
         return (
             <FriendProfileView
                 friend={friend}
@@ -30,6 +42,10 @@ const FriendProfile = observer(
                 onRemove={removeACB}
                 onConfirmRemove={confirmRemoveACB}
                 onCancelRemove={cancelRemoveACB}
+                confirmingBlock={props.model.friendToBlock === friend.username}
+                onBlock={blockACB}
+                onConfirmBlock={confirmBlockACB}
+                onCancelBlock={cancelBlockACB}
             />
         );
     }

@@ -25,6 +25,8 @@ export const model = {
   friendCodeCopied: false,
   friendToRemove: null,
   currentFriendUsername: null,
+  friendToBlock: null,
+  blockedUsers: [],
 
   meetups: [],
   currentMeetupId: null,
@@ -244,6 +246,12 @@ export const model = {
       return;
     }
 
+    const blocked = this.blockedUsers.find(matchesSearchCB);
+    if (blocked) {
+      this.addFriendMessage = { type: "error", text: blocked.username + " is blocked, unblock them below first" };
+      return;
+    }
+
     const requester = this.friendRequests.find(matchesSearchCB);
     if (requester) {
       this.addFriendMessage = { type: "error", text: requester.username + " already sent you a request, accept it below" };
@@ -288,5 +296,34 @@ export const model = {
   setCurrentFriend(username) {
     this.currentFriendUsername = username;
     this.friendToRemove = null;
+    this.friendToBlock = null;
+  },
+
+
+  setFriendToBlock(username) {
+    this.friendToBlock = username;
+  },
+
+  // Blocks a user, remove them from friend list, and requests and hides them from search
+  blockUser(user) {
+    function isOtherUserCB(u) {
+      return u.username !== user.username;
+    }
+    this.friends = this.friends.filter(isOtherUserCB);
+    this.friendRequests = this.friendRequests.filter(isOtherUserCB);
+    this.sentRequests = this.sentRequests.filter(isOtherUserCB);
+    this.blockedUsers = [...this.blockedUsers.filter(isOtherUserCB), user];
+    this.friendToBlock = null;
+  },
+
+  unblockUser(user) {
+    function isOtherUserCB(u) {
+      return u.username !== user.username;
+    }
+    this.blockedUsers = this.blockedUsers.filter(isOtherUserCB);
+  },
+
+  setBlockedUsers(users) {
+    this.blockedUsers = users;
   },
 };

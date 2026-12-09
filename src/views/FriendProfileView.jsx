@@ -3,13 +3,26 @@ export function FriendProfileView(props) {
         props.onRemove();
     }
 
-    function confirmACB() {
+    function confirmRemoveACB() {
         props.onConfirmRemove();
         window.location.hash = "#/you";
     }
 
-    function cancelACB() {
+    function cancelRemoveACB() {
         props.onCancelRemove();
+    }
+
+    function blockACB() {
+        props.onBlock();
+    }
+
+    function confirmBlockACB() {
+        props.onConfirmBlock();
+        window.location.hash = "#/you";
+    }
+
+    function cancelBlockACB() {
+        props.onCancelBlock();
     }
 
     return (
@@ -30,12 +43,24 @@ export function FriendProfileView(props) {
                 <div className="card between">
                     <div className="t2">Remove {props.friend.username}?</div>
                     <div className="row">
-                        <button className="pill sm on" onClick={confirmACB}>Yes</button>
-                        <button className="pill sm" onClick={cancelACB}>No</button>
+                        <button className="pill sm on" onClick={confirmRemoveACB}>Yes</button>
+                        <button className="pill sm" onClick={cancelRemoveACB}>No</button>
                     </div>
                 </div>
             ) : (
                 <button className="pill" onClick={removeACB}>Remove friend</button>
+            )}
+            {props.confirmingBlock ? (
+                <div className="card col">
+                    <div className="t2">Block {props.friend.username}?</div>
+                    <div className="sub">They are removed and can't be found until you unblock them.</div>
+                    <div className="row">
+                        <button className="pill sm on" onClick={confirmBlockACB}>Block</button>
+                        <button className="pill sm" onClick={cancelBlockACB}>Cancel</button>
+                    </div>
+                </div>
+            ) : (
+                <button className="pill" onClick={blockACB}>Block</button>
             )}
         </div>
     );

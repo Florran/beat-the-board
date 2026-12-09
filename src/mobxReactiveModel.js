@@ -28,15 +28,16 @@ setInterval(tickACB, 30*1000)
 window.myModel = reactiveModel; // TODO: remove this before prod
 
 // TODO: remove everything around mockData from this file before prod
-import { mockMeetups, mockProfile, mockFriends, mockFriendRequests, mockUsers } from "./mockData";
+import { mockMeetups, mockProfile, mockFriends, mockFriendRequests, mockUsers, mockBlockedUsers } from "./mockData";
 reactiveModel.setProfile(mockProfile);
 reactiveModel.setMeetups(mockMeetups);
-reactiveModel.setAllUsers([...mockFriends, ...mockFriendRequests, ...mockUsers]);
+reactiveModel.setAllUsers([...mockFriends, ...mockFriendRequests, ...mockUsers, ...mockBlockedUsers]);
 
 // This should be called at start in prod but it relies on mockData right now
 // hence it needs to be called down here after the import
 reactiveModel.setFriends(mockFriends);
 reactiveModel.setFriendRequests(mockFriendRequests);
+reactiveModel.setBlockedUsers(mockBlockedUsers);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {

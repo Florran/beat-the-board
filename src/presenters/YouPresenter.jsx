@@ -1,12 +1,12 @@
 import { observer } from "mobx-react-lite";
 import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
-
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
 import { matchingUsers } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
+import { BlockedUsersView } from "../views/BlockedUsersView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -50,11 +50,15 @@ const You = observer(
             props.model.setCurrentFriend(friend.username);
         }
 
+        function unblockUserACB(user) {
+            props.model.unblockUser(user);
+        }
+
         function usernameCB(user) {
             return user.username;
         }
 
-        const excluded = [...props.model.friends, ...props.model.sentRequests].map(usernameCB);
+        const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
         const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded);
 
         const me = {
@@ -95,6 +99,12 @@ const You = observer(
                     friends={[...props.model.friends, me]}
                     onSelect={selectFriendACB}
                 />
+                {props.model.blockedUsers.length > 0 && (
+                    <BlockedUsersView
+                        blocked={props.model.blockedUsers}
+                        onUnblock={unblockUserACB}
+                    />
+                )}
             </>
         );
     }
