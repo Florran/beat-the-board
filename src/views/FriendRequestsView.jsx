@@ -11,7 +11,7 @@ export function FriendRequestsView(props) {
         }
 
         return (
-            <div key={request.username} className="card between">
+            <div key={request.username} className="between">
                 <div className="row">
                     <div className="avatar">{request.username.slice(0, 2).toUpperCase()}</div>
                     <div>
@@ -32,7 +32,6 @@ export function FriendRequestsView(props) {
 
     return (
         <div className="col">
-            <div className="label">Requests ({props.requests.length})</div>
             {props.requests.map(requestCardCB)}
         </div>
     );

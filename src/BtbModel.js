@@ -27,7 +27,9 @@ export const model = {
   currentFriendUsername: null,
   friendToBlock: null,
   blockedUsers: [],
-
+  openSections: [], 
+  friendSort: "recent",
+  friendFilterText: "",
   meetups: [],
   currentMeetupId: null,
   // What the user has typed in the "New meetup" form so far
@@ -197,7 +199,7 @@ export const model = {
       return r.username !== request.username;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
-    this.friends = [...this.friends, request];
+    this.friends = [...this.friends, { ...request, lastInteraction: Date.now() }];
   },
 
   declineRequest(request) {
@@ -325,5 +327,25 @@ export const model = {
 
   setBlockedUsers(users) {
     this.blockedUsers = users;
+  },
+
+  toggleSection(name) {
+    function isOtherSectionCB(section) {
+      return section !== name;
+    }
+
+    if (this.openSections.includes(name)) {
+      this.openSections = this.openSections.filter(isOtherSectionCB);
+    } else {
+      this.openSections = [...this.openSections, name];
+    }
+  },
+
+  setFriendSort(sort) {
+    this.friendSort = sort;
+  },
+
+  setFriendFilterText(text) {
+    this.friendFilterText = text;
   },
 };

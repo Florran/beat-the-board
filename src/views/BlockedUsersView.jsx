@@ -17,8 +17,7 @@ export function BlockedUsersView(props) {
 
     return (
         <div className="col">
-            <div className="label">Blocked ({props.blocked.length})</div>
-            <div className="card col">{props.blocked.map(blockedRowCB)}</div>
+            <div className="col">{props.blocked.map(blockedRowCB)}</div>
         </div>
     );
 }

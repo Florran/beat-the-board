@@ -3,10 +3,12 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { totalReputation } from "../reputation";
 import { AddFriendView } from "../views/AddFriendView";
-import { matchingUsers, mutualFriends } from "../utilities";
+import { matchingUsers, mutualFriends, sortFriends, filterFriends } from "../utilities";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { SentRequestsView } from "../views/SentRequestsView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
+import { SectionView } from "../views/SectionView";
+import { FriendFilterView } from "../views/FriendFilterView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -67,11 +69,50 @@ const You = observer(
 
         const requests = props.model.friendRequests.map(withMutualCB);
 
+        function toggleRequestsACB() {
+            props.model.toggleSection("requests");
+        }
+
+        function togglePendingACB() {
+            props.model.toggleSection("pending");
+        }
+
+        function toggleFriendsACB() {
+            props.model.toggleSection("friends");
+        }
+
+        function toggleBlockedACB() {
+            props.model.toggleSection("blocked");
+        }
+
+        const open = props.model.openSections;
+
         const me = {
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
             isMe: true,
         };
+
+        function sortFriendsACB(sort) {
+            props.model.setFriendSort(sort);
+        }
+
+        function friendFilterTextACB(text) {
+            props.model.setFriendFilterText(text);
+        }
+
+        function withRankCB(friend, index) {
+            return { ...friend, rank: index + 1 };
+        }
+
+        // Leaderboard includes the user and keeps the real rank when searching, Recent only shows friends
+        const sortBy = props.model.friendSort;
+        const filterText = props.model.friendFilterText;
+        const friendList = sortBy === "rep"
+            ? filterFriends(sortFriends([...props.model.friends, me], "rep").map(withRankCB), filterText)
+            : filterFriends(sortFriends(props.model.friends, "recent"), filterText);
+        const searching = filterText.trim() !== "";
+        const previewList = friendList.slice(0, 3);
 
         return (
             <>
@@ -88,28 +129,64 @@ const You = observer(
                     suggestions={suggestions}
                     onPick={pickSuggestionACB}
                 />
-                {props.model.sentRequests.length > 0 && (
+                <SectionView
+                    title="Pending"
+                    count={props.model.sentRequests.length}
+                    open={open.includes("pending")}
+                    onToggle={togglePendingACB}
+                >
                     <SentRequestsView
                         sent={props.model.sentRequests}
                         onCancel={cancelSentRequestACB}
                     />
-                )}
+                </SectionView>
                 {props.model.friendRequests.length > 0 && (
-                    <FriendRequestsView
-                        requests={requests}
-                        onAccept={acceptRequestACB}
-                        onDecline={declineRequestACB}
-                    />
+                    <SectionView
+                        title="Requests"
+                        count={props.model.friendRequests.length}
+                        open={open.includes("requests")}
+                        onToggle={toggleRequestsACB}
+                    >
+                        <FriendRequestsView
+                            requests={requests}
+                            onAccept={acceptRequestACB}
+                            onDecline={declineRequestACB}
+                        />
+                    </SectionView>
                 )}
-                <FriendRankingView
-                    friends={[...props.model.friends, me]}
-                    onSelect={selectFriendACB}
-                />
-                {props.model.blockedUsers.length > 0 && (
-                    <BlockedUsersView
-                        blocked={props.model.blockedUsers}
-                        onUnblock={unblockUserACB}
+                <SectionView
+                    title="Friends"
+                    count={props.model.friends.length}
+                    open={open.includes("friends") || searching}
+                    onToggle={toggleFriendsACB}
+                    controls={
+                        <FriendFilterView
+                            text={filterText}
+                            onTextChange={friendFilterTextACB}
+                            sortBy={sortBy}
+                            onSort={sortFriendsACB}
+                        />
+                    }
+                    preview={<FriendRankingView friends={previewList} ranked={sortBy === "rep"} onSelect={selectFriendACB} />}
+                >
+                    <FriendRankingView
+                        friends={friendList}
+                        ranked={sortBy === "rep"}
+                        onSelect={selectFriendACB}
                     />
+                </SectionView>
+                {props.model.blockedUsers.length > 0 && (
+                    <SectionView
+                        title="Blocked"
+                        count={props.model.blockedUsers.length}
+                        open={open.includes("blocked")}
+                        onToggle={toggleBlockedACB}
+                    >
+                        <BlockedUsersView
+                            blocked={props.model.blockedUsers}
+                            onUnblock={unblockUserACB}
+                        />
+                    </SectionView>
                 )}
             </>
         );

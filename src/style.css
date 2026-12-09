@@ -489,6 +489,15 @@ a.btn {
     }
 }
 
+.rank {
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.sectionHeader {
+  cursor: pointer;
+}
 /* icon colors */
 .star {
   color: var(--star);
@@ -497,4 +506,9 @@ a.btn {
 
 .flame {
   color: var(--flame);
+}
+
+.repPill {
+  min-width: 56px;
+  justify-content: center;
 }

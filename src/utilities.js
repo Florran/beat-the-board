@@ -129,3 +129,25 @@ export function mutualFriends(user, myFriends) {
 
   return (user.friends || []).filter(isMutualCB);
 }
+
+export function sortFriends(friends, sortBy) {
+  function byRepCB(a, b) {
+    return b.rep - a.rep;
+  }
+
+  function byLastInteractionCB(a, b) {
+    return (b.lastInteraction || 0) - (a.lastInteraction || 0);
+  }
+
+  return [...friends].sort(sortBy === "rep" ? byRepCB : byLastInteractionCB);
+}
+
+export function filterFriends(friends, text) {
+  const search = text.trim().toLowerCase();
+
+  function matchesCB(friend) {
+    return friend.username.toLowerCase().includes(search);
+  }
+
+  return friends.filter(matchesCB);
+}
