@@ -7,6 +7,11 @@ import { Fragment } from "react";
 
 export function NextMeetupView(props) {
   const leave = props.trip && leaveText(props.trip.departure, props.now);
+
+  function openACB() {
+    props.onMeetupSelect(props.meetup.id);
+  }
+
   return (
     <div className="col">
       <div className="label">Next meetup</div>
@@ -34,7 +39,7 @@ export function NextMeetupView(props) {
             {props.trip.delay > 0 && <div className="sub"><TriangleExclamationPoint size={14} /> Delayed {props.trip.delay} min</div>}
           </div>
         )}
-        <a className="btn light" href="#/meetup">Open meetup →</a>
+        <a className="btn light" href="#/meetup" onClick={openACB}>Open meetup →</a>
       </div>
     </div>
   );
