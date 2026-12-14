@@ -46,6 +46,7 @@ export function searchTrips(fromId, toId, arriveBy) {
 
     function legToPathCB(leg) {
       return {
+        name: leg.transportation.disassembledName,
         mode: leg.transportation.product.name,
         path: leg.coords
       }
@@ -58,6 +59,7 @@ export function searchTrips(fromId, toId, arriveBy) {
       delay: delayMinutes(last.arrivalTimePlanned, last.arrivalTimeEstimated),
       destination: last.coord,
       legs: journey.legs.map(legToPathCB),
+
     }
   }
 }

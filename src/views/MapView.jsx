@@ -1,11 +1,17 @@
 import { MapContainer, TileLayer, CircleMarker, Polyline } from "react-leaflet"
+import { lineColor } from "../utilities";
 
 export function MapView(props) {
   const url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
   const attribution = "&copy; OpenStreetMap contributors"
 
   function legToPolyLineCB(leg, index) {
-    return <Polyline key={index} positions={leg.path} />
+    const walk = leg.mode === "footpath" ? " walk" : "";
+    return <Polyline
+      key={index}
+      positions={leg.path}
+      className={"mapRoute " + lineColor(leg) + walk}
+    />
   }
 
   return (

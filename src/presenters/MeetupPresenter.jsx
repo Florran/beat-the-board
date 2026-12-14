@@ -1,9 +1,9 @@
 import { observer } from "mobx-react-lite";
 import { MeetupResultsView } from "../views/MeetupResultsView";
-
 import { MapView } from "../views/MapView";
 import { MeetupPlannedView } from "../views/MeetupPlannedView";
 import { nextMeetup } from "../utilities";
+import { MeetupGoingView } from "../views/MeetupGoingView";
 
 const Meetup = observer(
   function MeetupRenderer(props) {
@@ -41,7 +41,7 @@ const Meetup = observer(
 
       return (
         <div className="col">
-          <MeetupPlannedView meetup={meetup} me={me} trip={trip} now={props.model.now} />
+          <MeetupPlannedView meetup={meetup} trip={trip} now={props.model.now} />
           {trip && (
             <MapView
               place={{ name: meetup.place, coord: trip.destination }}
@@ -49,6 +49,7 @@ const Meetup = observer(
               bounds={bounds}
             />
           )}
+          <MeetupGoingView meetup={meetup} me={me}/>
         </div>
       );
     }

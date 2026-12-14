@@ -53,7 +53,17 @@ body {
     line-height: 1.35;
 }
 
-.map { height: 260px; }
+.map { height: 260px; border-radius: 16px; }
+
+.mapRoute { stroke-width: 5; }
+.mapRoute.walk { stroke-dasharray: 2 8; }
+
+.mapRoute.red { stroke: var(--sl-red); }
+.mapRoute.green { stroke: var(--sl-green); }
+.mapRoute.blue { stroke: var(--sl-blue); }
+.mapRoute.pink { stroke: var(--sl-pink); }
+.mapRoute.teal { stroke: var(--sl-teal); }
+.mapRoute.gray { stroke: var(--sl-gray); }
 
 .lucide {
   vertical-align: middle;
