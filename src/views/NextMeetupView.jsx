@@ -11,6 +11,7 @@ export function NextMeetupView(props) {
   }
 
   const leave = props.trip && leaveText(props.trip.departure, props.now);
+
   return (
     <div className="col">
       <div className="label">Next meetup</div>
