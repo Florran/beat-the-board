@@ -8,16 +8,7 @@ import { nextMeetup } from "../utilities";
 const Meetup = observer(
   function MeetupRenderer(props) {
 
-    const trips = props.model.nextTripPromiseState.data;
-    const trip = trips && trips[0];
 
-    function legPathCB(leg) {
-      return leg.path;
-    }
-
-    // bounds is used so leaflet knows what points need to fit on the map
-    // the bounds need to be flat hence the flatmap
-    const bounds = trip && [trip.destination, ...trip.legs.flatMap(legPathCB)];
 
     function isCurrentMeetupCB(meetup) {
       return meetup.id === props.model.currentMeetupId;
@@ -40,7 +31,26 @@ const Meetup = observer(
       const tripData = props.model.nextTripPromiseState.data;
       const trip = next && next.id === meetup.id && tripData ? tripData[0] : null;
 
-      return <MeetupPlannedView meetup={meetup} me={me} trip={trip} now={props.model.now} />;
+      function legPathCB(leg) {
+        return leg.path;
+      }
+
+      // bounds is used so leaflet knows what points need to fit on the map
+      // the bounds need to be flat hence the flatmap
+      const bounds = trip && [trip.destination, ...trip.legs.flatMap(legPathCB)];
+
+      return (
+        <div className="col">
+          <MeetupPlannedView meetup={meetup} me={me} trip={trip} now={props.model.now} />
+          {trip && (
+            <MapView
+              place={{ name: meetup.place, coord: trip.destination }}
+              legs={trip.legs}
+              bounds={bounds}
+            />
+          )}
+        </div>
+      );
     }
 
 
@@ -53,19 +63,7 @@ const Meetup = observer(
 
     const reported = meetup.reports.filter(isMyReportCB).map(reportedNameCB);
 
-    return (
-      <div className="col">
-        <MeetupResultsView meetup={meetup} me={me} reported={reported} onReportLate={reportLateACB} />
-        {trip && (
-          <MapView
-            place={{ name: meetup.place, coord: trip.destination }}
-            legs={trip.legs}
-            bounds={bounds}
-          />
-        )}
-      </div>
-
-    );
+    return <MeetupResultsView meetup={meetup} me={me} reported={reported} onReportLate={reportLateACB} />;
   }
 );
 
