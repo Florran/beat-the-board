@@ -1,3 +1,6 @@
+import { MapPin } from "lucide-react";
+import { PlaceMapView } from "./PlaceMapView";
+
 // The "New meetup" form. Only uses props, all values live in the model.
 export function NewMeetupView(props) {
   function titleInputACB(event) {
@@ -5,6 +8,9 @@ export function NewMeetupView(props) {
   }
   function placeInputACB(event) {
     props.onPlaceChange(event.target.value);
+  }
+  function coordSelectACB(coord) {
+    props.onCoordSelect(coord);
   }
   function todayClickACB() {
     props.onDateChange(props.today);
@@ -24,6 +30,22 @@ export function NewMeetupView(props) {
   }
   function cancelClickACB() {
     props.onCancel();
+  }
+
+  function placeRowCB(place) {
+    function placeClickACB() {
+      props.onPlaceSelect(place);
+    }
+
+    return (
+      <button key={place.id} className="placeRow" onClick={placeClickACB}>
+        <MapPin size={16} />
+        <span className="col">
+          <span className="t2">{place.name}</span>
+          <span className="sub">{place.detail}</span>
+        </span>
+      </button>
+    );
   }
 
   function friendRowCB(friend) {
@@ -54,7 +76,14 @@ export function NewMeetupView(props) {
       <input className="input" placeholder="Fika" value={props.title} onChange={titleInputACB} />
 
       <div className="label">Where & when</div>
-      <input className="input" placeholder="Café String, Mariatorget" value={props.place} onChange={placeInputACB} />
+      <input className="input" placeholder="Search for a stop or an address" value={props.place} onChange={placeInputACB} />
+      {props.places && (props.places.length > 0
+        ? <div className="card col">{props.places.map(placeRowCB)}</div>
+        : <div className="sub">No places found</div>)}
+      <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
+      <div className="sub">
+        {props.coord ? "Tap the map to adjust the position" : "Search above or tap the map to set the position"}
+      </div>
       <div className="row">
         <button className={props.date === props.today ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>
         <button className={props.date === props.tomorrow ? "pill on" : "pill"} onClick={tomorrowClickACB}>Tomorrow</button>

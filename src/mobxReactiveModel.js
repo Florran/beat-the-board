@@ -67,6 +67,21 @@ function newMeetupOpenedACB(path) {
 }
 reaction(currentPathACB, newMeetupOpenedACB);
 
+// When the user types in the place field of the New meetup form, search for matching places.
+// The timer restarts on every letter, so the search runs once the user pauses typing
+let placeSearchTimer = null;
+function placeSearchTextACB() {
+  return reactiveModel.placeSearchText;
+}
+function searchPlacesACB() {
+  reactiveModel.searchPlaces();
+}
+function placeChangedACB() {
+  clearTimeout(placeSearchTimer);
+  placeSearchTimer = setTimeout(searchPlacesACB, 400);
+}
+reaction(placeSearchTextACB, placeChangedACB);
+
 // TODO: the trip (and the delay) is only fetched again when the next meetup changes.
 // It should also refresh every few minutes so the delay stays up to date.
 reactiveModel.planNextTrip();

@@ -1,10 +1,13 @@
 import { resolvePromise } from "./resolvePromise";
-import { searchTrips } from "./slService";
+import { searchTrips, searchPlaces } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
-  return { title: "", place: "", date: toDateInput(Date.now()), time: "18:00", invited: [] };
+  return {
+    title: "", place: "", date: toDateInput(Date.now()), time: "18:00", invited: [],
+    coord: null, // set by choosing a place from the search or by tapping the map
+  };
 }
 
 // TODO:
@@ -40,6 +43,8 @@ export const model = {
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
   darkMode: false,
   nextTripPromiseState: {},
+  placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
+  placeSearchPromiseState: {},
 
   tick() {
     this.now = Date.now();
@@ -67,6 +72,28 @@ export const model = {
 
   setNewMeetupPlace(place) {
     this.newMeetup = { ...this.newMeetup, place: place };
+    this.placeSearchText = place;
+  },
+
+  // Choosing a search hit fills in its name, which should not start a new search
+  chooseNewMeetupPlace(place) {
+    this.newMeetup = { ...this.newMeetup, place: place.name, coord: place.coord };
+    this.placeSearchText = "";
+    resolvePromise(null, this.placeSearchPromiseState);
+  },
+
+  setNewMeetupCoord(coord) {
+    this.newMeetup = { ...this.newMeetup, coord: coord };
+  },
+
+  searchPlaces() {
+    const text = this.placeSearchText.trim();
+    if (text.length < 2) {
+      resolvePromise(null, this.placeSearchPromiseState);
+      return;
+    }
+
+    resolvePromise(searchPlaces(text), this.placeSearchPromiseState);
   },
 
   setNewMeetupDate(date) {
@@ -99,6 +126,7 @@ export const model = {
 
   resetNewMeetup() {
     this.newMeetup = emptyMeetupDraft();
+    this.placeSearchText = "";
   },
 
   // Creates a meetup from the draft, adds it to meetups and clears the draft
@@ -110,12 +138,12 @@ export const model = {
     }
 
     const me = this.profile.username;
-    // TODO: let the user pick an SL stop, without stopId no trip can be planned
     const meetup = {
       id: crypto.randomUUID(), // unique even if several meetups are created in the same millisecond
       icon: "calendar-days",
       title: draft.title.trim(),
       place: draft.place.trim(),
+      coord: draft.coord, // without a coordinate no trip can be planned for the meetup
       startTime: meetupStartTime(draft.date, draft.time),
       host: me,
       going: 1,
@@ -181,13 +209,13 @@ export const model = {
 
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
-    if (!next || !next.stopId) {
+    if (!next || !next.coord) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
 
     // TODO: make sure homeStopId is not hardcoded and that other stops can be used
-    resolvePromise(searchTrips(this.profile.homeStopId, next.stopId, next.startTime), this.nextTripPromiseState);
+    resolvePromise(searchTrips(this.profile.homeStopId, next.coord, next.startTime), this.nextTripPromiseState);
   },
 
   setFriends(friends) {

@@ -20,7 +20,7 @@ export const mockMeetups = [
     startTime: Date.now() + 4 * DAY, host: "Erik", going: 4, myAnswer: "join",
     attendees: ["du", "Erik", "Moa"],
     reports: [], delays: {},
-    stopId: "9091001000009204" // Tekniska högskolan
+    coord: [59.347888, 18.0723825]
   },
 
   // Past meetups, for testing reputationChange

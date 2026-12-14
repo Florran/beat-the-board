@@ -17,11 +17,13 @@
     },
     "dependencies": {
         "firebase": "latest",
+        "leaflet": "^1.9.4",
         "lucide-react": "^1.89.0",
         "mobx": "latest",
         "mobx-react-lite": "latest",
         "react": "latest",
         "react-dom": "latest",
+        "react-leaflet": "^5.0.0",
         "react-router-dom": "latest"
     }
 }
