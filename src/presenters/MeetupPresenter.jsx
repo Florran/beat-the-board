@@ -37,14 +37,14 @@ const Meetup = observer(
 
       // bounds is used so leaflet knows what points need to fit on the map
       // the bounds need to be flat hence the flatmap
-      const bounds = trip && [trip.destination, ...trip.legs.flatMap(legPathCB)];
+      const bounds = trip && [meetup.coord, ...trip.legs.flatMap(legPathCB)];
 
       return (
         <div className="col">
           <MeetupPlannedView meetup={meetup} trip={trip} now={props.model.now} />
           {trip && (
             <MapView
-              place={{ name: meetup.place, coord: trip.destination }}
+              place={{ name: meetup.place, coord: meetup.coord }}
               legs={trip.legs}
               bounds={bounds}
             />

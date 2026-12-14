@@ -12,6 +12,12 @@ const NewMeetup = observer(
     function placeChangeACB(place) {
       props.model.setNewMeetupPlace(place);
     }
+    function placeSelectACB(place) {
+      props.model.chooseNewMeetupPlace(place);
+    }
+    function coordSelectACB(coord) {
+      props.model.setNewMeetupCoord(coord);
+    }
     function dateChangeACB(date) {
       props.model.setNewMeetupDate(date);
     }
@@ -35,6 +41,8 @@ const NewMeetup = observer(
       <NewMeetupView
         title={draft.title}
         place={draft.place}
+        places={props.model.placeSearchPromiseState.data}
+        coord={draft.coord}
         date={draft.date}
         today={toDateInput(now)}
         tomorrow={toDateInput(addDays(now, 1))}
@@ -44,6 +52,8 @@ const NewMeetup = observer(
         canCreate={isValidMeetupDraft(draft, now)}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
+        onPlaceSelect={placeSelectACB}
+        onCoordSelect={coordSelectACB}
         onDateChange={dateChangeACB}
         onTimeChange={timeChangeACB}
         onInviteToggle={inviteToggleACB}

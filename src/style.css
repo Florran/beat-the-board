@@ -300,6 +300,19 @@ button {
   flex: 1;
 }
 
+.placeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  text-align: left;
+}
+
+.placeRow .col {
+  gap: 2px;
+}
+
 /* Big dark action button, like "Create & send invites" */
 .btn {
   height: 48px;
