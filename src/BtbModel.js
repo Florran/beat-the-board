@@ -10,10 +10,6 @@ function emptyMeetupDraft() {
   };
 }
 
-// TODO:
-// - Fields for trips, like chosenTrip
-// - Methods to change model state
-
 export const model = {
   user: undefined, // undefined until auth has been added, null == signed out
   ready: false, // for persistence and remote updates etc
@@ -35,6 +31,9 @@ export const model = {
   friendFilterText: "",
   meetups: [],
   currentMeetupId: null,
+
+  chosenTripIndex: 0, // which of the SL options the user picked on the route page
+  startedTripMeetupId: null, // the meetup the user has started traveling to, null when in planning
   // What the user has typed in the "New meetup" form so far
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
@@ -204,7 +203,9 @@ export const model = {
     const trips = this.nextTripPromiseState.data;
     const next = nextMeetup(this.meetups, this.now);
     if (!trips || trips.length === 0 || !next) return;
-    this.recordDelay(next.id, this.profile.username, trips[0].delay);
+
+    const trip = trips[this.chosenTripIndex] || trips[0];
+    this.recordDelay(next.id, this.profile.username, trip.delay);
   },
 
   planNextTrip() {
@@ -216,6 +217,25 @@ export const model = {
 
     // TODO: make sure homeStopId is not hardcoded and that other stops can be used
     resolvePromise(searchTrips(this.profile.homeStopId, next.coord, next.startTime), this.nextTripPromiseState);
+  },
+
+  chooseTrip(index) {
+    this.chosenTripIndex = index;
+  },
+
+  startTrip(meetupId) {
+    this.startedTripMeetupId = meetupId;
+  },
+
+  // not in the mock/prototype but probably something we will need later
+  stopTrip() {
+    this.startedTripMeetupId = null;
+  },
+
+  // Called when the next meetup changes, since the old choice belongs to another meetups trips
+  resetRoute() {
+    this.chosenTripIndex = 0;
+    this.startedTripMeetupId = null;
   },
 
   setFriends(friends) {
