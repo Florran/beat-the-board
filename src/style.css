@@ -635,16 +635,26 @@ a.btn {
 .timelineRow.end { padding-bottom: 0; }
 .timelineRow.end::before { display: none; }
 
+/* Login page: logo at the top, the hero with the sign-in button at the bottom */
 .login {
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  text-align: center;
+  justify-content: space-between;
+  padding: 24px 0 8px;
 }
 
-.login .btn {
-  padding: 0 24px;
+.login .brand {
+  justify-content: center;
+}
+
+.login .hero {
+  padding: 22px;
+  gap: 14px;
+}
+
+.loginTitle {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
 }
