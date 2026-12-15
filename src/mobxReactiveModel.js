@@ -1,6 +1,8 @@
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup } from "./utilities";
+import { connectToPersistence } from "./firestoreModel";
+import { mockFriends, mockFriendRequests, mockUsers, mockBlockedUsers } from "./mockData";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -27,17 +29,11 @@ setInterval(tickACB, 30*1000)
 // used only as debugging
 window.myModel = reactiveModel; // TODO: remove this before prod
 
-// TODO: remove everything around mockData from this file before prod
-import { mockMeetups, mockProfile, mockFriends, mockFriendRequests, mockUsers, mockBlockedUsers } from "./mockData";
-reactiveModel.setProfile(mockProfile);
-reactiveModel.setMeetups(mockMeetups);
-reactiveModel.setAllUsers([...mockFriends, ...mockFriendRequests, ...mockUsers, ...mockBlockedUsers]);
+// login and saving/reading the user's data in Firestore
+connectToPersistence(reactiveModel, reaction);
 
-// This should be called at start in prod but it relies on mockData right now
-// hence it needs to be called down here after the import
-reactiveModel.setFriends(mockFriends);
-reactiveModel.setFriendRequests(mockFriendRequests);
-reactiveModel.setBlockedUsers(mockBlockedUsers);
+// TODO: other users should come from Firestore, until then friend search uses mock users
+reactiveModel.setAllUsers([...mockFriends, ...mockFriendRequests, ...mockUsers, ...mockBlockedUsers]);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {
@@ -85,7 +81,6 @@ reaction(placeSearchTextACB, placeChangedACB);
 
 // TODO: the trip (and the delay) is only fetched again when the next meetup changes.
 // It should also refresh every few minutes so the delay stays up to date.
-reactiveModel.planNextTrip();
 
 // When dark mode is switched, set the theme on the page so the CSS can change colors
 function darkModeACB() {
@@ -95,3 +90,12 @@ function applyThemeACB(darkMode) {
   document.documentElement.dataset.theme = darkMode ? "dark" : "light";
 }
 reaction(darkModeACB, applyThemeACB, { fireImmediately: true });
+
+// After logging out, the next login should start on Home and not on the page the last user was on
+function userACB() {
+  return reactiveModel.user;
+}
+function userChangedACB(user) {
+  if (user === null) window.location.hash = "#/";
+}
+reaction(userACB, userChangedACB);
