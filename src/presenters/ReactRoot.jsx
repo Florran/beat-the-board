@@ -25,9 +25,10 @@ function createRouter(model) {
 
 const ReactRoot = observer(
   function ReactRoot(props) {
-    // the app is only shown when logged in and the data is loaded
+    // login page, loading, or the app, depending on auth and if the data is read
     function appCB() {
-      if (!props.model.user) return null;
+      if (props.model.user === undefined) return <SuspenseView promise="loading" />;
+      if (!props.model.user) return <GoogleAuth model={props.model} />;
       if (!props.model.ready) return <SuspenseView promise="loading" error={props.model.authError} />;
       return <RouterProvider router={createRouter(props.model)} />;
     }
@@ -36,7 +37,6 @@ const ReactRoot = observer(
       <div className="shell">
         <div className="shellMain">
           {appCB()}
-          <GoogleAuth model={props.model} />
         </div>
         {props.model.ready && <Nav model={props.model} />}
       </div>

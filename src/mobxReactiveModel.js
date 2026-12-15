@@ -90,3 +90,12 @@ function applyThemeACB(darkMode) {
   document.documentElement.dataset.theme = darkMode ? "dark" : "light";
 }
 reaction(darkModeACB, applyThemeACB, { fireImmediately: true });
+
+// After logging out, the next login should start on Home and not on the page the last user was on
+function userACB() {
+  return reactiveModel.user;
+}
+function userChangedACB(user) {
+  if (user === null) window.location.hash = "#/";
+}
+reaction(userACB, userChangedACB);

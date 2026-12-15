@@ -10,6 +10,7 @@ import { BlockedUsersView } from "../views/BlockedUsersView";
 import { SectionView } from "../views/SectionView";
 import { FriendFilterView } from "../views/FriendFilterView";
 import { DarkModeView } from "../views/DarkModeView";
+import { GoogleAuth } from "./GoogleAuthPresenter";
 
 const You = observer(
     function YouRenderer(props) {
@@ -200,6 +201,7 @@ const You = observer(
                     darkMode={props.model.darkMode}
                     onToggle={toggleDarkModeACB}
                 />
+                <GoogleAuth model={props.model} />
             </>
         );
     }
