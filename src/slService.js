@@ -44,12 +44,32 @@ export function searchTrips(fromId, toCoord, arriveBy) {
       };
     }
 
-    function legToPathCB(leg) {
+    function legToStepCB(leg) {
+      const origin = leg.origin;
+      const destination = leg.destination;
+      const kind = legKind(leg);
+
       return {
+        kind: kind,
         name: leg.transportation.disassembledName,
         mode: leg.transportation.product.name,
-        path: leg.coords
-      }
+        direction: leg.transportation.destination?.name,
+        from: {
+          ...placeName(origin),
+          time: origin.departureTimeEstimated || origin.departureTimePlanned,
+          plannedTime: origin.departureTimePlanned,
+        },
+        to: {
+          ...placeName(destination),
+          time: destination.arrivalTimeEstimated || destination.arrivalTimePlanned,
+          plannedTime: destination.arrivalTimePlanned,
+        },
+        stops: kind === "ride" ? leg.stopSequence.length - 1 : 0,
+        minutes: Math.round(leg.duration / 60),
+        distance: leg.distance, // only walks have this, transfers inside a station don't
+        delay: delayMinutes(origin.departureTimePlanned, origin.departureTimeEstimated),
+        path: leg.coords,
+      };
     }
 
     return {
@@ -58,7 +78,7 @@ export function searchTrips(fromId, toCoord, arriveBy) {
       lines: journey.legs.filter(hasLineCB).map(lineCB),
       delay: delayMinutes(last.arrivalTimePlanned, last.arrivalTimeEstimated),
       destination: last.coord,
-      legs: journey.legs.map(legToPathCB),
+      legs: journey.legs.map(legToStepCB),
 
     }
   }
@@ -114,4 +134,21 @@ function toSlTime(date) {
 function delayMinutes(planned, estimated) {
   if (!estimated) return 0;
   return Math.round((new Date(estimated) - new Date(planned)) / 60000);
+}
+
+// SL marks walks with class 100 and transfers inside a station with class 99
+function legKind(leg) {
+  const productClass = leg.transportation.product.class;
+  if (productClass === 100) return "walk";
+  if (productClass === 99) return "transfer";
+  return "ride";
+}
+
+// A platform is named after its letter, so the stop name comes from its parent
+function placeName(point) {
+  if (point.type !== "platform") return { name: point.disassembledName, platform: null };
+
+  const stop = point.parent.disassembledName;
+  const platform = point.disassembledName === stop ? null : point.disassembledName;
+  return { name: stop, platform: platform };
 }
