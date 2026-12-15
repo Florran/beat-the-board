@@ -37,6 +37,7 @@ export function NextMeetupView(props) {
             </div>
             <div className="row">{props.trip.lines.map(lineBadgeCB)}</div>
             {props.trip.delay > 0 && <div className="sub"><TriangleExclamationPoint size={14} /> Delayed {props.trip.delay} min</div>}
+            <a className="sub" href="#/route">See route →</a>
           </div>
         )}
         <a className="btn light" href="#/meetup" onClick={openClickACB} >Open meetup →</a>
