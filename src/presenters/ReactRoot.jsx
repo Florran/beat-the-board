@@ -6,6 +6,7 @@ import { Home } from "./HomePresenter";
 import { You } from "./YouPresenter";
 import { NewMeetup } from "./NewMeetupPresenter";
 import { FriendProfile } from "./FriendProfilePresenter";
+import { Route } from "./RoutePresenter";
 
 // TODO:
 // - change static divs to actual custom components when they are available
@@ -15,7 +16,8 @@ function createRouter(model) {
     { path: "/meetup", element: <Meetup model={model} /> },
     { path: "/new", element: <NewMeetup model={model} /> },
     { path: "/you", element: <You model={model} /> },
-    { path: "/friend", element: <FriendProfile model={model} /> }
+    { path: "/friend", element: <FriendProfile model={model} /> },
+    { path: "/route", element: <Route model={model} /> },
   ]);
 }
 

@@ -556,3 +556,81 @@ a.btn {
   min-width: 56px;
   justify-content: center;
 }
+
+/* Route page: the three trip options */
+.routeOptions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.routeOption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+}
+
+.routeOption.chosen {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* Route page: the timeline */
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.timelineRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 14px 1fr;
+  column-gap: 10px;
+  padding-bottom: 16px;
+}
+
+.timelineTime {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.timelineDot {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+/* The connector from a stop down to the next one, 55px puts it under the middle of the dot */
+.timelineRow::before {
+  content: "";
+  position: absolute;
+  left: 55px;
+  top: 8px;
+  bottom: -2px;
+  width: 3px;
+  background: var(--ink);
+}
+
+.timelineRow.walk::before {
+  width: 0;
+  background: none;
+  border-left: 3px dotted var(--muted);
+}
+
+.timelineRow.red::before { background: var(--sl-red); }
+.timelineRow.green::before { background: var(--sl-green); }
+.timelineRow.blue::before { background: var(--sl-blue); }
+.timelineRow.pink::before { background: var(--sl-pink); }
+.timelineRow.teal::before { background: var(--sl-teal); }
+.timelineRow.gray::before { background: var(--sl-gray); }
+
+.timelineRow.end { padding-bottom: 0; }
+.timelineRow.end::before { display: none; }

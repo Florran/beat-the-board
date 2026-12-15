@@ -151,3 +151,39 @@ export function filterFriends(friends, text) {
 
   return friends.filter(matchesCB);
 }
+
+function changeCountCB(trip) {
+  function isRideCB(leg) {
+    return leg.kind === "ride";
+  }
+  return Math.max(trip.legs.filter(isRideCB).length - 1, 0);
+}
+
+function changesText(count) {
+  if (count === 0) return "No changes";
+  if (count === 1) return "1 change";
+  return count + " changes";
+}
+
+// One card per SL trip. SLs own suggestion always comes first and is never replaced
+export function routeOptions(trips) {
+  const changes = trips.map(changeCountCB);
+  const fewestIndex = changes.indexOf(Math.min(...changes));
+
+  function labelOf(trip, index) {
+    if (index === 0) return "SL suggests";
+    if (index === fewestIndex && changes[index] < changes[0]) return "Fewer changes";
+    return new Date(trip.departure) < new Date(trips[0].departure) ? "Earlier" : "Later";
+  }
+
+  function optionCB(trip, index) {
+    return {
+      index: index,
+      arrival: trip.arrival,
+      label: labelOf(trip, index),
+      detail: changesText(changes[index]),
+    };
+  }
+
+  return trips.map(optionCB);
+}

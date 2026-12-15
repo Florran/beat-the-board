@@ -6,7 +6,7 @@ export function MapView(props) {
   const attribution = "&copy; OpenStreetMap contributors"
 
   function legToPolyLineCB(leg, index) {
-    const walk = leg.mode === "footpath" ? " walk" : "";
+    const walk = leg.kind === "ride" ? "" : " walk";
     return <Polyline
       key={index}
       positions={leg.path}

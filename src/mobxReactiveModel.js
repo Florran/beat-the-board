@@ -41,7 +41,7 @@ reactiveModel.setBlockedUsers(mockBlockedUsers);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {
-  return reactiveModel.nextTripPromiseState.data;
+  return [reactiveModel.nextTripPromiseState.data, reactiveModel.chosenTripIndex]; // so mobx reacts to both not only the promise state
 }
 function saveDelayACB() {
   reactiveModel.saveNextTripDelay();
@@ -54,6 +54,7 @@ function nextMeetupIdACB() {
   return next ? next.id : null;
 }
 function planTripACB() {
+  reactiveModel.resetRoute(); // so chosenTripIndex does not point at a trip for a previous meetup
   reactiveModel.planNextTrip();
 }
 reaction(nextMeetupIdACB, planTripACB);

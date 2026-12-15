@@ -33,6 +33,7 @@ export function MeetupPlannedView(props) {
               <span className="num2">{formatTime(props.trip.arrival)}</span>
             </div>
           </div>
+          <a className="btn light" href="#/route">See route →</a>
         </div>
       )}
     </div>
