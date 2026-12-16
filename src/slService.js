@@ -28,6 +28,8 @@ export function searchTrips(fromId, toCoord, arriveBy) {
   return fetch(url, options).then(responseJsonACB).then(getJourneysACB);
 
   function getJourneysACB(body) {
+    // SL leaves out journeys and sends a message instead, e.g. when the date is too far ahead or nothing connects
+    if (!body.journeys) throw new Error("SL found no trip for this meetup");
     return body.journeys.map(journeyToTripCB)
   }
 
