@@ -39,6 +39,10 @@ export const model = {
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
+  homeStop: null, // {id, name} of the SL stop routes start from, private to the user
+  homeStopSearchText: "",
+  homeStopSearchPromiseState: {},
+
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
   darkMode: false,
@@ -89,8 +93,11 @@ export const model = {
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
     this.upcomingExpanded = false;
+    this.homeStopSearchText = "";
+    this.homeStop = null;
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
+    resolvePromise(null, this.homeStopSearchPromiseState);
   },
 
   toggleUpcomingExpanded() {
@@ -133,6 +140,31 @@ export const model = {
     }
 
     resolvePromise(searchPlaces(text), this.placeSearchPromiseState);
+  },
+
+  // used when reading from Firestore
+  setHomeStop(stop) {
+    this.homeStop = stop;
+  },
+
+  setHomeStopSearchText(text) {
+    this.homeStopSearchText = text;
+  },
+
+  searchHomeStops() {
+    const text = this.homeStopSearchText.trim();
+    if (text.length < 2) {
+      resolvePromise(null, this.homeStopSearchPromiseState);
+      return;
+    }
+
+    resolvePromise(searchPlaces(text, true), this.homeStopSearchPromiseState);
+  },
+
+  chooseHomeStop(place) {
+    this.homeStop = { id: place.id, name: place.name };
+    this.homeStopSearchText = "";
+    resolvePromise(null, this.homeStopSearchPromiseState);
   },
 
   setNewMeetupDate(date) {
@@ -253,16 +285,16 @@ export const model = {
     this.recordDelay(next.id, this.profile.username, trip.delay);
   },
 
+  // TODO: look in to the use of GPS and if that should be done here
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
     // new users have no home stop yet
-    if (!next || !next.coord || !this.profile || !this.profile.homeStopId) {
+    if (!next || !next.coord || !this.homeStop) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
 
-    // TODO: make sure homeStopId is not hardcoded and that other stops can be used
-    resolvePromise(searchTrips(this.profile.homeStopId, next.coord, next.startTime), this.nextTripPromiseState);
+    resolvePromise(searchTrips(this.homeStop.id, next.coord, next.startTime), this.nextTripPromiseState);
   },
 
   chooseTrip(index) {

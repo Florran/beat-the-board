@@ -44,16 +44,17 @@ function saveDelayACB() {
 }
 reaction(nextTripDataACB, saveDelayACB);
 
-// When the next meetup changes (e.g. a new one is created), plan a new trip for it
-function nextMeetupIdACB() {
+// When the next meetup or the home stop changes, plan a new trip.
+// A string is returned since a new array would never equal the last one and replan on every tick
+function tripInputsACB() {
   const next = nextMeetup(reactiveModel.meetups, reactiveModel.now);
-  return next ? next.id : null;
+  return (next ? next.id : "") + "|" + (reactiveModel.homeStop ? reactiveModel.homeStop.id : "");
 }
 function planTripACB() {
   reactiveModel.resetRoute(); // so chosenTripIndex does not point at a trip for a previous meetup
   reactiveModel.planNextTrip();
 }
-reaction(nextMeetupIdACB, planTripACB);
+reaction(tripInputsACB, planTripACB);
 
 // When the New meetup page is opened, make sure the draft's date isn't in the past
 function currentPathACB() {
@@ -78,6 +79,20 @@ function placeChangedACB() {
   placeSearchTimer = setTimeout(searchPlacesACB, 400);
 }
 reaction(placeSearchTextACB, placeChangedACB);
+
+// Same as above for the home stop search on the You page
+let homeStopTimer = null;
+function homeStopSearchTextACB() {
+  return reactiveModel.homeStopSearchText;
+}
+function searchHomeStopsACB() {
+  reactiveModel.searchHomeStops();
+}
+function homeStopTextChangedACB() {
+  clearTimeout(homeStopTimer);
+  homeStopTimer = setTimeout(searchHomeStopsACB, 400);
+}
+reaction(homeStopSearchTextACB, homeStopTextChangedACB);
 
 // TODO: the trip (and the delay) is only fetched again when the next meetup changes.
 // It should also refresh every few minutes so the delay stays up to date.

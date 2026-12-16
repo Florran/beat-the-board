@@ -38,6 +38,7 @@ export function connectToPersistence(model, watchFunction) {
     model.setSentRequests(data.sentRequests || []);
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
+    model.setHomeStop(data.homeStop || null);
 
     model.setReady(true); // last, so nothing is saved before everything is read
 
@@ -64,6 +65,7 @@ export function connectToPersistence(model, watchFunction) {
       model.sentRequests,
       model.blockedUsers,
       model.currentMeetupId,
+      model.homeStop,
     ];
   }
 
@@ -80,6 +82,7 @@ export function connectToPersistence(model, watchFunction) {
         sentRequests: model.sentRequests,
         blockedUsers: model.blockedUsers,
         currentMeetupId: model.currentMeetupId,
+        homeStop: model.homeStop,
       },
       { merge: true }
     ).catch(saveErrorACB);
