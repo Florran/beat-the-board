@@ -18,7 +18,7 @@ export const model = {
   profile: null, // sub object like: {username, friendCode, streak, ...}
   friends: [],
   friendRequests: [],
-  allUsers: [],
+  foundUsers: [], // profiles from the latest friend search, filled in by the persistence
   sentRequests: [],
   friendSearchText: "",
   addFriendMessage: null,
@@ -74,6 +74,7 @@ export const model = {
   resetUserData() {
     this.profile = null;
     this.friends = [];
+    this.foundUsers = [];
     this.friendRequests = [];
     this.sentRequests = [];
     this.friendSearchText = "";
@@ -343,8 +344,8 @@ export const model = {
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
   },
 
-  setAllUsers(users) {
-    this.allUsers = users;
+  setFoundUsers(users) {
+    this.foundUsers = users;
   },
 
   setFriendSearchText(text) {
@@ -365,7 +366,8 @@ export const model = {
       return;
     }
 
-    if (matchesSearchCB(this.profile)) {
+    // only the code counts since others can have the same username
+    if (this.profile.friendCode.toLowerCase() === search) {
       this.addFriendMessage = { type: "error", text: "That's your own code" };
       return;
     }
@@ -394,7 +396,7 @@ export const model = {
       return;
     }
 
-    const user = this.allUsers.find(matchesSearchCB);
+    const user = this.foundUsers.find(matchesSearchCB);
     if (!user) {
       this.addFriendMessage = { type: "error", text: "No user found with that name or code" };
       return;

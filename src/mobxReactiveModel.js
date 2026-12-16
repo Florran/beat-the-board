@@ -2,7 +2,6 @@ import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup } from "./utilities";
 import { connectToPersistence } from "./firestoreModel";
-import { mockFriends, mockFriendRequests, mockUsers, mockBlockedUsers } from "./mockData";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -31,9 +30,6 @@ window.myModel = reactiveModel; // TODO: remove this before prod
 
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
-
-// TODO: other users should come from Firestore, until then friend search uses mock users
-reactiveModel.setAllUsers([...mockFriends, ...mockFriendRequests, ...mockUsers, ...mockBlockedUsers]);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {

@@ -34,7 +34,7 @@ const You = observer(
         }
 
         function pickSuggestionACB(user) {
-            props.model.setFriendSearchText(user.username);
+            props.model.setFriendSearchText(user.friendCode); // usernames are not unique, the code is
             props.model.sendFriendRequest();
         }
 
@@ -76,7 +76,7 @@ const You = observer(
         }
 
         const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
-        const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded).slice(0, 5);
+        const suggestions = matchingUsers(props.model.foundUsers, props.model.friendSearchText, excluded).slice(0, 5);
 
         function withMutualCB(request) {
             return { ...request, mutual: mutualFriends(request, props.model.friends).length };
