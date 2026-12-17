@@ -24,7 +24,7 @@ export const model = {
   addFriendMessage: null,
   friendCodeCopied: false,
   friendToRemove: null,
-  currentFriendUsername: null,
+  currentFriendUid: null,
   friendToBlock: null,
   blockedUsers: [],
   openSections: [],
@@ -81,7 +81,7 @@ export const model = {
     this.addFriendMessage = null;
     this.friendCodeCopied = false;
     this.friendToRemove = null;
-    this.currentFriendUsername = null;
+    this.currentFriendUid = null;
     this.friendToBlock = null;
     this.blockedUsers = [];
     this.openSections = [];
@@ -331,7 +331,7 @@ export const model = {
 
   acceptRequest(request) {
     function isOtherRequestCB(r) {
-      return r.username !== request.username;
+      return r.uid !== request.uid;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
     this.friends = [...this.friends, { ...request, lastInteraction: Date.now() }];
@@ -339,7 +339,7 @@ export const model = {
 
   declineRequest(request) {
     function isOtherRequestCB(r) {
-      return r.username !== request.username;
+      return r.uid !== request.uid;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
   },
@@ -357,8 +357,11 @@ export const model = {
   sendFriendRequest() {
     const search = this.friendSearchText.trim().replace("@", "").toLowerCase();
 
-    function matchesSearchCB(user) {
-      return user.username.toLowerCase() === search || user.friendCode.toLowerCase() === search;
+    function codeMatchesCB(user) {
+      return user.friendCode.toLowerCase() === search;
+    }
+    function nameMatchesCB(user) {
+      return user.username.toLowerCase() === search;
     }
 
     if (!search) {
@@ -372,33 +375,39 @@ export const model = {
       return;
     }
 
-    const friend = this.friends.find(matchesSearchCB);
-    if (friend) {
-      this.addFriendMessage = { type: "error", text: friend.username + " is already your friend" };
+    // the friend code is unique, a username is only enough if one user has it
+    const sameName = this.foundUsers.filter(nameMatchesCB);
+    const user = this.foundUsers.find(codeMatchesCB) || (sameName.length === 1 ? sameName[0] : null);
+    if (!user && sameName.length > 1) {
+      this.addFriendMessage = { type: "error", text: "Several users are called " + sameName[0].username + ", use their friend code" };
       return;
     }
-
-    const sent = this.sentRequests.find(matchesSearchCB);
-    if (sent) {
-      this.addFriendMessage = { type: "error", text: "Request already sent to " + sent.username };
-      return;
-    }
-
-    const blocked = this.blockedUsers.find(matchesSearchCB);
-    if (blocked) {
-      this.addFriendMessage = { type: "error", text: blocked.username + " is blocked, unblock them below first" };
-      return;
-    }
-
-    const requester = this.friendRequests.find(matchesSearchCB);
-    if (requester) {
-      this.addFriendMessage = { type: "error", text: requester.username + " already sent you a request, accept it below" };
-      return;
-    }
-
-    const user = this.foundUsers.find(matchesSearchCB);
     if (!user) {
       this.addFriendMessage = { type: "error", text: "No user found with that name or code" };
+      return;
+    }
+
+    function sameUserCB(other) {
+      return other.uid === user.uid;
+    }
+
+    if (this.friends.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: user.username + " is already your friend" };
+      return;
+    }
+
+    if (this.sentRequests.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: "Request already sent to " + user.username };
+      return;
+    }
+
+    if (this.blockedUsers.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: user.username + " is blocked, unblock them below first" };
+      return;
+    }
+
+    if (this.friendRequests.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: user.username + " already sent you a request, accept it below" };
       return;
     }
 
@@ -413,39 +422,39 @@ export const model = {
 
   cancelSentRequest(user) {
     function isOtherUserCB(u) {
-      return u.username !== user.username;
+      return u.uid !== user.uid;
     }
     this.sentRequests = this.sentRequests.filter(isOtherUserCB);
   },
 
-  setFriendToRemove(username) {
-    this.friendToRemove = username;
+  setFriendToRemove(uid) {
+    this.friendToRemove = uid;
   },
 
   // Removes a friend and closes the confirmation
-  removeFriend(username) {
+  removeFriend(uid) {
     function isOtherFriendCB(friend) {
-      return friend.username !== username;
+      return friend.uid !== uid;
     }
     this.friends = this.friends.filter(isOtherFriendCB);
     this.friendToRemove = null;
   },
 
-  setCurrentFriend(username) {
-    this.currentFriendUsername = username;
+  setCurrentFriend(uid) {
+    this.currentFriendUid = uid;
     this.friendToRemove = null;
     this.friendToBlock = null;
   },
 
 
-  setFriendToBlock(username) {
-    this.friendToBlock = username;
+  setFriendToBlock(uid) {
+    this.friendToBlock = uid;
   },
 
   // Blocks a user, remove them from friend list, and requests and hides them from search
   blockUser(user) {
     function isOtherUserCB(u) {
-      return u.username !== user.username;
+      return u.uid !== user.uid;
     }
     this.friends = this.friends.filter(isOtherUserCB);
     this.friendRequests = this.friendRequests.filter(isOtherUserCB);
@@ -456,7 +465,7 @@ export const model = {
 
   unblockUser(user) {
     function isOtherUserCB(u) {
-      return u.username !== user.username;
+      return u.uid !== user.uid;
     }
     this.blockedUsers = this.blockedUsers.filter(isOtherUserCB);
   },

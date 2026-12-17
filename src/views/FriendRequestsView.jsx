@@ -16,7 +16,7 @@ export function FriendRequestsView(props) {
         }
 
         return (
-            <div key={request.username} className="between">
+            <div key={request.uid} className="between">
                 <div className="row" onClick={selectACB}>
                     <div className="avatar">{request.username.slice(0, 2).toUpperCase()}</div>
                     <div>

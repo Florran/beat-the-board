@@ -5,7 +5,7 @@ export function SentRequestsView(props) {
         }
 
         return (
-            <div key={user.username} className="between">
+            <div key={user.uid} className="between">
                 <div className="row">
                     <div className="avatar">{user.username.slice(0, 2).toUpperCase()}</div>
                     <div>
