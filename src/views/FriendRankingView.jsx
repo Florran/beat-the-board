@@ -9,7 +9,7 @@ export function FriendRankingView(props) {
         }
 
         return (
-            <div key={friend.username} className="between" onClick={selectACB}>
+            <div key={friend.uid} className="between" onClick={selectACB}>
                 <div className="row">
                     {props.ranked && <span className="sub rank">{friend.rank}</span>}
                     <div className={friend.isMe ? "avatar me" : "avatar"}>

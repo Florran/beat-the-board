@@ -52,7 +52,7 @@ const You = observer(
         }
 
         function selectFriendACB(friend) {
-            props.model.setCurrentFriend(friend.username);
+            props.model.setCurrentFriend(friend.uid);
         }
 
         function unblockUserACB(user) {
@@ -63,8 +63,8 @@ const You = observer(
             props.model.toggleDarkMode();
         }
 
-        function usernameCB(user) {
-            return user.username;
+        function uidCB(user) {
+            return user.uid;
         }
 
         function homeStopTextACB(text) {
@@ -75,7 +75,7 @@ const You = observer(
             props.model.chooseHomeStop(stop);
         }
 
-        const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
+        const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(uidCB);
         const suggestions = matchingUsers(props.model.foundUsers, props.model.friendSearchText, excluded).slice(0, 5);
 
         function withMutualCB(request) {
@@ -103,6 +103,7 @@ const You = observer(
         const open = props.model.openSections;
 
         const me = {
+            uid: props.model.profile.uid,
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
             isMe: true,

@@ -5,7 +5,7 @@ import { mutualFriends } from "../utilities";
 const FriendProfile = observer(
     function FriendProfileRenderer(props) {
         function isCurrentUserCB(user) {
-            return user.username === props.model.currentFriendUsername;
+            return user.uid === props.model.currentFriendUid;
         }
 
         const friend = props.model.friends.find(isCurrentUserCB);
@@ -23,11 +23,11 @@ const FriendProfile = observer(
         }
 
         function removeACB() {
-            props.model.setFriendToRemove(user.username);
+            props.model.setFriendToRemove(user.uid);
         }
 
         function confirmRemoveACB() {
-            props.model.removeFriend(user.username);
+            props.model.removeFriend(user.uid);
         }
 
         function cancelRemoveACB() {
@@ -35,7 +35,7 @@ const FriendProfile = observer(
         }
 
         function blockACB() {
-            props.model.setFriendToBlock(user.username);
+            props.model.setFriendToBlock(user.uid);
         }
 
         function confirmBlockACB() {
@@ -53,11 +53,11 @@ const FriendProfile = observer(
                 mutual={mutualFriends(user, props.model.friends).length}
                 onAccept={acceptACB}
                 onDecline={declineACB}
-                confirmingRemove={props.model.friendToRemove === user.username}
+                confirmingRemove={props.model.friendToRemove === user.uid}
                 onRemove={removeACB}
                 onConfirmRemove={confirmRemoveACB}
                 onCancelRemove={cancelRemoveACB}
-                confirmingBlock={props.model.friendToBlock === user.username}
+                confirmingBlock={props.model.friendToBlock === user.uid}
                 onBlock={blockACB}
                 onConfirmBlock={confirmBlockACB}
                 onCancelBlock={cancelBlockACB}

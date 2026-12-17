@@ -8,5 +8,20 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == uid;
     }
+    match /friendRequests/{requestId} {
+      allow read, delete: if request.auth != null
+        && (request.auth.uid == resource.data.fromUid || request.auth.uid == resource.data.toUid);
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.fromUid
+        && requestId == request.resource.data.fromUid + "_" + request.resource.data.toUid;
+    }
+    match /friendships/{friendshipId} {
+      allow read, delete: if request.auth != null
+        && request.auth.uid in resource.data.uids;
+      allow create: if request.auth != null
+        && request.resource.data.uids.size() == 2
+        && request.auth.uid == request.resource.data.uids[1]
+        && exists(/databases/$(database)/documents/friendRequests/$(friendshipId));
+    }
   }
 }
