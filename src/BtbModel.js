@@ -232,8 +232,8 @@ export const model = {
       startTime: meetupStartTime(draft.date, draft.time),
       host: me,
       members: [me, ...draft.invited], // everyone who can see the meetup
-      names: this.friends.filter(isInvitedCB).reduce(addNameCB, { [me]: this.profile.username }), // uid -> username for showing who is going
-      answers: { [me]: "join" }, // uid -> "join", "maybe" or "cant", no answer yet means invited
+      names: this.friends.filter(isInvitedCB).reduce(addNameCB, { [me]: this.profile.username }), // so names can be shown without reading profiles
+      answers: { [me]: "join" }, // no answer yet means invited
       reports: [],
       delays: {}, // used by the SL delay feature
       repOn: draft.repOn,

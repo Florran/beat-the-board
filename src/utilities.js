@@ -59,7 +59,7 @@ export function nextMeetup(meetups, now, me) {
   return upcomingMeetups(meetups, now, me)[0];
 }
 
-// The members who answered join, as {uid, username}
+// members that answered join
 export function goingPeople(meetup) {
   function hasJoinedCB(uid) {
     return meetup.answers[uid] === "join";
