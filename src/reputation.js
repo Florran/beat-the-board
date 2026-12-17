@@ -2,9 +2,10 @@
 //
 // Cases:
 // 1. Meetup hasn't happened yet              -> 0
-// 2. Reported late, but SL was delayed       -> 0
-// 3. Reported late (or didn't show up)       -> -1
-// 4. Meetup is over, nobody reported them    -> +1
+// 2. Rep is turned off for the meetup        -> 0
+// 3. Reported late, but SL was delayed       -> 0
+// 4. Reported late (or didn't show up)       -> -1
+// 5. Meetup is over, nobody reported them    -> +1
 
 export function reputationChange(meetup, now, username) {
   function validReportCB(report) {
@@ -14,6 +15,10 @@ export function reputationChange(meetup, now, username) {
   const myReports = meetup.reports.filter(validReportCB);
 
   if (meetup.startTime > now) {
+    return 0;
+  }
+
+  if (meetup.repOn === false) {
     return 0;
   }
 

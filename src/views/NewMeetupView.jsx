@@ -24,6 +24,9 @@ export function NewMeetupView(props) {
   function timeInputACB(event) {
     props.onTimeChange(event.target.value);
   }
+  function repInputACB(event) {
+    props.onRepToggle(event.target.checked);
+  }
   function createClickACB() {
     props.onCreate();
     window.location.hash = "#/";
@@ -92,6 +95,14 @@ export function NewMeetupView(props) {
         <input className="input" type="date" min={props.today} value={props.date} onChange={dateInputACB} />
         <input className="input" type="time" value={props.time} onChange={timeInputACB} />
       </div>
+
+      <label className="between card">
+        <span className="col">
+          <span className="t2">Counts for rep</span>
+          <span className="sub">{props.repOn ? "Late arrivals lose rep" : "Casual meetup, no rep"}</span>
+        </span>
+        <input type="checkbox" checked={props.repOn} onChange={repInputACB} />
+      </label>
 
       <div className="label">Invite</div>
       <div className="card col">

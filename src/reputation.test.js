@@ -30,6 +30,16 @@ describe("reputationChange", function reputationChangeTestsCB() {
     expect(reputationChange(meetup, NOW, ME)).toBe(1);
   });
 
+  test("rep turned off gives 0 even if reported late", function repOffCB() {
+    const meetup = makeMeetup({ repOn: false, reports: [report("Moa", ME)] });
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
+  });
+
+  test("rep turned off gives 0 even if on time", function repOffOnTimeCB() {
+    const meetup = makeMeetup({ repOn: false });
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
+  });
+
   test("reported late gives -1", function reportedLateCB() {
     const meetup = makeMeetup({ reports: [report("Moa", ME)] });
     expect(reputationChange(meetup, NOW, ME)).toBe(-1);

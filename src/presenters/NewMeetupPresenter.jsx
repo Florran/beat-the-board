@@ -24,6 +24,11 @@ const NewMeetup = observer(
     function timeChangeACB(time) {
       props.model.setNewMeetupTime(time);
     }
+
+    function repToggleACB(repOn) {
+      props.model.setNewMeetupRepOn(repOn);
+    }
+
     function inviteToggleACB(username) {
       props.model.toggleNewMeetupInvite(username);
     }
@@ -47,6 +52,7 @@ const NewMeetup = observer(
         today={toDateInput(now)}
         tomorrow={toDateInput(addDays(now, 1))}
         time={draft.time}
+        repOn={draft.repOn}
         invited={draft.invited}
         friends={props.model.friends}
         canCreate={isValidMeetupDraft(draft, now)}
@@ -56,6 +62,7 @@ const NewMeetup = observer(
         onCoordSelect={coordSelectACB}
         onDateChange={dateChangeACB}
         onTimeChange={timeChangeACB}
+        onRepToggle={repToggleACB}
         onInviteToggle={inviteToggleACB}
         onCreate={createACB}
         onCancel={cancelACB}

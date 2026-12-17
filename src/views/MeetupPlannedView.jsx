@@ -17,6 +17,7 @@ export function MeetupPlannedView(props) {
         <div>
           <div className="t2">{props.meetup.place}</div>
           <div className="sub">hosted by {props.meetup.host}</div>
+          {props.meetup.repOn === false && <div className="sub">Casual meetup, no rep</div>}
         </div>
       </div>
 

@@ -7,6 +7,7 @@ function emptyMeetupDraft() {
   return {
     title: "", place: "", date: toDateInput(Date.now()), time: "18:00", invited: [],
     coord: null, // set by choosing a place from the search or by tapping the map
+    repOn: true, // false for casual meetups that don't change anyone's reputation
   };
 }
 
@@ -149,6 +150,10 @@ export const model = {
     this.newMeetup = { ...this.newMeetup, time: time };
   },
 
+  setNewMeetupRepOn(repOn) {
+    this.newMeetup = { ...this.newMeetup, repOn: repOn };
+  },
+
   // Adds the friend to the invite list, or removes them if already there
   toggleNewMeetupInvite(username) {
     function isOtherCB(name) {
@@ -191,6 +196,7 @@ export const model = {
       invited: draft.invited,
       reports: [],
       delays: {}, // used by the SL delay feature
+      repOn: draft.repOn,
     };
 
     this.meetups = [...this.meetups, meetup];
