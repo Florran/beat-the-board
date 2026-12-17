@@ -8,7 +8,7 @@ const COLLECTION = "btbUsers"; // private, only the owner can read it
 const PROFILES = "profiles"; // public, every signed in user can read it
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+export const db = getFirestore(app);
 
 export const auth = getAuth(app);
 
@@ -40,9 +40,6 @@ export function connectToPersistence(model, watchFunction) {
     const profile = profileSnapshot.data() || data.profile || makeProfile(model.user);
     model.setProfile({ ...profile, uid: model.user.uid });
     model.setMeetups(data.meetups || []);
-    model.setFriends(data.friends || []);
-    model.setFriendRequests(data.friendRequests || []);
-    model.setSentRequests(data.sentRequests || []);
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
     model.setHomeStop(data.homeStop || null);
@@ -81,9 +78,6 @@ export function connectToPersistence(model, watchFunction) {
   function checkACB() {
     return [
       model.meetups,
-      model.friends,
-      model.friendRequests,
-      model.sentRequests,
       model.blockedUsers,
       model.currentMeetupId,
       model.homeStop,
@@ -97,9 +91,6 @@ export function connectToPersistence(model, watchFunction) {
       doc(db, COLLECTION, model.user.uid),
       {
         meetups: model.meetups,
-        friends: model.friends,
-        friendRequests: model.friendRequests,
-        sentRequests: model.sentRequests,
         blockedUsers: model.blockedUsers,
         currentMeetupId: model.currentMeetupId,
         homeStop: model.homeStop,
