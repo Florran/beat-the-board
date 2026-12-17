@@ -16,7 +16,7 @@ export function MeetupPlannedView(props) {
         <MeetupIconView icon={props.meetup.icon} />
         <div>
           <div className="t2">{props.meetup.place}</div>
-          <div className="sub">hosted by {props.meetup.host}</div>
+          <div className="sub">hosted by {props.meetup.names[props.meetup.host]}</div>
           {props.meetup.repOn === false && <div className="sub">Casual meetup, no rep</div>}
         </div>
       </div>

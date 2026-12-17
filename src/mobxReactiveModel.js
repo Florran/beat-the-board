@@ -45,7 +45,7 @@ reaction(nextTripDataACB, saveDelayACB);
 // When the next meetup or the home stop changes, plan a new trip.
 // A string is returned since a new array would never equal the last one and replan on every tick
 function tripInputsACB() {
-  const next = nextMeetup(reactiveModel.meetups, reactiveModel.now);
+  const next = reactiveModel.profile && nextMeetup(reactiveModel.meetups, reactiveModel.now, reactiveModel.profile.uid);
   return (next ? next.id : "") + "|" + (reactiveModel.homeStop ? reactiveModel.homeStop.id : "");
 }
 function planTripACB() {

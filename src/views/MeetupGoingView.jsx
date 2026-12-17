@@ -1,13 +1,15 @@
 
+import { goingPeople } from "../utilities";
+
 export function MeetupGoingView(props) {
-  function attendeeRowCB(name) {
+  function attendeeRowCB(person) {
     return (
-      <div key={name} className="between">
+      <div key={person.uid} className="between">
         <div className="row">
-          <div className={name === props.me ? "avatar me" : "avatar"}>{name.slice(0, 2).toUpperCase()}</div>
+          <div className={person.uid === props.me ? "avatar me" : "avatar"}>{person.username.slice(0, 2).toUpperCase()}</div>
           <div className="t2">
-            {name === props.me ? "You" : name}
-            {name === props.meetup.host && <span className="sub"> host</span>}
+            {person.uid === props.me ? "You" : person.username}
+            {person.uid === props.meetup.host && <span className="sub"> host</span>}
           </div>
         </div>
         <span className="pill sm">going</span>
@@ -15,11 +17,13 @@ export function MeetupGoingView(props) {
     );
   }
 
+  const going = goingPeople(props.meetup);
+
   return (
     <div className="col">
-      <div className="label">Going ({props.meetup.attendees.length})</div>
+      <div className="label">Going ({going.length})</div>
       <div className="card col">
-        {props.meetup.attendees.map(attendeeRowCB)}
+        {going.map(attendeeRowCB)}
       </div>
     </div>
   );

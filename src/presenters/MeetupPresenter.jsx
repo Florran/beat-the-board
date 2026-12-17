@@ -14,20 +14,20 @@ const Meetup = observer(
       return meetup.id === props.model.currentMeetupId;
     }
 
-    function reportLateACB(username) {
-      props.model.reportLate(props.model.currentMeetupId, username);
+    function reportLateACB(uid) {
+      props.model.reportLate(props.model.currentMeetupId, uid);
     }
 
     const meetup = props.model.meetups.find(isCurrentMeetupCB);
 
     if (!meetup) return <a href="#/">No meetup chosen. Back to Home</a>;
 
-    const me = props.model.profile.username;
+    const me = props.model.profile.uid;
 
     // a meetup that hasn't started yet shows the plan, not the results
     if (meetup.startTime > props.model.now) {
       // only the next meetup has a trip from SL
-      const next = nextMeetup(props.model.meetups, props.model.now);
+      const next = nextMeetup(props.model.meetups, props.model.now, me);
       const tripData = props.model.nextTripPromiseState.data;
       const trip = next && next.id === meetup.id && tripData ? tripData[0] : null;
 
@@ -58,11 +58,11 @@ const Meetup = observer(
     function isMyReportCB(report) {
       return report.from === me;
     }
-    function reportedNameCB(report) {
+    function reportedUidCB(report) {
       return report.about;
     }
 
-    const reported = meetup.reports.filter(isMyReportCB).map(reportedNameCB);
+    const reported = meetup.reports.filter(isMyReportCB).map(reportedUidCB);
 
     return <MeetupResultsView meetup={meetup} me={me} reported={reported} onReportLate={reportLateACB} />;
   }

@@ -25,14 +25,15 @@ const Home = observer(
       props.model.toggleUpcomingExpanded();
     }
 
-    const invites = pendingInvites(props.model.meetups);
-    const past = pastMeetups(props.model.meetups, props.model.now);
+    const me = props.model.profile.uid;
+    const invites = pendingInvites(props.model.meetups, me);
+    const past = pastMeetups(props.model.meetups, props.model.now, me);
     function withReputationCB(meetup) {
-      return { ...meetup, reputation: reputationChange(meetup, props.model.now, props.model.profile.username) };
+      return { ...meetup, reputation: reputationChange(meetup, props.model.now, me) };
     }
     const pastWithReputation = past.map(withReputationCB);
 
-    const allUpcoming = upcomingMeetups(props.model.meetups, props.model.now);
+    const allUpcoming = upcomingMeetups(props.model.meetups, props.model.now, me);
     const next = allUpcoming[0];
     // Everything after the next meetup, which already has its own card
     const upcoming = allUpcoming.slice(1);
@@ -43,7 +44,7 @@ const Home = observer(
         <HomeHeaderView
           username={props.model.profile.username}
           streak={props.model.profile.streak}
-          rep={totalReputation(props.model.meetups, props.model.now, props.model.profile.username)}
+          rep={totalReputation(props.model.meetups, props.model.now, me)}
         />
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
         {next && (tripState.data || !tripState.promise || tripState.error

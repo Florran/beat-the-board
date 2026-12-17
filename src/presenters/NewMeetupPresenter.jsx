@@ -29,8 +29,8 @@ const NewMeetup = observer(
       props.model.setNewMeetupRepOn(repOn);
     }
 
-    function inviteToggleACB(username) {
-      props.model.toggleNewMeetupInvite(username);
+    function inviteToggleACB(uid) {
+      props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
       props.model.createMeetup();

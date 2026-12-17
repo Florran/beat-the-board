@@ -8,7 +8,7 @@ import { RouteTimelineView } from "../views/RouteTimelineView";
 
 const Route = observer(
   function RouteRenderer(props) {
-    const meetup = nextMeetup(props.model.meetups, props.model.now);
+    const meetup = nextMeetup(props.model.meetups, props.model.now, props.model.profile.uid);
     if (!meetup) return <a href="#/">No upcoming meetup. Back to Home</a>;
 
     const tripState = props.model.nextTripPromiseState;
