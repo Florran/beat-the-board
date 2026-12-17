@@ -1,16 +1,16 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
 
+const COLLECTION = "btbUsers"; // private, only the owner can read it
+const PROFILES = "profiles"; // public, every signed in user can read it
+
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+export const db = getFirestore(app);
 
 export const auth = getAuth(app);
-
-// one document per user: btbUsers/{uid}
-const COLLECTION = "btbUsers";
 
 export function connectToPersistence(model, watchFunction) {
   // runs on page load and on every login/logout
@@ -22,27 +22,47 @@ export function connectToPersistence(model, watchFunction) {
 
     if (!user) return;
 
-    getDoc(doc(db, COLLECTION, user.uid)).then(readModelACB).catch(readErrorACB);
+    Promise.all([
+      getDoc(doc(db, COLLECTION, user.uid)),
+      getDoc(doc(db, PROFILES, user.uid)),
+    ]).then(readModelACB).catch(readErrorACB);
   }
 
-  function readModelACB(snapshot) {
+  function readModelACB(snapshots) {
+    const userSnapshot = snapshots[0];
+    const profileSnapshot = snapshots[1];
+
     // ignore old reads, e.g. if someone else logged in meanwhile
-    if (!model.user || snapshot.id !== model.user.uid || model.ready) return;
+    if (!model.user || userSnapshot.id !== model.user.uid || model.ready) return;
 
     // new users have no document, so use defaults
-    const data = snapshot.data() || {};
-    model.setProfile(data.profile || makeProfile(model.user));
+    const data = userSnapshot.data() || {};
+    const profile = profileSnapshot.data() || data.profile || makeProfile(model.user);
+    model.setProfile({ ...profile, uid: model.user.uid });
     model.setMeetups(data.meetups || []);
-    model.setFriends(data.friends || []);
-    model.setFriendRequests(data.friendRequests || []);
-    model.setSentRequests(data.sentRequests || []);
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
+    model.setHomeStop(data.homeStop || null);
 
     model.setReady(true); // last, so nothing is saved before everything is read
 
     // save new users right away so their friend code stays the same
-    if (!snapshot.exists() || !data.profile) saveModelACB();
+    if (!profileSnapshot.exists()) saveProfileACB();
+  }
+
+  function profileACB() {
+    return model.profile;
+  }
+
+  function saveProfileACB() {
+    if (!model.user || !model.ready || !model.profile) return;
+
+    setDoc(doc(db, PROFILES, model.user.uid), {
+      username: model.profile.username,
+      usernameLower: model.profile.username.toLowerCase(), // queries are case sensitive
+      friendCode: model.profile.friendCode,
+      streak: model.profile.streak,
+    }).catch(saveErrorACB);
   }
 
   function readErrorACB(error) {
@@ -57,13 +77,10 @@ export function connectToPersistence(model, watchFunction) {
 
   function checkACB() {
     return [
-      model.profile,
       model.meetups,
-      model.friends,
-      model.friendRequests,
-      model.sentRequests,
       model.blockedUsers,
       model.currentMeetupId,
+      model.homeStop,
     ];
   }
 
@@ -73,18 +90,73 @@ export function connectToPersistence(model, watchFunction) {
     setDoc(
       doc(db, COLLECTION, model.user.uid),
       {
-        profile: model.profile,
         meetups: model.meetups,
-        friends: model.friends,
-        friendRequests: model.friendRequests,
-        sentRequests: model.sentRequests,
         blockedUsers: model.blockedUsers,
         currentMeetupId: model.currentMeetupId,
+        homeStop: model.homeStop,
       },
       { merge: true }
     ).catch(saveErrorACB);
   }
 
+  let searchTimer = null;
+
+  function friendSearchTextACB() {
+    return model.friendSearchText;
+  }
+
+  // waits until the user pauses typing before searching
+  function friendSearchChangedACB() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(searchUsersACB, 300);
+  }
+
+  function searchTextNow() {
+    return model.friendSearchText.trim().replace("@", "");
+  }
+
+  function searchUsersACB() {
+    const text = searchTextNow();
+    if (!model.user || text.length < 2) {
+      model.setFoundUsers([]);
+      return;
+    }
+
+    const profiles = collection(db, PROFILES);
+    const lower = text.toLowerCase();
+    // "starts with" in Firestore is a range from the text up to the text followed by the highest character
+    const byName = query(profiles, where("usernameLower", ">=", lower), where("usernameLower", "<=", lower + ""), limit(5));
+    const byCode = query(profiles, where("friendCode", "==", text.toUpperCase()));
+
+    Promise.all([getDocs(byName), getDocs(byCode)]).then(gotUsersACB).catch(searchErrorACB);
+
+    function gotUsersACB(results) {
+      if (searchTextNow() !== text) return; // the user kept typing, a newer search is on its way
+
+      function toProfileCB(snapshot) {
+        return { ...snapshot.data(), uid: snapshot.id };
+      }
+      function notMeCB(user) {
+        return user.uid !== model.user.uid;
+      }
+      function firstWithUidCB(user, index, users) {
+        function sameUidCB(other) {
+          return other.uid === user.uid;
+        }
+        return users.findIndex(sameUidCB) === index;
+      }
+
+      const users = [...results[0].docs, ...results[1].docs].map(toProfileCB);
+      model.setFoundUsers(users.filter(notMeCB).filter(firstWithUidCB));
+    }
+  }
+
+  function searchErrorACB(error) {
+    console.error("Could not search users:", error);
+  }
+
   onAuthStateChanged(auth, authStateChangedACB);
   watchFunction(checkACB, saveModelACB);
+  watchFunction(profileACB, saveProfileACB);
+  watchFunction(friendSearchTextACB, friendSearchChangedACB);
 }

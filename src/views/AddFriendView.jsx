@@ -17,10 +17,13 @@ export function AddFriendView(props) {
         }
 
         return (
-            <div key={user.username} className="between">
+            <div key={user.uid} className="between">
                 <div className="row">
                     <div className="avatar">{user.username.slice(0, 2).toUpperCase()}</div>
-                    <div className="t2">{user.username}</div>
+                    <div>
+                        <div className="t2">{user.username}</div>
+                        <div className="sub">{user.friendCode}</div>
+                    </div>
                 </div>
                 <button className="pill sm" onClick={pickACB}>Add</button>
             </div>

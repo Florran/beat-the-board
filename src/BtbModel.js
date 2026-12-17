@@ -19,13 +19,13 @@ export const model = {
   profile: null, // sub object like: {username, friendCode, streak, ...}
   friends: [],
   friendRequests: [],
-  allUsers: [],
+  foundUsers: [], // profiles from the latest friend search, filled in by the persistence
   sentRequests: [],
   friendSearchText: "",
   addFriendMessage: null,
   friendCodeCopied: false,
   friendToRemove: null,
-  currentFriendUsername: null,
+  currentFriendUid: null,
   friendToBlock: null,
   blockedUsers: [],
   openSections: [],
@@ -39,6 +39,10 @@ export const model = {
   // What the user has typed in the "New meetup" form so far
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
+
+  homeStop: null, // {id, name} of the SL stop routes start from, private to the user
+  homeStopSearchText: "",
+  homeStopSearchPromiseState: {},
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
@@ -71,13 +75,14 @@ export const model = {
   resetUserData() {
     this.profile = null;
     this.friends = [];
+    this.foundUsers = [];
     this.friendRequests = [];
     this.sentRequests = [];
     this.friendSearchText = "";
     this.addFriendMessage = null;
     this.friendCodeCopied = false;
     this.friendToRemove = null;
-    this.currentFriendUsername = null;
+    this.currentFriendUid = null;
     this.friendToBlock = null;
     this.blockedUsers = [];
     this.openSections = [];
@@ -90,8 +95,11 @@ export const model = {
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
     this.upcomingExpanded = false;
+    this.homeStopSearchText = "";
+    this.homeStop = null;
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
+    resolvePromise(null, this.homeStopSearchPromiseState);
   },
 
   toggleUpcomingExpanded() {
@@ -134,6 +142,31 @@ export const model = {
     }
 
     resolvePromise(searchPlaces(text), this.placeSearchPromiseState);
+  },
+
+  // used when reading from Firestore
+  setHomeStop(stop) {
+    this.homeStop = stop;
+  },
+
+  setHomeStopSearchText(text) {
+    this.homeStopSearchText = text;
+  },
+
+  searchHomeStops() {
+    const text = this.homeStopSearchText.trim();
+    if (text.length < 2) {
+      resolvePromise(null, this.homeStopSearchPromiseState);
+      return;
+    }
+
+    resolvePromise(searchPlaces(text, true), this.homeStopSearchPromiseState);
+  },
+
+  chooseHomeStop(place) {
+    this.homeStop = { id: place.id, name: place.name };
+    this.homeStopSearchText = "";
+    resolvePromise(null, this.homeStopSearchPromiseState);
   },
 
   setNewMeetupDate(date) {
@@ -259,16 +292,16 @@ export const model = {
     this.recordDelay(next.id, this.profile.username, trip.delay);
   },
 
+  // TODO: look in to the use of GPS and if that should be done here
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
     // new users have no home stop yet
-    if (!next || !next.coord || !this.profile || !this.profile.homeStopId) {
+    if (!next || !next.coord || !this.homeStop) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
 
-    // TODO: make sure homeStopId is not hardcoded and that other stops can be used
-    resolvePromise(searchTrips(this.profile.homeStopId, next.coord, next.startTime), this.nextTripPromiseState);
+    resolvePromise(searchTrips(this.homeStop.id, next.coord, next.startTime), this.nextTripPromiseState);
   },
 
   chooseTrip(index) {
@@ -304,7 +337,7 @@ export const model = {
 
   acceptRequest(request) {
     function isOtherRequestCB(r) {
-      return r.username !== request.username;
+      return r.uid !== request.uid;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
     this.friends = [...this.friends, { ...request, lastInteraction: Date.now() }];
@@ -312,13 +345,13 @@ export const model = {
 
   declineRequest(request) {
     function isOtherRequestCB(r) {
-      return r.username !== request.username;
+      return r.uid !== request.uid;
     }
     this.friendRequests = this.friendRequests.filter(isOtherRequestCB);
   },
 
-  setAllUsers(users) {
-    this.allUsers = users;
+  setFoundUsers(users) {
+    this.foundUsers = users;
   },
 
   setFriendSearchText(text) {
@@ -330,8 +363,11 @@ export const model = {
   sendFriendRequest() {
     const search = this.friendSearchText.trim().replace("@", "").toLowerCase();
 
-    function matchesSearchCB(user) {
-      return user.username.toLowerCase() === search || user.friendCode.toLowerCase() === search;
+    function codeMatchesCB(user) {
+      return user.friendCode.toLowerCase() === search;
+    }
+    function nameMatchesCB(user) {
+      return user.username.toLowerCase() === search;
     }
 
     if (!search) {
@@ -339,38 +375,45 @@ export const model = {
       return;
     }
 
-    if (matchesSearchCB(this.profile)) {
+    // only the code counts since others can have the same username
+    if (this.profile.friendCode.toLowerCase() === search) {
       this.addFriendMessage = { type: "error", text: "That's your own code" };
       return;
     }
 
-    const friend = this.friends.find(matchesSearchCB);
-    if (friend) {
-      this.addFriendMessage = { type: "error", text: friend.username + " is already your friend" };
+    // the friend code is unique, a username is only enough if one user has it
+    const sameName = this.foundUsers.filter(nameMatchesCB);
+    const user = this.foundUsers.find(codeMatchesCB) || (sameName.length === 1 ? sameName[0] : null);
+    if (!user && sameName.length > 1) {
+      this.addFriendMessage = { type: "error", text: "Several users are called " + sameName[0].username + ", use their friend code" };
       return;
     }
-
-    const sent = this.sentRequests.find(matchesSearchCB);
-    if (sent) {
-      this.addFriendMessage = { type: "error", text: "Request already sent to " + sent.username };
-      return;
-    }
-
-    const blocked = this.blockedUsers.find(matchesSearchCB);
-    if (blocked) {
-      this.addFriendMessage = { type: "error", text: blocked.username + " is blocked, unblock them below first" };
-      return;
-    }
-
-    const requester = this.friendRequests.find(matchesSearchCB);
-    if (requester) {
-      this.addFriendMessage = { type: "error", text: requester.username + " already sent you a request, accept it below" };
-      return;
-    }
-
-    const user = this.allUsers.find(matchesSearchCB);
     if (!user) {
       this.addFriendMessage = { type: "error", text: "No user found with that name or code" };
+      return;
+    }
+
+    function sameUserCB(other) {
+      return other.uid === user.uid;
+    }
+
+    if (this.friends.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: user.username + " is already your friend" };
+      return;
+    }
+
+    if (this.sentRequests.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: "Request already sent to " + user.username };
+      return;
+    }
+
+    if (this.blockedUsers.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: user.username + " is blocked, unblock them below first" };
+      return;
+    }
+
+    if (this.friendRequests.find(sameUserCB)) {
+      this.addFriendMessage = { type: "error", text: user.username + " already sent you a request, accept it below" };
       return;
     }
 
@@ -385,39 +428,39 @@ export const model = {
 
   cancelSentRequest(user) {
     function isOtherUserCB(u) {
-      return u.username !== user.username;
+      return u.uid !== user.uid;
     }
     this.sentRequests = this.sentRequests.filter(isOtherUserCB);
   },
 
-  setFriendToRemove(username) {
-    this.friendToRemove = username;
+  setFriendToRemove(uid) {
+    this.friendToRemove = uid;
   },
 
   // Removes a friend and closes the confirmation
-  removeFriend(username) {
+  removeFriend(uid) {
     function isOtherFriendCB(friend) {
-      return friend.username !== username;
+      return friend.uid !== uid;
     }
     this.friends = this.friends.filter(isOtherFriendCB);
     this.friendToRemove = null;
   },
 
-  setCurrentFriend(username) {
-    this.currentFriendUsername = username;
+  setCurrentFriend(uid) {
+    this.currentFriendUid = uid;
     this.friendToRemove = null;
     this.friendToBlock = null;
   },
 
 
-  setFriendToBlock(username) {
-    this.friendToBlock = username;
+  setFriendToBlock(uid) {
+    this.friendToBlock = uid;
   },
 
   // Blocks a user, remove them from friend list, and requests and hides them from search
   blockUser(user) {
     function isOtherUserCB(u) {
-      return u.username !== user.username;
+      return u.uid !== user.uid;
     }
     this.friends = this.friends.filter(isOtherUserCB);
     this.friendRequests = this.friendRequests.filter(isOtherUserCB);
@@ -428,7 +471,7 @@ export const model = {
 
   unblockUser(user) {
     function isOtherUserCB(u) {
-      return u.username !== user.username;
+      return u.uid !== user.uid;
     }
     this.blockedUsers = this.blockedUsers.filter(isOtherUserCB);
   },

@@ -28,6 +28,8 @@ export function searchTrips(fromId, toCoord, arriveBy) {
   return fetch(url, options).then(responseJsonACB).then(getJourneysACB);
 
   function getJourneysACB(body) {
+    // SL leaves out journeys and sends a message instead, e.g. when the date is too far ahead or nothing connects
+    if (!body.journeys) throw new Error("SL found no trip for this meetup");
     return body.journeys.map(journeyToTripCB)
   }
 
@@ -85,11 +87,11 @@ export function searchTrips(fromId, toCoord, arriveBy) {
 }
 
 // Searches SL for stops, addresses and other places that match the text
-export function searchPlaces(text) {
+export function searchPlaces(text, onlyStops) {
   const url = JOURNEY_BASE_URL + "/stop-finder" + "?" + new URLSearchParams({
     name_sf: text,
     type_sf: "any",
-    any_obj_filter_sf: 0, // 0 makes SL answer with all kinds of places, not only stops
+    any_obj_filter_sf: onlyStops ? 2 : 0, // 2 is stops only, 0 is all kinds of places
   })
   return fetch(url).then(responseJsonACB).then(getPlacesACB);
 

@@ -58,13 +58,13 @@ export function nextMeetup(meetups, now) {
   return upcomingMeetups(meetups, now)[0];
 }
 
-export function matchingUsers(users, text, excludedUsernames) {
+export function matchingUsers(users, text, excludedUids) {
   const search = text.trim().replace("@", "").toLowerCase();
 
   function matchesCB(user) {
     return search !== ""
       && user.username.toLowerCase().startsWith(search)
-      && !excludedUsernames.includes(user.username);
+      && !excludedUids.includes(user.uid);
   }
 
   return users.filter(matchesCB);
@@ -117,14 +117,14 @@ export function leaveText(departureIso, now) {
 }
 
 export function mutualFriends(user, myFriends) {
-  function usernameCB(friend) {
-    return friend.username;
+  function uidCB(friend) {
+    return friend.uid;
   }
 
-  const myNames = myFriends.map(usernameCB);
+  const myUids = myFriends.map(uidCB);
 
-  function isMutualCB(name) {
-    return myNames.includes(name);
+  function isMutualCB(uid) {
+    return myUids.includes(uid);
   }
 
   return (user.friends || []).filter(isMutualCB);

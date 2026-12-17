@@ -11,6 +11,7 @@ import { SectionView } from "../views/SectionView";
 import { FriendFilterView } from "../views/FriendFilterView";
 import { DarkModeView } from "../views/DarkModeView";
 import { GoogleAuth } from "./GoogleAuthPresenter";
+import { HomeStopView } from "../views/HomeStopView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -33,7 +34,7 @@ const You = observer(
         }
 
         function pickSuggestionACB(user) {
-            props.model.setFriendSearchText(user.username);
+            props.model.setFriendSearchText(user.friendCode); // usernames are not unique, the code is
             props.model.sendFriendRequest();
         }
 
@@ -51,7 +52,7 @@ const You = observer(
         }
 
         function selectFriendACB(friend) {
-            props.model.setCurrentFriend(friend.username);
+            props.model.setCurrentFriend(friend.uid);
         }
 
         function unblockUserACB(user) {
@@ -62,12 +63,20 @@ const You = observer(
             props.model.toggleDarkMode();
         }
 
-        function usernameCB(user) {
-            return user.username;
+        function uidCB(user) {
+            return user.uid;
         }
 
-        const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(usernameCB);
-        const suggestions = matchingUsers(props.model.allUsers, props.model.friendSearchText, excluded).slice(0, 5);
+        function homeStopTextACB(text) {
+            props.model.setHomeStopSearchText(text);
+        }
+
+        function pickHomeStopACB(stop) {
+            props.model.chooseHomeStop(stop);
+        }
+
+        const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(uidCB);
+        const suggestions = matchingUsers(props.model.foundUsers, props.model.friendSearchText, excluded).slice(0, 5);
 
         function withMutualCB(request) {
             return { ...request, mutual: mutualFriends(request, props.model.friends).length };
@@ -94,6 +103,7 @@ const You = observer(
         const open = props.model.openSections;
 
         const me = {
+            uid: props.model.profile.uid,
             username: props.model.profile.username,
             rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
             isMe: true,
@@ -127,6 +137,13 @@ const You = observer(
                     code={props.model.profile.friendCode}
                     copied={props.model.friendCodeCopied}
                     onCopy={copyFriendCodeACB}
+                />
+                <HomeStopView
+                    stop={props.model.homeStop}
+                    text={props.model.homeStopSearchText}
+                    stops={props.model.homeStopSearchPromiseState.data}
+                    onTextChange={homeStopTextACB}
+                    onPick={pickHomeStopACB}
                 />
                 <AddFriendView
                     text={props.model.friendSearchText}
