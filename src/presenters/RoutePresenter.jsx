@@ -1,10 +1,11 @@
 import { observer } from "mobx-react-lite";
-import { nextMeetup, routeOptions, mapBounds, tripStartPoint } from "../utilities";
+import { nextMeetup, routeOptions, mapBounds, tripStartPoint, formatTime } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
 import { RouteOptionsView } from "../views/RouteOptionsView";
 import { RouteTimelineView } from "../views/RouteTimelineView";
+import { SharingView } from "../views/SharingView";
 
 const Route = observer(
   function RouteRenderer(props) {
@@ -22,6 +23,9 @@ const Route = observer(
     }
     function meetupSelectACB(meetupId) {
       props.model.setCurrentMeetupId(meetupId);
+    }
+    function stopSharingACB() {
+      props.model.stopTrip();
     }
     // falls back if a new answer from SL has fewer trips than the chosen index
     const chosenIndex = trips && trips[props.model.chosenTripIndex] ? props.model.chosenTripIndex : 0;
@@ -42,6 +46,13 @@ const Route = observer(
             start={start}
             legs={trip ? trip.legs : []}
             bounds={bounds}
+          />
+        )}
+        {props.model.sharingMeetupId() === meetup.id && (
+          <SharingView
+            until={formatTime(meetup.startTime)}
+            failed={!!props.model.myLocationError}
+            onStop={stopSharingACB}
           />
         )}
         {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} onStartTrip={startTripACB} />}

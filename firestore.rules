@@ -49,5 +49,24 @@ service cloud.firestore {
         && onlyMine("names")
         && onlyMine("answers");
     }
+    match /meetups/{meetupId}/live/{uid} {
+      function isMember() {
+        return request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/meetups/$(meetupId)).data.members;
+      }
+      // everyone in the meetup sees who is on the way, but only writes their own position
+      allow read: if isMember();
+      allow delete: if isMember() && request.auth.uid == uid;
+      // a broken position would break the map for everyone, so only a real [lat, lon] and time are allowed
+      allow create, update: if isMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["coord", "eta", "updatedAt"])
+        && request.resource.data.coord is list
+        && request.resource.data.coord.size() == 2
+        && request.resource.data.coord[0] is number
+        && request.resource.data.coord[1] is number
+        && (request.resource.data.eta == null || request.resource.data.eta is string)
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedAt <= request.time.toMillis() + 60000;
+    }
   }
 }

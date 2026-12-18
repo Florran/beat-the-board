@@ -51,6 +51,7 @@ export const model = {
   myLocationError: null, // set when the browser can't or won't share the location
   myLocationAttempt: 0, // goes up on "Try again", which starts the GPS again
   myPlacePromiseState: {},
+  meetupLive: [], // {uid, coord, eta, updatedAt} for everyone sharing where they are with the open meetup
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
@@ -111,6 +112,7 @@ export const model = {
     this.useMyLocation = false;
     this.myLocation = null;
     this.myLocationError = null;
+    this.meetupLive = [];
     resolvePromise(null, this.myPlacePromiseState);
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
@@ -393,6 +395,25 @@ export const model = {
     }
 
     resolvePromise(searchTrips(this.tripStart(), next.coord, next.startTime), this.nextTripPromiseState);
+  },
+
+  // The meetup I share my position with: the one I started the trip to, until it starts
+  sharingMeetupId() {
+    const meetup = this.findMeetup(this.startedTripMeetupId);
+    if (!meetup || this.now > meetup.startTime) return null;
+    return meetup.id;
+  },
+
+  // When I arrive according to the SL trip I chose, null without a trip
+  myEta() {
+    const trips = this.nextTripPromiseState.data;
+    if (!trips || trips.length === 0) return null;
+    const trip = trips[this.chosenTripIndex] || trips[0];
+    return trip.arrival;
+  },
+
+  setMeetupLive(entries) {
+    this.meetupLive = entries;
   },
 
   chooseTrip(index) {

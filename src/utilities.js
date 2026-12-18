@@ -251,3 +251,9 @@ export function distanceInMeters(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRadians) * Math.cos(b[0] * toRadians) * Math.sin(dLon / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
+
+// How many minutes after the start someone arrives, negative when early. null when there is no arrival time
+export function minutesLate(eta, startTime) {
+  if (!eta) return null;
+  return Math.round((new Date(eta).getTime() - startTime) / 60000);
+}

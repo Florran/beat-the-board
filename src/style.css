@@ -56,6 +56,12 @@ body {
 .map { height: 260px; border-radius: 16px; }
 
 .mapStart { stroke: var(--me); fill: var(--me); }
+.mapPerson {
+  stroke: #fff;
+  stroke-width: 2;
+  fill: var(--sl-pink);
+  fill-opacity: 1;
+}
 
 .mapRoute { stroke-width: 5; }
 .mapRoute.walk { stroke-dasharray: 2 8; }
@@ -263,6 +269,18 @@ button {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--card);
+}
+
+/* someone on the way who will arrive after the start */
+.pill.late {
+  border-color: var(--sl-red);
+  color: var(--sl-red);
+}
+
+/* the pill and the arrival time to the right in the Going list */
+.liveStatus {
+  align-items: flex-end;
+  gap: 2px;
 }
 
 /* an on/off switch, a checkbox that looks like a toggle */
