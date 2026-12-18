@@ -5,8 +5,8 @@ export function RouteHeaderView(props) {
     props.onMeetupSelect(props.meetup.id);
   }
 
-  const leave = leaveText(props.trip.departure, props.now);
-  const pillText = props.started ? "On your way" : leave.label + " " + leave.value.toLowerCase();
+  const leave = props.trip && leaveText(props.trip.departure, props.now);
+  const pillText = props.started ? "On your way" : leave && leave.label + " " + leave.value.toLowerCase();
 
   return (
     <div className="between">
@@ -14,7 +14,7 @@ export function RouteHeaderView(props) {
         <a href="#/meetup" className="sub" onClick={backClickACB}>← {props.meetup.title} @ {props.meetup.place}</a>
         <div className="t1">Your route</div>
       </div>
-      <span className="pill">{pillText}</span>
+      {pillText && <span className="pill">{pillText}</span>}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { observer } from "mobx-react-lite";
 import { MeetupResultsView } from "../views/MeetupResultsView";
 import { MapView } from "../views/MapView";
 import { MeetupPlannedView } from "../views/MeetupPlannedView";
-import { nextMeetup } from "../utilities";
+import { nextMeetup, mapBounds, tripStartPoint } from "../utilities";
 import { MeetupGoingView } from "../views/MeetupGoingView";
 
 const Meetup = observer(
@@ -31,25 +31,22 @@ const Meetup = observer(
       const tripData = props.model.nextTripPromiseState.data;
       const trip = next && next.id === meetup.id && tripData ? tripData[0] : null;
 
-      function legPathCB(leg) {
-        return leg.path;
-      }
-
-      // bounds is used so leaflet knows what points need to fit on the map
-      // the bounds need to be flat hence the flatmap
-      const bounds = trip && [meetup.coord, ...trip.legs.flatMap(legPathCB)];
+      // a home stop saved before it had a coordinate shows where the trip starts instead
+      const start = props.model.startCoord() || tripStartPoint(trip);
+      const bounds = mapBounds(meetup, trip, start);
 
       return (
         <div className="col">
           <MeetupPlannedView meetup={meetup} trip={trip} now={props.model.now} />
-          {trip && (
+          {meetup.coord && (
             <MapView
               place={{ name: meetup.place, coord: meetup.coord }}
-              legs={trip.legs}
+              start={start}
+              legs={trip ? trip.legs : []}
               bounds={bounds}
             />
           )}
-          <MeetupGoingView meetup={meetup} me={me}/>
+          <MeetupGoingView meetup={meetup} me={me} />
         </div>
       );
     }

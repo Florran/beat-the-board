@@ -221,3 +221,33 @@ export function makeJoinCode() {
   const chars = Array.from({ length: 6 }, randomLetterCB).join("");
   return chars.slice(0, 3) + "-" + chars.slice(3);
 }
+
+// the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
+export function mapBounds(meetup, trip, start) {
+  function legPathCB(leg) {
+    return leg.path;
+  }
+
+  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB)];
+  return start ? [meetup.coord, start] : [meetup.coord];
+}
+
+// A position rounded to about 100 m, so small GPS movements don't count as a new place
+export function roundedLocation(location) {
+  return location[0].toFixed(3) + "," + location[1].toFixed(3);
+}
+
+// Where a trip from SL starts, the first point of its first leg
+export function tripStartPoint(trip) {
+  const firstLeg = trip && trip.legs[0];
+  return firstLeg && firstLeg.path ? firstLeg.path[0] : null;
+}
+
+// Distance in meters between two [lat, lon] positions (haversine)
+export function distanceInMeters(a, b) {
+  const toRadians = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * toRadians;
+  const dLon = (b[1] - a[1]) * toRadians;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRadians) * Math.cos(b[0] * toRadians) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}

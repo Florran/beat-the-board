@@ -1,5 +1,5 @@
 import { resolvePromise } from "./resolvePromise";
-import { searchTrips, searchPlaces } from "./slService";
+import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 
 // An empty "New meetup" form
@@ -43,9 +43,14 @@ export const model = {
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
-  homeStop: null, // {id, name} of the SL stop routes start from, private to the user
+  homeStop: null, // {id, name, coord} of the SL stop routes start from, private to the user
   homeStopSearchText: "",
   homeStopSearchPromiseState: {},
+  useMyLocation: false, // start trips from the GPS position instead of the home stop
+  myLocation: null, // [lat, lon] from the GPS while useMyLocation is on, null until it answers
+  myLocationError: null, // set when the browser can't or won't share the location
+  myLocationAttempt: 0, // goes up on "Try again", which starts the GPS again
+  myPlacePromiseState: {},
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
@@ -103,6 +108,10 @@ export const model = {
     this.upcomingExpanded = false;
     this.homeStopSearchText = "";
     this.homeStop = null;
+    this.useMyLocation = false;
+    this.myLocation = null;
+    this.myLocationError = null;
+    resolvePromise(null, this.myPlacePromiseState);
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
@@ -169,8 +178,51 @@ export const model = {
     resolvePromise(searchPlaces(text, true), this.homeStopSearchPromiseState);
   },
 
+  // Turning it on asks the browser where the user is, turning it off goes back to the home stop
+  setUseMyLocation(use) {
+    this.useMyLocation = use;
+    this.myLocation = null;
+    this.myLocationError = null;
+    resolvePromise(null, this.myPlacePromiseState);
+  },
+
+  setMyLocation(location) {
+    this.myLocation = location;
+    this.myLocationError = null;
+  },
+
+  // an old position is not used after an error, so the trip really starts at the home stop as the card says
+  setMyLocationError(error) {
+    this.myLocationError = error;
+    this.myLocation = null;
+  },
+
+  retryMyLocation() {
+    this.myLocationError = null;
+    this.myLocationAttempt = this.myLocationAttempt + 1;
+  },
+
+  // Looks up a readable name for my position, so the user can see that the GPS works
+  lookUpMyPlace() {
+    resolvePromise(this.myLocation ? placeAt(this.myLocation) : null, this.myPlacePromiseState);
+  },
+
+  // Where the trip to the next meetup starts: my position if it is turned on and known, otherwise the home stop
+  tripStart() {
+    if (this.useMyLocation && this.myLocation) return { coord: this.myLocation };
+    if (this.homeStop) return { id: this.homeStop.id };
+    return null;
+  },
+
+  // where I start, for showing on the map
+  startCoord() {
+    if (this.useMyLocation && this.myLocation) return this.myLocation;
+    return this.homeStop && this.homeStop.coord;
+  },
+
   chooseHomeStop(place) {
-    this.homeStop = { id: place.id, name: place.name };
+    // Firestore can't save undefined, and some SL hits have no coordinate
+    this.homeStop = place.coord ? { id: place.id, name: place.name, coord: place.coord } : { id: place.id, name: place.name };
     this.homeStopSearchText = "";
     resolvePromise(null, this.homeStopSearchPromiseState);
   },
@@ -331,16 +383,16 @@ export const model = {
     this.recordDelay(next.id, this.profile.uid, trip.delay);
   },
 
-  // TODO: look in to the use of GPS and if that should be done here
+  // Plans the trip to the next meetup, from my position or my home stop (see tripStart)
   planNextTrip() {
     const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
     // new users have no home stop yet
-    if (!next || !next.coord || !this.homeStop) {
+    if (!next || !next.coord || !this.tripStart()) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
 
-    resolvePromise(searchTrips(this.homeStop.id, next.coord, next.startTime), this.nextTripPromiseState);
+    resolvePromise(searchTrips(this.tripStart(), next.coord, next.startTime), this.nextTripPromiseState);
   },
 
   chooseTrip(index) {

@@ -10,11 +10,12 @@ function responseJsonACB(r) {
   return r.json()
 }
 
-export function searchTrips(fromId, toCoord, arriveBy) {
+// from is either a stop {id} or a GPS position {coord}
+export function searchTrips(from, toCoord, arriveBy) {
   const date = new Date(arriveBy);
   const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
-    type_origin: "any",
-    name_origin: fromId,
+    type_origin: from.coord ? "coord" : "any",
+    name_origin: from.coord ? toSlCoord(from.coord) : from.id,
     type_destination: "coord",
     name_destination: toSlCoord(toCoord),
     calc_number_of_trips: 3,
@@ -110,6 +111,21 @@ export function searchPlaces(text, onlyStops) {
       detail: location.parent?.name,
       coord: location.coord,
     };
+  }
+}
+
+// Finds the name of the address or place at a coordinate, where the user is right now
+export function placeAt(coord) {
+  const url = JOURNEY_BASE_URL + "/stop-finder" + "?" + new URLSearchParams({
+    name_sf: toSlCoord(coord),
+    type_sf: "coord",
+  })
+  return fetch(url).then(responseJsonACB).then(placeNameACB);
+
+  function placeNameACB(body) {
+    const location = body.locations && body.locations[0];
+    if (!location) throw new Error("SL knows no place at this position");
+    return location.disassembledName || location.name;
   }
 }
 

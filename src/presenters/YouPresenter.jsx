@@ -12,6 +12,7 @@ import { FriendFilterView } from "../views/FriendFilterView";
 import { DarkModeView } from "../views/DarkModeView";
 import { GoogleAuth } from "./GoogleAuthPresenter";
 import { HomeStopView } from "../views/HomeStopView";
+import { MyLocationView } from "../views/MyLocationView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -73,6 +74,30 @@ const You = observer(
 
         function pickHomeStopACB(stop) {
             props.model.chooseHomeStop(stop);
+        }
+
+        function useMyLocationACB(use) {
+            props.model.setUseMyLocation(use);
+        }
+
+        function retryMyLocationACB() {
+            props.model.retryMyLocation();
+        }
+
+        function myLocationStatus() {
+            const hasHomeStop = !!props.model.homeStop;
+            if (!props.model.useMyLocation) return hasHomeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
+            if (props.model.myLocationError) return hasHomeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
+            if (!props.model.myLocation) return "Finding your location...";
+            return "Routes start from where you are";
+        }
+
+        function myPlaceText() {
+            const location = props.model.myLocation;
+            const place = props.model.myPlacePromiseState.data;
+            if (!props.model.useMyLocation || !location) return null;
+            if (place) return "Near " + place;
+            return location[0].toFixed(4) + ", " + location[1].toFixed(4);
         }
 
         const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(uidCB);
@@ -144,6 +169,14 @@ const You = observer(
                     stops={props.model.homeStopSearchPromiseState.data}
                     onTextChange={homeStopTextACB}
                     onPick={pickHomeStopACB}
+                />
+                <MyLocationView
+                    on={props.model.useMyLocation}
+                    status={myLocationStatus()}
+                    place={myPlaceText()}
+                    failed={!!props.model.myLocationError}
+                    onRetry={retryMyLocationACB}
+                    onToggle={useMyLocationACB}
                 />
                 <AddFriendView
                     text={props.model.friendSearchText}

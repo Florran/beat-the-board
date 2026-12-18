@@ -101,7 +101,7 @@ export function NewMeetupView(props) {
           <span className="t2">Counts for rep</span>
           <span className="sub">{props.repOn ? "Late arrivals lose rep" : "Casual meetup, no rep"}</span>
         </span>
-        <input type="checkbox" checked={props.repOn} onChange={repInputACB} />
+        <input type="checkbox" role="switch" className="toggle" checked={props.repOn} onChange={repInputACB} />
       </label>
 
       <div className="label">Invite</div>
