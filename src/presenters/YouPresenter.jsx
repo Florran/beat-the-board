@@ -12,6 +12,7 @@ import { FriendFilterView } from "../views/FriendFilterView";
 import { DarkModeView } from "../views/DarkModeView";
 import { GoogleAuth } from "./GoogleAuthPresenter";
 import { HomeStopView } from "../views/HomeStopView";
+import { MyLocationView } from "../views/MyLocationView";
 
 const You = observer(
     function YouRenderer(props) {
@@ -73,6 +74,18 @@ const You = observer(
 
         function pickHomeStopACB(stop) {
             props.model.chooseHomeStop(stop);
+        }
+
+        function useMyLocationACB(use) {
+            props.model.setUseMyLocation(use);
+        }
+
+        function myLocationStatus() {
+            const location = props.model.myLocationPromiseState;
+            if (!props.model.useMyLocation) return "Off, routes start at your home stop";
+            if (location.error) return "Couldn't get your location, using your home stop";
+            if (!location.data) return "Finding your location...";
+            return "Routes start from where you are";
         }
 
         const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(uidCB);
@@ -144,6 +157,11 @@ const You = observer(
                     stops={props.model.homeStopSearchPromiseState.data}
                     onTextChange={homeStopTextACB}
                     onPick={pickHomeStopACB}
+                />
+                <MyLocationView
+                    on={props.model.useMyLocation}
+                    status={myLocationStatus()}
+                    onToggle={useMyLocationACB}
                 />
                 <AddFriendView
                     text={props.model.friendSearchText}

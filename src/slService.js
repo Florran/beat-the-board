@@ -10,11 +10,12 @@ function responseJsonACB(r) {
   return r.json()
 }
 
-export function searchTrips(fromId, toCoord, arriveBy) {
+// from is either a stop {id} or a GPS position {coord}
+export function searchTrips(from, toCoord, arriveBy) {
   const date = new Date(arriveBy);
   const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
-    type_origin: "any",
-    name_origin: fromId,
+    type_origin: from.coord ? "coord" : "any",
+    name_origin: from.coord ? toSlCoord(from.coord) : from.id,
     type_destination: "coord",
     name_destination: toSlCoord(toCoord),
     calc_number_of_trips: 3,

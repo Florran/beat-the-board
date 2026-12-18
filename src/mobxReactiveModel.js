@@ -54,6 +54,13 @@ function planTripACB() {
 }
 reaction(tripInputsACB, planTripACB);
 
+// When the GPS position arrives, or the user stops using it, plan the trip again from the new start
+function myLocationACB() {
+  const location = reactiveModel.myLocationPromiseState.data;
+  return reactiveModel.useMyLocation && location ? location.join(",") : "";
+}
+reaction(myLocationACB, planTripACB);
+
 // When the New meetup page is opened, make sure the draft's date isn't in the past
 function currentPathACB() {
   return reactiveModel.currentPath;

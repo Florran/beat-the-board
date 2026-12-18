@@ -1,6 +1,7 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
+import { getMyLocation } from "./locationService";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -43,6 +44,8 @@ export const model = {
   homeStop: null, // {id, name} of the SL stop routes start from, private to the user
   homeStopSearchText: "",
   homeStopSearchPromiseState: {},
+  useMyLocation: false, // start trips from the GPS position instead of the home stop
+  myLocationPromiseState: {}, // data is [lat, lon] when the browser has answered
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
@@ -97,6 +100,8 @@ export const model = {
     this.upcomingExpanded = false;
     this.homeStopSearchText = "";
     this.homeStop = null;
+    this.useMyLocation = false;
+    resolvePromise(null, this.myLocationPromiseState);
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
@@ -161,6 +166,20 @@ export const model = {
     }
 
     resolvePromise(searchPlaces(text, true), this.homeStopSearchPromiseState);
+  },
+
+  // Turning it on asks the browser where the user is, turning it off goes back to the home stop
+  setUseMyLocation(use) {
+    this.useMyLocation = use;
+    resolvePromise(use ? getMyLocation() : null, this.myLocationPromiseState);
+  },
+
+  // Where the trip to the next meetup starts: my position if it is turned on and known, otherwise the home stop
+  tripStart() {
+    const location = this.myLocationPromiseState.data;
+    if (this.useMyLocation && location) return { coord: location };
+    if (this.homeStop) return { id: this.homeStop.id };
+    return null;
   },
 
   chooseHomeStop(place) {
@@ -292,16 +311,16 @@ export const model = {
     this.recordDelay(next.id, this.profile.username, trip.delay);
   },
 
-  // TODO: look in to the use of GPS and if that should be done here
+  // Plans the trip to the next meetup, from my position or my home stop (see tripStart)
   planNextTrip() {
     const next = nextMeetup(this.meetups, this.now);
     // new users have no home stop yet
-    if (!next || !next.coord || !this.homeStop) {
+    if (!next || !next.coord || !this.tripStart()) {
       resolvePromise(null, this.nextTripPromiseState);
       return;
     }
 
-    resolvePromise(searchTrips(this.homeStop.id, next.coord, next.startTime), this.nextTripPromiseState);
+    resolvePromise(searchTrips(this.tripStart(), next.coord, next.startTime), this.nextTripPromiseState);
   },
 
   chooseTrip(index) {
