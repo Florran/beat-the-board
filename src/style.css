@@ -55,6 +55,8 @@ body {
 
 .map { height: 260px; border-radius: 16px; }
 
+.mapStart { stroke: var(--me); fill: var(--me); }
+
 .mapRoute { stroke-width: 5; }
 .mapRoute.walk { stroke-dasharray: 2 8; }
 

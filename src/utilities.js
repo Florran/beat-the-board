@@ -199,3 +199,13 @@ export function makeProfile(user) {
     streak: 0,
   };
 }
+
+// the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
+export function mapBounds(meetup, trip, start) {
+  function legPathCB(leg) {
+    return leg.path;
+  }
+
+  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB)];
+  return start ? [meetup.coord, start] : [meetup.coord];
+}
