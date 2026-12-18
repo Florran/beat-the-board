@@ -1,15 +1,16 @@
 import { MeetupIconView } from "./MeetupIconView";
+import { goingPeople } from "../utilities";
 
 export function MeetupResultsView(props) {
-  function attendeeRowCB(name) {
+  function attendeeRowCB(person) {
     function lateClickACB() {
-      props.onReportLate(name);
+      props.onReportLate(person.uid);
     }
 
     return (
-      <div key={name} className="between">
-        <div className="t2">{name}</div>
-        {name !== props.me && (props.reported.includes(name)
+      <div key={person.uid} className="between">
+        <div className="t2">{person.username}</div>
+        {person.uid !== props.me && (props.reported.includes(person.uid)
           ? <span className="sub">Reported</span>
           : <button className="pill sm" onClick={lateClickACB}>Late</button>)}
       </div>
@@ -22,7 +23,7 @@ export function MeetupResultsView(props) {
       <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
       <div className="label">Results</div>
       <div className="card col">
-        {props.meetup.attendees.map(attendeeRowCB)}
+        {goingPeople(props.meetup).map(attendeeRowCB)}
       </div>
     </div>
   );

@@ -53,16 +53,16 @@ export function NewMeetupView(props) {
 
   function friendRowCB(friend) {
     function inviteToggleACB() {
-      props.onInviteToggle(friend.username);
+      props.onInviteToggle(friend.uid);
     }
 
     return (
-      <label key={friend.username} className="between">
+      <label key={friend.uid} className="between">
         <span className="col">
           <span className="t2">{friend.username}</span>
           <span className="sub">{friend.rep} rep</span>
         </span>
-        <input type="checkbox" checked={props.invited.includes(friend.username)} onChange={inviteToggleACB} />
+        <input type="checkbox" checked={props.invited.includes(friend.uid)} onChange={inviteToggleACB} />
       </label>
     );
   }

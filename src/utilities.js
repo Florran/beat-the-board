@@ -20,13 +20,14 @@ export function lineColor(line) {
   return MODE_COLORS[line.mode] || "gray";
 }
 
-export function pendingInvites(meetups) {
-  return meetups.filter(m => m.myAnswer === null);
+// Meetups I am a member of but have not answered yet
+export function pendingInvites(meetups, me) {
+  return meetups.filter(m => !m.answers[me]);
 }
 
-export function pastMeetups(meetups, now) {
+export function pastMeetups(meetups, now, me) {
   function isPastCB(meetup) {
-    return meetup.startTime < now && meetup.myAnswer === "join";
+    return meetup.startTime < now && meetup.answers[me] === "join";
   }
   return meetups.filter(isPastCB);
 }
@@ -44,9 +45,9 @@ export function formatTime(iso) {
 }
 
 // All joined meetups that haven't happened yet, soonest first
-export function upcomingMeetups(meetups, now) {
+export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
-    return meetup.startTime > now && meetup.myAnswer === "join";
+    return meetup.startTime > now && meetup.answers[me] === "join";
   }
   function byStartCB(a, b) {
     return a.startTime - b.startTime;
@@ -54,8 +55,19 @@ export function upcomingMeetups(meetups, now) {
   return meetups.filter(isUpcomingJoinedCB).sort(byStartCB);
 }
 
-export function nextMeetup(meetups, now) {
-  return upcomingMeetups(meetups, now)[0];
+export function nextMeetup(meetups, now, me) {
+  return upcomingMeetups(meetups, now, me)[0];
+}
+
+// members that answered join
+export function goingPeople(meetup) {
+  function hasJoinedCB(uid) {
+    return meetup.answers[uid] === "join";
+  }
+  function toPersonCB(uid) {
+    return { uid: uid, username: meetup.names[uid] };
+  }
+  return meetup.members.filter(hasJoinedCB).map(toPersonCB);
 }
 
 export function matchingUsers(users, text, excludedUids) {
@@ -198,4 +210,14 @@ export function makeProfile(user) {
     friendCode: username.slice(0, 2).toUpperCase() + "-" + digits,
     streak: 0,
   };
+}
+
+// a meetup id that is short enough to share, e.g. K7Q-2MX
+export function makeJoinCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0, O, 1 or I since they are easy to mix up
+  function randomLetterCB() {
+    return letters[Math.floor(Math.random() * letters.length)];
+  }
+  const chars = Array.from({ length: 6 }, randomLetterCB).join("");
+  return chars.slice(0, 3) + "-" + chars.slice(3);
 }

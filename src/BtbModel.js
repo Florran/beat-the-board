@@ -1,6 +1,6 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -33,6 +33,9 @@ export const model = {
   friendFilterText: "",
   meetups: [],
   currentMeetupId: null,
+  joinCodeText: "",
+  joinCode: null, // the code the persistence should join, null when not joining
+  joinMessage: null,
 
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   startedTripMeetupId: null, // the meetup the user has started traveling to, null when in planning
@@ -90,6 +93,9 @@ export const model = {
     this.friendFilterText = "";
     this.meetups = [];
     this.currentMeetupId = null;
+    this.joinCodeText = "";
+    this.joinCode = null;
+    this.joinMessage = null;
     this.chosenTripIndex = 0;
     this.startedTripMeetupId = null;
     this.newMeetup = emptyMeetupDraft();
@@ -188,16 +194,16 @@ export const model = {
   },
 
   // Adds the friend to the invite list, or removes them if already there
-  toggleNewMeetupInvite(username) {
-    function isOtherCB(name) {
-      return name !== username;
+  toggleNewMeetupInvite(uid) {
+    function isOtherCB(other) {
+      return other !== uid;
     }
 
     const invited = this.newMeetup.invited;
-    if (invited.includes(username)) {
+    if (invited.includes(uid)) {
       this.newMeetup = { ...this.newMeetup, invited: invited.filter(isOtherCB) };
     } else {
-      this.newMeetup = { ...this.newMeetup, invited: [...invited, username] };
+      this.newMeetup = { ...this.newMeetup, invited: [...invited, uid] };
     }
   },
 
@@ -214,19 +220,26 @@ export const model = {
       throw new Error("meetup needs a title, a place and a start time in the future");
     }
 
-    const me = this.profile.username;
+    const me = this.profile.uid;
+
+    function isInvitedCB(friend) {
+      return draft.invited.includes(friend.uid);
+    }
+    function addNameCB(names, friend) {
+      return { ...names, [friend.uid]: friend.username };
+    }
+
     const meetup = {
-      id: crypto.randomUUID(), // unique even if several meetups are created in the same millisecond
+      id: makeJoinCode(), // also the code others use to join
       icon: "calendar-days",
       title: draft.title.trim(),
       place: draft.place.trim(),
       coord: draft.coord, // without a coordinate no trip can be planned for the meetup
       startTime: meetupStartTime(draft.date, draft.time),
       host: me,
-      going: 1,
-      myAnswer: "join",
-      attendees: [me],
-      invited: draft.invited,
+      members: [me, ...draft.invited], // everyone who can see the meetup
+      names: this.friends.filter(isInvitedCB).reduce(addNameCB, { [me]: this.profile.username }), // so names can be shown without reading profiles
+      answers: { [me]: "join" }, // no answer yet means invited
       reports: [],
       delays: {}, // used by the SL delay feature
       repOn: draft.repOn,
@@ -259,42 +272,68 @@ export const model = {
     return this.meetups.find(isMeetupCB);
   },
 
-  answerInvite(meetupId, answer) {
-    this.updateMeetup(meetupId, { myAnswer: answer });
+  setJoinCodeText(text) {
+    this.joinCodeText = text;
+    this.joinMessage = null;
   },
 
-  reportLate(meetupId, username) {
+  joinMeetup() {
+    const code = this.joinCodeText.trim().toUpperCase();
+    if (!code) {
+      this.joinMessage = { type: "error", text: "Type a join code" };
+      return;
+    }
+    if (this.findMeetup(code)) {
+      this.joinMessage = { type: "error", text: "You are already in that meetup" };
+      return;
+    }
+    this.joinCode = code;
+  },
+
+  // called by the persistence when the join is done or failed
+  finishJoin(message) {
+    this.joinCode = null;
+    this.joinMessage = message;
+    if (message.type === "success") this.joinCodeText = "";
+  },
+
+  answerInvite(meetupId, answer) {
     const meetup = this.findMeetup(meetupId);
-    const me = this.profile.username;
+    this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
+  },
+
+  reportLate(meetupId, uid) {
+    const meetup = this.findMeetup(meetupId);
+    const me = this.profile.uid;
 
     function isSameReportCB(report) {
-      return report.from === me && report.about === username;
+      return report.from === me && report.about === uid;
     }
 
     // Don't add the same report twice (e.g. if the button is clicked again)
     if (meetup.reports.find(isSameReportCB)) return;
 
-    this.updateMeetup(meetupId, { reports: [...meetup.reports, { from: me, about: username }] });
+    this.updateMeetup(meetupId, { reports: [...meetup.reports, { from: me, about: uid }] });
   },
 
-  recordDelay(meetupId, username, minutes) {
+  recordDelay(meetupId, uid, minutes) {
     const meetup = this.findMeetup(meetupId);
-    this.updateMeetup(meetupId, { delays: { ...meetup.delays, [username]: minutes } });
+    this.updateMeetup(meetupId, { delays: { ...meetup.delays, [uid]: minutes } });
   },
 
   // Saves my SL delay on the next meetup. Run by a reaction when a new trip arrives.
   saveNextTripDelay() {
     const trips = this.nextTripPromiseState.data;
-    const next = nextMeetup(this.meetups, this.now);
-    if (!trips || trips.length === 0 || !next || !this.profile) return;
+    const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
+    if (!trips || trips.length === 0 || !next) return;
 
     const trip = trips[this.chosenTripIndex] || trips[0];
-    this.recordDelay(next.id, this.profile.username, trip.delay);
+    this.recordDelay(next.id, this.profile.uid, trip.delay);
   },
 
   // TODO: look in to the use of GPS and if that should be done here
   planNextTrip() {
-    const next = nextMeetup(this.meetups, this.now);
+    const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
     // new users have no home stop yet
     if (!next || !next.coord || !this.homeStop) {
       resolvePromise(null, this.nextTripPromiseState);

@@ -1,4 +1,4 @@
-import { formatDayTime } from "../utilities";
+import { formatDayTime, goingPeople } from "../utilities";
 import { MeetupIconView } from "./MeetupIconView";
 
 export function InvitesView(props) {
@@ -17,11 +17,11 @@ export function InvitesView(props) {
     return (
       <div key={i.id} className="card col">
         <div className="row">
-          <div className="avatar">{i.host.slice(0, 2).toUpperCase()}</div>
+          <div className="avatar">{i.names[i.host].slice(0, 2).toUpperCase()}</div>
           <div>
-            <div className="sub">{i.host} invited you</div>
+            <div className="sub">{i.names[i.host]} invited you</div>
             <div className="t2"><MeetupIconView icon={i.icon} /> {i.title} @ {i.place}</div>
-            <div className="sub">{formatDayTime(i.startTime)} · {i.going} going</div>
+            <div className="sub">{formatDayTime(i.startTime)} · {goingPeople(i).length} going</div>
           </div>
         </div>
         <div className="row">
