@@ -1,6 +1,6 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities"; 
 import { getMyLocation } from "./locationService";
 
 // An empty "New meetup" form
