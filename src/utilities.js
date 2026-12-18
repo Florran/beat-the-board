@@ -211,3 +211,13 @@ export function makeProfile(user) {
     streak: 0,
   };
 }
+
+// a meetup id that is short enough to share, e.g. K7Q-2MX
+export function makeJoinCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0, O, 1 or I since they are easy to mix up
+  function randomLetterCB() {
+    return letters[Math.floor(Math.random() * letters.length)];
+  }
+  const chars = Array.from({ length: 6 }, randomLetterCB).join("");
+  return chars.slice(0, 3) + "-" + chars.slice(3);
+}

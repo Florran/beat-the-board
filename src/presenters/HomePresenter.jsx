@@ -7,6 +7,7 @@ import { totalReputation, reputationChange } from "../reputation";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
+import { JoinMeetupView } from "../views/JoinMeetupView";
 
 const Home = observer(
   function HomeRenderer(props) {
@@ -23,6 +24,14 @@ const Home = observer(
 
     function toggleExpandedACB() {
       props.model.toggleUpcomingExpanded();
+    }
+
+    function joinCodeTextACB(text) {
+      props.model.setJoinCodeText(text);
+    }
+
+    function joinMeetupACB() {
+      props.model.joinMeetup();
     }
 
     const me = props.model.profile.uid;
@@ -58,6 +67,13 @@ const Home = observer(
             onToggleExpanded={toggleExpandedACB}
           />
         )}
+        <JoinMeetupView
+          text={props.model.joinCodeText}
+          joining={!!props.model.joinCode}
+          message={props.model.joinMessage}
+          onTextChange={joinCodeTextACB}
+          onJoin={joinMeetupACB}
+        />
         {past.length > 0 && <PastMeetupsView meetups={pastWithReputation} onMeetupSelect={meetupSelectACB} />}
 
       </>

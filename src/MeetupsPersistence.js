@@ -1,4 +1,4 @@
-import { doc, setDoc, updateDoc, arrayUnion, collection, query, where, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "./firestoreModel";
 
 const MEETUPS = "meetups";
@@ -81,6 +81,45 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         remoteMeetups = model.meetups; // so nothing is written twice
     }
 
+    function joinCodeACB() {
+        return model.joinCode;
+    }
+
+    // the listener above picks up the meetup once I am a member
+    function joinCodeChangedACB(code) {
+        if (!code) return;
+        const me = model.user.uid;
+        const meetupRef = doc(db, MEETUPS, code);
+
+        function joinedACB() {
+            model.finishJoin({ type: "success", text: "You joined the meetup" });
+        }
+
+        function meetupFoundACB(snapshot) {
+            if (!snapshot.exists()) {
+                model.finishJoin({ type: "error", text: "No meetup with that code" });
+                return;
+            }
+            if (snapshot.data().startTime < Date.now()) {
+                model.finishJoin({ type: "error", text: "That meetup has already started" });
+                return;
+            }
+            return updateDoc(meetupRef, {
+                members: arrayUnion(me),
+                ["names." + me]: model.profile.username,
+                ["answers." + me]: "join",
+            }).then(joinedACB);
+        }
+
+        function joinErrorACB(error) {
+            console.error("Could not join meetup:", error);
+            model.finishJoin({ type: "error", text: "Could not join the meetup" });
+        }
+
+        getDoc(meetupRef).then(meetupFoundACB).catch(joinErrorACB);
+    }
+
     watchFunction(loggedInUidACB, loginChangedACB);
     watchFunction(meetupsChangedACB, syncMeetupsACB);
+    watchFunction(joinCodeACB, joinCodeChangedACB);
 }

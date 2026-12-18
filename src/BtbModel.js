@@ -1,6 +1,6 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput } from "./utilities";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -33,6 +33,9 @@ export const model = {
   friendFilterText: "",
   meetups: [],
   currentMeetupId: null,
+  joinCodeText: "",
+  joinCode: null, // the code the persistence should join, null when not joining
+  joinMessage: null,
 
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   startedTripMeetupId: null, // the meetup the user has started traveling to, null when in planning
@@ -90,6 +93,9 @@ export const model = {
     this.friendFilterText = "";
     this.meetups = [];
     this.currentMeetupId = null;
+    this.joinCodeText = "";
+    this.joinCode = null;
+    this.joinMessage = null;
     this.chosenTripIndex = 0;
     this.startedTripMeetupId = null;
     this.newMeetup = emptyMeetupDraft();
@@ -224,7 +230,7 @@ export const model = {
     }
 
     const meetup = {
-      id: crypto.randomUUID(), // unique even if several meetups are created in the same millisecond
+      id: makeJoinCode(), // also the code others use to join
       icon: "calendar-days",
       title: draft.title.trim(),
       place: draft.place.trim(),
@@ -264,6 +270,31 @@ export const model = {
       return meetup.id === meetupId;
     }
     return this.meetups.find(isMeetupCB);
+  },
+
+  setJoinCodeText(text) {
+    this.joinCodeText = text;
+    this.joinMessage = null;
+  },
+
+  joinMeetup() {
+    const code = this.joinCodeText.trim().toUpperCase();
+    if (!code) {
+      this.joinMessage = { type: "error", text: "Type a join code" };
+      return;
+    }
+    if (this.findMeetup(code)) {
+      this.joinMessage = { type: "error", text: "You are already in that meetup" };
+      return;
+    }
+    this.joinCode = code;
+  },
+
+  // called by the persistence when the join is done or failed
+  finishJoin(message) {
+    this.joinCode = null;
+    this.joinMessage = message;
+    if (message.type === "success") this.joinCodeText = "";
   },
 
   answerInvite(meetupId, answer) {
