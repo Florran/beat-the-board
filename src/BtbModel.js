@@ -1,5 +1,5 @@
 import { resolvePromise } from "./resolvePromise";
-import { searchTrips, searchPlaces } from "./slService";
+import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities"; 
 import { getMyLocation } from "./locationService";
 
@@ -49,6 +49,7 @@ export const model = {
   homeStopSearchPromiseState: {},
   useMyLocation: false, // start trips from the GPS position instead of the home stop
   myLocationPromiseState: {}, // data is [lat, lon] when the browser has answered
+  myPlacePromiseState: {},
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
@@ -108,6 +109,7 @@ export const model = {
     this.homeStop = null;
     this.useMyLocation = false;
     resolvePromise(null, this.myLocationPromiseState);
+    resolvePromise(null, this.myPlacePromiseState);
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
@@ -178,6 +180,12 @@ export const model = {
   setUseMyLocation(use) {
     this.useMyLocation = use;
     resolvePromise(use ? getMyLocation() : null, this.myLocationPromiseState);
+  },
+
+  // Looks up a readable name for my position, so the user can see that the GPS works
+  lookUpMyPlace() {
+    const location = this.myLocationPromiseState.data;
+    resolvePromise(location ? placeAt(location) : null, this.myPlacePromiseState);
   },
 
   // Where the trip to the next meetup starts: my position if it is turned on and known, otherwise the home stop

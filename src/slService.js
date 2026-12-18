@@ -114,6 +114,21 @@ export function searchPlaces(text, onlyStops) {
   }
 }
 
+// Finds the name of the address or place at a coordinate, where the user is right now
+export function placeAt(coord) {
+  const url = JOURNEY_BASE_URL + "/stop-finder" + "?" + new URLSearchParams({
+    name_sf: toSlCoord(coord),
+    type_sf: "coord",
+  })
+  return fetch(url).then(responseJsonACB).then(placeNameACB);
+
+  function placeNameACB(body) {
+    const location = body.locations && body.locations[0];
+    if (!location) throw new Error("SL knows no place at this position");
+    return location.disassembledName || location.name;
+  }
+}
+
 // SL wants a coordinate as "lon:lat:format" while we keep them as [lat, lon]
 function toSlCoord(coord) {
   return coord[1] + ":" + coord[0] + ":WGS84[dd.ddddd]";

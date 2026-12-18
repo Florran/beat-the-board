@@ -88,6 +88,14 @@ const You = observer(
             return "Routes start from where you are";
         }
 
+        function myPlaceText() {
+            const location = props.model.myLocationPromiseState.data;
+            const place = props.model.myPlacePromiseState.data;
+            if (!props.model.useMyLocation || !location) return null;
+            if (place) return "Near " + place;
+            return location[0].toFixed(4) + ", " + location[1].toFixed(4);
+        }
+
         const excluded = [...props.model.friends, ...props.model.sentRequests, ...props.model.blockedUsers].map(uidCB);
         const suggestions = matchingUsers(props.model.foundUsers, props.model.friendSearchText, excluded).slice(0, 5);
 
@@ -161,6 +169,7 @@ const You = observer(
                 <MyLocationView
                     on={props.model.useMyLocation}
                     status={myLocationStatus()}
+                    place={myPlaceText()}
                     onToggle={useMyLocationACB}
                 />
                 <AddFriendView

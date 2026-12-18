@@ -63,6 +63,16 @@ function myLocationACB() {
 }
 reaction(myLocationACB, planTripACB);
 
+
+// When the GPS answers (or is turned off), look up the name of the place so the user sees where routes start
+function myLocationDataACB() {
+  return reactiveModel.myLocationPromiseState.data;
+}
+function lookUpMyPlaceACB() {
+  reactiveModel.lookUpMyPlace();
+}
+reaction(myLocationDataACB, lookUpMyPlaceACB);
+
 // When the New meetup page is opened, make sure the draft's date isn't in the past
 function currentPathACB() {
   return reactiveModel.currentPath;
