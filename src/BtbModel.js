@@ -191,8 +191,10 @@ export const model = {
     this.myLocationError = null;
   },
 
+  // an old position is not used after an error, so the trip really starts at the home stop as the card says
   setMyLocationError(error) {
     this.myLocationError = error;
+    this.myLocation = null;
   },
 
   retryMyLocation() {

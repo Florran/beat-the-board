@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { MapContainer, TileLayer, CircleMarker, Polyline, useMap } from "react-leaflet"
-import { lineColor } from "../utilities";
+import { lineColor, roundedLocation } from "../utilities";
 
 export function MapView(props) {
   const url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -29,9 +29,11 @@ export function MapView(props) {
   )
 }
 
+// Leaflet only reads the position when the map is created, so new points are shown by moving the map.
+// Only when the points really change, so the map keeps its tiles and the user's zoom in between
 function FitBounds(props) {
   const map = useMap();
-  const boundsKey = props.bounds.join(",");
+  const boundsKey = props.bounds.map(roundedLocation).join("|"); // so GPS jitter doesn't move the map
 
   function fitACB() {
     if (props.bounds.length > 1) map.fitBounds(props.bounds);

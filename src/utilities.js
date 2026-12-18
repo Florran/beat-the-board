@@ -242,3 +242,12 @@ export function tripStartPoint(trip) {
   const firstLeg = trip && trip.legs[0];
   return firstLeg && firstLeg.path ? firstLeg.path[0] : null;
 }
+
+// Distance in meters between two [lat, lon] positions (haversine)
+export function distanceInMeters(a, b) {
+  const toRadians = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * toRadians;
+  const dLon = (b[1] - a[1]) * toRadians;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRadians) * Math.cos(b[0] * toRadians) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}

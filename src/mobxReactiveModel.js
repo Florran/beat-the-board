@@ -1,6 +1,6 @@
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
-import { nextMeetup, roundedLocation } from "./utilities";
+import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
 import { watchMyLocation } from "./locationService";
 import { connectToPersistence } from "./firestoreModel";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
@@ -74,16 +74,17 @@ function myLocationWatchChangedACB(on) {
 }
 reaction(myLocationWatchACB, myLocationWatchChangedACB);
 
-// Plan the trip again when I have moved about 100 m, or stop using my location.
-// Not during a started trip, so the trip I am on stays the same
+// Plan the trip again when I have moved more than 100 m from where it was planned, or stop using my location.
+// Never when a trip starts, during it or when it ends, so the trip I am on stays the same
+let plannedFrom = null; // the position the trip was last planned from, null when it starts at the home stop
 function myLocationACB() {
-  const location = reactiveModel.myLocation;
-  if (!reactiveModel.useMyLocation || !location) return "";
   if (reactiveModel.startedTripMeetupId) return "started";
-  return roundedLocation(location);
+  return reactiveModel.useMyLocation ? reactiveModel.myLocation : null;
 }
-function replanFromMyLocationACB(key) {
-  if (key === "started") return;
+function replanFromMyLocationACB(location, previous) {
+  if (location === "started" || previous === "started") return;
+  if (location && plannedFrom && distanceInMeters(location, plannedFrom) < 100) return;
+  plannedFrom = location;
   reactiveModel.chooseTrip(0); // the old choice belongs to trips from another start
   reactiveModel.planNextTrip();
 }
