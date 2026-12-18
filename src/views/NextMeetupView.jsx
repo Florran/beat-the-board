@@ -1,4 +1,4 @@
-import { formatDayTime, formatTime, leaveText, lineColor } from "../utilities";
+import { formatDayTime, formatTime, leaveText, lineColor, goingPeople } from "../utilities";
 import { MeetupIconView } from "./MeetupIconView";
 import { TriangleExclamationPoint } from "lucide-react";
 import { Fragment } from "react";
@@ -21,7 +21,7 @@ export function NextMeetupView(props) {
             <div className="t1"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
             <div className="sub">{formatDayTime(props.meetup.startTime)}</div>
           </div>
-          <div className="stack">{props.meetup.attendees.map(avatarCB)}</div>
+          <div className="stack">{goingPeople(props.meetup).map(avatarCB)}</div>
         </div>
         {props.trip && (
           <div className="panel">
@@ -54,7 +54,7 @@ export function NextMeetupView(props) {
     );
   }
 
-  function avatarCB(name) {
-    return <div key={name} className="avatar">{name.slice(0, 2).toUpperCase()}</div>;
+  function avatarCB(person) {
+    return <div key={person.uid} className="avatar">{person.username.slice(0, 2).toUpperCase()}</div>;
   }
 }

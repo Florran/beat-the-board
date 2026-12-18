@@ -118,7 +118,7 @@ const You = observer(
         const me = {
             uid: props.model.profile.uid,
             username: props.model.profile.username,
-            rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.username),
+            rep: totalReputation(props.model.meetups, props.model.now, props.model.profile.uid),
             isMe: true,
         };
 

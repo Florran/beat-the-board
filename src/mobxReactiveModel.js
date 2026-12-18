@@ -3,6 +3,7 @@ import { observable, configure, reaction } from "mobx";
 import { nextMeetup } from "./utilities";
 import { connectToPersistence } from "./firestoreModel";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
+import { connectMeetupsToPersistence } from "./MeetupsPersistence";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -32,6 +33,7 @@ window.myModel = reactiveModel; // TODO: remove this before prod
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
 connectFriendsToPersistence(reactiveModel, reaction);
+connectMeetupsToPersistence(reactiveModel, reaction);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {
@@ -45,7 +47,7 @@ reaction(nextTripDataACB, saveDelayACB);
 // When the next meetup or the home stop changes, plan a new trip.
 // A string is returned since a new array would never equal the last one and replan on every tick
 function tripInputsACB() {
-  const next = nextMeetup(reactiveModel.meetups, reactiveModel.now);
+  const next = reactiveModel.profile && nextMeetup(reactiveModel.meetups, reactiveModel.now, reactiveModel.profile.uid);
   return (next ? next.id : "") + "|" + (reactiveModel.homeStop ? reactiveModel.homeStop.id : "");
 }
 function planTripACB() {

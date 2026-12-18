@@ -7,9 +7,9 @@
 // 4. Reported late (or didn't show up)       -> -1
 // 5. Meetup is over, nobody reported them    -> +1
 
-export function reputationChange(meetup, now, username) {
+export function reputationChange(meetup, now, uid) {
   function validReportCB(report) {
-    return report.about === username;
+    return report.about === uid;
   }
 
   const myReports = meetup.reports.filter(validReportCB);
@@ -22,7 +22,7 @@ export function reputationChange(meetup, now, username) {
     return 0;
   }
 
-    if (myReports.length > 0 && meetup.delays[username] > 0) {
+  if (myReports.length > 0 && meetup.delays[uid] > 0) {
     return 0;
   }
 
@@ -34,15 +34,15 @@ export function reputationChange(meetup, now, username) {
 }
 
 // totalReputation: the user's total reputation from all their meetups.
-// Only meetups where myAnswer is "join" count.
+// Only meetups the user answered "join" to count.
 
-export function totalReputation(meetups, now, username) {
+export function totalReputation(meetups, now, uid) {
   function isJoinedCB(meetup) {
-    return meetup.myAnswer === "join"; // TODO: use user should use database
+    return meetup.answers[uid] === "join";
   }
 
   function addReputationCB(sum, meetup) {
-    return sum + reputationChange(meetup, now, username);
+    return sum + reputationChange(meetup, now, uid);
   }
 
   const joined = meetups.filter(isJoinedCB);

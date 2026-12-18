@@ -39,7 +39,6 @@ export function connectToPersistence(model, watchFunction) {
     const data = userSnapshot.data() || {};
     const profile = profileSnapshot.data() || data.profile || makeProfile(model.user);
     model.setProfile({ ...profile, uid: model.user.uid });
-    model.setMeetups(data.meetups || []);
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
     model.setHomeStop(data.homeStop || null);
@@ -77,7 +76,6 @@ export function connectToPersistence(model, watchFunction) {
 
   function checkACB() {
     return [
-      model.meetups,
       model.blockedUsers,
       model.currentMeetupId,
       model.homeStop,
@@ -90,7 +88,6 @@ export function connectToPersistence(model, watchFunction) {
     setDoc(
       doc(db, COLLECTION, model.user.uid),
       {
-        meetups: model.meetups,
         blockedUsers: model.blockedUsers,
         currentMeetupId: model.currentMeetupId,
         homeStop: model.homeStop,

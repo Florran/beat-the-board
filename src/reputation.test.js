@@ -11,7 +11,7 @@ const ME = "du";
 // Builds a meetup that already happened, with no reports and no SL delay.
 // Each test only overrides the properties it cares about.
 function makeMeetup(overrides) {
-  return { startTime: NOW - DAY, myAnswer: "join", reports: [], delays: {}, ...overrides };
+  return { startTime: NOW - DAY, answers: { [ME]: "join" }, reports: [], delays: {}, ...overrides };
 }
 
 // Builds a report: `from` says that `about` was late
@@ -89,9 +89,9 @@ describe("totalReputation", function totalReputationTestsCB() {
 
   test("meetups not joined don't count", function notJoinedCB() {
     const meetups = [
-      makeMeetup({ myAnswer: "maybe" }),
-      makeMeetup({ myAnswer: "cant", reports: [report("Moa", ME)] }),
-      makeMeetup({ myAnswer: null }),
+      makeMeetup({ answers: { [ME]: "maybe" } }),
+      makeMeetup({ answers: { [ME]: "cant" }, reports: [report("Moa", ME)] }),
+      makeMeetup({ answers: {} }),
     ];
     expect(totalReputation(meetups, NOW, ME)).toBe(0);
   });
