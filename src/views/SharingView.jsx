@@ -8,7 +8,7 @@ export function SharingView(props) {
             <div className="col">
                 <span className="t2">Sharing your location</span>
                 <span className={props.failed ? "sub error" : "sub"}>
-                    {props.failed ? "Couldn't get your location, the others only see that you are going" : "With the meetup until it starts at " + props.until}
+                    {props.failed ? "GPS unavailable. Removing your last shared position. Check the meetup for sync errors." : "With this meetup until you stop, check in, or the host finishes"}
                 </span>
             </div>
             <button className="pill sm" onClick={stopClickACB}>Stop</button>

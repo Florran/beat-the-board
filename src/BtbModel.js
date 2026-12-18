@@ -1,3 +1,4 @@
+import { meetupPhase, journeyKey } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
@@ -37,6 +38,10 @@ export const model = {
   joinCode: null, // the code the persistence should join, null when not joining
   joinMessage: null,
 
+  liveTrip: null,
+  liveRefreshPending: false,
+  liveEtaError: null,
+  meetupSyncError: null,
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   startedTripMeetupId: null, // the meetup the user has started traveling to, null when in planning
   // What the user has typed in the "New meetup" form so far
@@ -82,6 +87,10 @@ export const model = {
 
   // clears everything that belongs to the logged in user
   resetUserData() {
+    this.liveTrip = null;
+    this.liveRefreshPending = false;
+    this.liveEtaError = null;
+    this.meetupSyncError = null;
     this.profile = null;
     this.friends = [];
     this.foundUsers = [];
@@ -291,6 +300,8 @@ export const model = {
       coord: draft.coord, // without a coordinate no trip can be planned for the meetup
       startTime: meetupStartTime(draft.date, draft.time),
       host: me,
+      liveEnabled: true,
+      progress: {},
       members: [me, ...draft.invited], // everyone who can see the meetup
       names: this.friends.filter(isInvitedCB).reduce(addNameCB, { [me]: this.profile.username }), // so names can be shown without reading profiles
       answers: { [me]: "join" }, // no answer yet means invited
@@ -400,16 +411,16 @@ export const model = {
   // The meetup I share my position with: the one I started the trip to, until it starts
   sharingMeetupId() {
     const meetup = this.findMeetup(this.startedTripMeetupId);
-    if (!meetup || this.now > meetup.startTime) return null;
+    if (!meetup || meetupPhase(meetup, this.now) === "finished" || meetup.progress?.[this.profile?.uid]?.arrivedAt) return null;
     return meetup.id;
   },
 
   // When I arrive according to the SL trip I chose, null without a trip
   myEta() {
-    const trips = this.nextTripPromiseState.data;
-    if (!trips || trips.length === 0) return null;
-    const trip = trips[this.chosenTripIndex] || trips[0];
-    return trip.arrival;
+    const meetup = this.findMeetup(this.startedTripMeetupId);
+    const progress = meetup?.progress?.[this.profile?.uid];
+    if (!progress || this.now - progress.updatedAt > 120000) return null;
+    return new Date(progress.eta).toISOString();
   },
 
   setMeetupLive(entries) {
@@ -421,12 +432,76 @@ export const model = {
   },
 
   startTrip(meetupId) {
+    const meetup = this.findMeetup(meetupId);
+    const trip = this.nextTripPromiseState.data?.[this.chosenTripIndex];
+    const next = nextMeetup(this.meetups, this.now, this.profile.uid);
+    if (!meetup?.liveEnabled || meetup.answers[this.profile.uid] !== "join" || next?.id !== meetupId || !trip || meetupPhase(meetup, this.now) === "finished") return;
     this.startedTripMeetupId = meetupId;
+    this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), arriveBy: meetup.startTime };
+    this.liveEtaError = null;
+    this.shareTripProgress(trip);
+  },
+
+  shareTripProgress(trip) {
+    const session = this.liveTrip;
+    const meetup = session && this.findMeetup(session.meetupId);
+    if (!meetup || this.profile?.uid !== session.uid || meetupPhase(meetup, this.now) === "finished" || meetup.progress?.[session.uid]?.arrivedAt) return;
+    const eta = Date.parse(trip.arrival);
+    if (!Number.isFinite(eta)) return;
+    this.updateMeetup(meetup.id, {
+      progress: { ...meetup.progress, [session.uid]: { eta, delay: trip.delay || 0, updatedAt: Date.now(), arrivedAt: null } },
+      delays: { ...meetup.delays, [session.uid]: trip.delay || 0 },
+    });
+  },
+
+  refreshLiveEta() {
+    const session = this.liveTrip;
+    const meetup = session && this.findMeetup(session.meetupId);
+    if (!meetup || this.liveRefreshPending || meetupPhase(meetup, this.now) === "finished" || meetup.progress?.[session.uid]?.arrivedAt) return;
+    this.liveRefreshPending = true;
+    const model = this;
+    searchTrips(session.from, meetup.coord, session.arriveBy).then(function refreshedACB(trips) {
+      model.finishLiveRefresh(session, trips, null);
+    }).catch(function refreshErrorACB(error) {
+      model.finishLiveRefresh(session, null, error);
+    });
+  },
+
+  finishLiveRefresh(session, trips, error) {
+    if (this.liveTrip !== session) return;
+    this.liveRefreshPending = false;
+    const trip = trips?.find(candidate => journeyKey(candidate) === journeyKey(session.trip));
+    if (error || !trip) {
+      this.liveEtaError = "Could not refresh your selected journey. Your last ETA is shown with its update time.";
+      return;
+    }
+    this.liveEtaError = null;
+    this.shareTripProgress(trip);
+  },
+
+  checkIn(meetupId) {
+    const meetup = this.findMeetup(meetupId);
+    const uid = this.profile?.uid;
+    if (!meetup?.liveEnabled || meetup.answers[uid] !== "join" || meetupPhase(meetup, this.now) === "finished") return;
+    const now = Date.now();
+    this.updateMeetup(meetupId, { progress: { ...meetup.progress, [uid]: { eta: now, delay: meetup.delays[uid] || 0, updatedAt: now, arrivedAt: now } } });
+  },
+
+  finishMeetup(meetupId) {
+    const meetup = this.findMeetup(meetupId);
+    if (meetup?.host !== this.profile?.uid || meetupPhase(meetup, this.now) !== "live") return;
+    this.updateMeetup(meetupId, { finishedAt: Date.now() });
+  },
+
+  setMeetupSyncError(message) {
+    this.meetupSyncError = message;
   },
 
   // not in the mock/prototype but probably something we will need later
   stopTrip() {
     this.startedTripMeetupId = null;
+    this.liveTrip = null;
+    this.liveRefreshPending = false;
   },
 
   // Called when the next meetup changes, since the old choice belongs to another meetups trips

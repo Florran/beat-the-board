@@ -1,3 +1,4 @@
+import { meetupPhase } from "./LiveMeetupModel";
 // reputationChange: how much one meetup changes a user's reputation.
 //
 // Cases:
@@ -14,7 +15,7 @@ export function reputationChange(meetup, now, uid) {
 
   const myReports = meetup.reports.filter(validReportCB);
 
-  if (meetup.startTime > now) {
+  if (meetupPhase(meetup, now) !== "finished") {
     return 0;
   }
 

@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
+import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
 
@@ -156,4 +156,11 @@ export function connectToPersistence(model, watchFunction) {
   watchFunction(checkACB, saveModelACB);
   watchFunction(profileACB, saveProfileACB);
   watchFunction(friendSearchTextACB, friendSearchChangedACB);
+}
+
+let logoutCleanup = async function noCleanupACB() {};
+export function registerLogoutCleanup(cleanup) { logoutCleanup = cleanup; }
+export async function logout() {
+  await logoutCleanup();
+  await signOut(auth);
 }

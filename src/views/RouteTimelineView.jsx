@@ -22,7 +22,8 @@ export function RouteTimelineView(props) {
           </div>
         </div>
       </div>
-      {!props.started && <button className="btn" onClick={startClickACB}>Start trip · share my ETA</button>}
+      {props.meetup.liveEnabled && !props.started && <button className="btn" onClick={startClickACB}>Start trip · share my ETA</button>}
+      {props.started && <p role="status">Your ETA is being shared. Open the meetup to check in.</p>}
     </>
   );
 

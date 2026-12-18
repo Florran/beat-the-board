@@ -1,3 +1,4 @@
+import { meetupPhase } from "./LiveMeetupModel";
 const METRO_COLORS = {
   "10": "blue",
   "11": "blue",
@@ -27,7 +28,7 @@ export function pendingInvites(meetups, me) {
 
 export function pastMeetups(meetups, now, me) {
   function isPastCB(meetup) {
-    return meetup.startTime < now && meetup.answers[me] === "join";
+    return meetupPhase(meetup, now) === "finished" && meetup.answers[me] === "join";
   }
   return meetups.filter(isPastCB);
 }
@@ -47,7 +48,7 @@ export function formatTime(iso) {
 // All joined meetups that haven't happened yet, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
-    return meetup.startTime > now && meetup.answers[me] === "join";
+    return meetupPhase(meetup, now) !== "finished" && meetup.answers[me] === "join";
   }
   function byStartCB(a, b) {
     return a.startTime - b.startTime;

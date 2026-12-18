@@ -9,10 +9,12 @@ export function connectMeetupsToPersistence(model, watchFunction) {
 
     function saveErrorACB(error) {
         console.error("Could not save meetup to Firestore:", error);
+        model.setMeetupSyncError("Could not save your meetup update. Reload to restore saved data before trying again.");
     }
 
     function listenErrorACB(error) {
         console.error("Could not read meetups from Firestore:", error);
+        model.setMeetupSyncError("Live updates are disconnected. Reload to reconnect.");
     }
 
     // Start listening when a user is logged in and their data is read, stop when they log out
@@ -69,6 +71,8 @@ export function connectMeetupsToPersistence(model, watchFunction) {
 
             // only my own fields, so two members answering at once don't overwrite each other
             const changes = {};
+            if (JSON.stringify(meetup.progress?.[me]) !== JSON.stringify(remote.progress?.[me]) && meetup.progress?.[me]) changes["progress." + me] = meetup.progress[me];
+            if (meetup.host === me && meetup.finishedAt && meetup.finishedAt !== remote.finishedAt) changes.finishedAt = meetup.finishedAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
             if (meetup.delays[me] !== remote.delays[me]) changes["delays." + me] = meetup.delays[me];
             const newReports = meetup.reports.filter(isMyNewReportCB);

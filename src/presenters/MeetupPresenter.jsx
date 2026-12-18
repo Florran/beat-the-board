@@ -1,3 +1,5 @@
+import { MeetupLiveView } from "../views/MeetupLiveView";
+import { meetupPhase, participantStatus } from "../LiveMeetupModel";
 import { observer } from "mobx-react-lite";
 import { MeetupResultsView } from "../views/MeetupResultsView";
 import { MapView } from "../views/MapView";
@@ -25,7 +27,13 @@ const Meetup = observer(
     const me = props.model.profile.uid;
 
     // a meetup that hasn't started yet shows the plan, not the results
-    if (meetup.startTime > props.model.now) {
+    const phase = meetupPhase(meetup, props.model.now);
+    function checkInACB() { props.model.checkIn(meetup.id); }
+    function finishACB() { props.model.finishMeetup(meetup.id); }
+    function personCB(uid) {
+      return { uid, name: meetup.names[uid], progress: meetup.progress?.[uid], status: participantStatus(meetup, uid, props.model.now) };
+    }
+    if (phase !== "finished") {
       // only the next meetup has a trip from SL
       const next = nextMeetup(props.model.meetups, props.model.now, me);
       const tripData = props.model.nextTripPromiseState.data;
@@ -59,7 +67,15 @@ const Meetup = observer(
               people={live}
             />
           )}
-          <MeetupGoingView meetup={meetup} me={me} live={live} />
+          {meetup.liveEnabled ? <MeetupLiveView
+            phase={phase}
+            people={meetup.members.filter(uid => meetup.answers[uid] === "join").map(personCB)}
+            canCheckIn={meetup.answers[me] === "join" && !meetup.progress?.[me]?.arrivedAt}
+            canFinish={meetup.host === me && phase === "live"}
+            onCheckIn={checkInACB} onFinish={finishACB}
+            error={props.model.meetupSyncError || props.model.liveEtaError}
+          /> : <MeetupGoingView meetup={meetup} me={me} live={live} />}
+
         </div>
       );
     }
@@ -74,7 +90,7 @@ const Meetup = observer(
 
     const reported = meetup.reports.filter(isMyReportCB).map(reportedUidCB);
 
-    return <MeetupResultsView meetup={meetup} me={me} reported={reported} onReportLate={reportLateACB} />;
+    return <MeetupResultsView meetup={meetup} me={me} reported={reported} onReportLate={reportLateACB} error={props.model.meetupSyncError} />;
   }
 );
 

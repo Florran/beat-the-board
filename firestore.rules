@@ -41,6 +41,25 @@ service cloud.firestore {
         && onlyMine("answers")
         && onlyMine("delays")
         && request.resource.data.reports.hasAll(resource.data.reports);
+      // Each participant owns only their own ETA and check-in.
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.members
+        && resource.data.answers[request.auth.uid] == "join"
+        && resource.data.liveEnabled == true
+        && !("finishedAt" in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["progress", "delays"])
+        && onlyMine("progress") && onlyMine("delays")
+        && request.resource.data.progress[request.auth.uid].keys().hasOnly(["eta", "delay", "updatedAt", "arrivedAt"])
+        && request.resource.data.progress[request.auth.uid].eta is number
+        && request.resource.data.progress[request.auth.uid].delay is number
+        && request.resource.data.progress[request.auth.uid].updatedAt is number
+        && (request.resource.data.progress[request.auth.uid].arrivedAt == null
+          || request.resource.data.progress[request.auth.uid].arrivedAt is number);
+      allow update: if request.auth != null && request.auth.uid == resource.data.host
+        && resource.data.liveEnabled == true
+        && !("finishedAt" in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["finishedAt"])
+        && request.resource.data.finishedAt is number;
       // joining with the code, where you can only add yourself
       allow update: if request.auth != null
         && !(request.auth.uid in resource.data.members)

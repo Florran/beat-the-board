@@ -22,6 +22,7 @@ export function MeetupResultsView(props) {
       <a href="#/" className="sub">← Home</a>
       <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
       <div className="label">Results</div>
+      {props.error && <p role="alert">{props.error}</p>}
       <div className="card col">
         {goingPeople(props.meetup).map(attendeeRowCB)}
       </div>

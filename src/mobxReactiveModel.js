@@ -163,3 +163,9 @@ function userChangedACB(user) {
   if (user === null) window.location.hash = "#/";
 }
 reaction(userACB, userChangedACB);
+
+// Refresh the selected journey while sharing an ETA.
+function refreshLiveEtaACB() {
+  reactiveModel.refreshLiveEta();
+}
+setInterval(refreshLiveEtaACB, 60000);
