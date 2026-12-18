@@ -231,3 +231,14 @@ export function mapBounds(meetup, trip, start) {
   if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB)];
   return start ? [meetup.coord, start] : [meetup.coord];
 }
+
+// A position rounded to about 100 m, so small GPS movements don't count as a new place
+export function roundedLocation(location) {
+  return location[0].toFixed(3) + "," + location[1].toFixed(3);
+}
+
+// Where a trip from SL starts, the first point of its first leg
+export function tripStartPoint(trip) {
+  const firstLeg = trip && trip.legs[0];
+  return firstLeg && firstLeg.path ? firstLeg.path[0] : null;
+}

@@ -1,15 +1,18 @@
 // Asks the browser once for where the user is, the same order SL and Leaflet use
-export function getMyLocation() {
-    return new Promise(function askBrowserACB(resolve, reject) {
-        if (!navigator.geolocation) {
-            reject(new Error("This browser can't share its location"));
-            return;
-        }
+export function watchMyLocation(onLocation, onError) {
+    if (!navigator.geolocation) {
+        onError(new Error("This browser can't share its location"));
+        return function nothingToStopACB() { };
+    }
 
-        function positionACB(position) {
-            resolve([position.coords.latitude, position.coords.longitude]);
-        }
+    function positionACB(position) {
+        onLocation([position.coords.latitude, position.coords.longitude]);
+    }
 
-        navigator.geolocation.getCurrentPosition(positionACB, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
-    });
+    // a position up to 10 seconds old is fine
+    const watchId = navigator.geolocation.watchPosition(positionACB, onError, { enableHighAccuracy: true, maximumAge: 10000 });
+
+    return function stopWatchingACB() {
+        navigator.geolocation.clearWatch(watchId);
+    };
 }

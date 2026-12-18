@@ -1,7 +1,6 @@
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities"; 
-import { getMyLocation } from "./locationService";
+import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -48,7 +47,9 @@ export const model = {
   homeStopSearchText: "",
   homeStopSearchPromiseState: {},
   useMyLocation: false, // start trips from the GPS position instead of the home stop
-  myLocationPromiseState: {}, // data is [lat, lon] when the browser has answered
+  myLocation: null, // [lat, lon] from the GPS while useMyLocation is on, null until it answers
+  myLocationError: null, // set when the browser can't or won't share the location
+  myLocationAttempt: 0, // goes up on "Try again", which starts the GPS again
   myPlacePromiseState: {},
 
   currentPath: "/",
@@ -108,7 +109,8 @@ export const model = {
     this.homeStopSearchText = "";
     this.homeStop = null;
     this.useMyLocation = false;
-    resolvePromise(null, this.myLocationPromiseState);
+    this.myLocation = null;
+    this.myLocationError = null;
     resolvePromise(null, this.myPlacePromiseState);
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
@@ -179,32 +181,46 @@ export const model = {
   // Turning it on asks the browser where the user is, turning it off goes back to the home stop
   setUseMyLocation(use) {
     this.useMyLocation = use;
-    resolvePromise(use ? getMyLocation() : null, this.myLocationPromiseState);
+    this.myLocation = null;
+    this.myLocationError = null;
+    resolvePromise(null, this.myPlacePromiseState);
+  },
+
+  setMyLocation(location) {
+    this.myLocation = location;
+    this.myLocationError = null;
+  },
+
+  setMyLocationError(error) {
+    this.myLocationError = error;
+  },
+
+  retryMyLocation() {
+    this.myLocationError = null;
+    this.myLocationAttempt = this.myLocationAttempt + 1;
   },
 
   // Looks up a readable name for my position, so the user can see that the GPS works
   lookUpMyPlace() {
-    const location = this.myLocationPromiseState.data;
-    resolvePromise(location ? placeAt(location) : null, this.myPlacePromiseState);
+    resolvePromise(this.myLocation ? placeAt(this.myLocation) : null, this.myPlacePromiseState);
   },
 
   // Where the trip to the next meetup starts: my position if it is turned on and known, otherwise the home stop
   tripStart() {
-    const location = this.myLocationPromiseState.data;
-    if (this.useMyLocation && location) return { coord: location };
+    if (this.useMyLocation && this.myLocation) return { coord: this.myLocation };
     if (this.homeStop) return { id: this.homeStop.id };
     return null;
   },
 
   // where I start, for showing on the map
   startCoord() {
-    const location = this.myLocationPromiseState.data;
-    if (this.useMyLocation && location) return location;
+    if (this.useMyLocation && this.myLocation) return this.myLocation;
     return this.homeStop && this.homeStop.coord;
   },
 
   chooseHomeStop(place) {
-    this.homeStop = { id: place.id, name: place.name, coord: place.coord };
+    // Firestore can't save undefined, and some SL hits have no coordinate
+    this.homeStop = place.coord ? { id: place.id, name: place.name, coord: place.coord } : { id: place.id, name: place.name };
     this.homeStopSearchText = "";
     resolvePromise(null, this.homeStopSearchPromiseState);
   },

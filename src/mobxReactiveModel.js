@@ -1,6 +1,7 @@
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
-import { nextMeetup } from "./utilities";
+import { nextMeetup, roundedLocation } from "./utilities";
+import { watchMyLocation } from "./locationService";
 import { connectToPersistence } from "./firestoreModel";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
@@ -23,7 +24,7 @@ hashChangedACB();
 function tickACB() {
   reactiveModel.tick();
 }
-setInterval(tickACB, 30*1000)
+setInterval(tickACB, 30 * 1000)
 
 
 // Makes the model available in the browser console as "myModel"
@@ -56,22 +57,47 @@ function planTripACB() {
 }
 reaction(tripInputsACB, planTripACB);
 
-// When the GPS position arrives, or the user stops using it, plan the trip again from the new start
+// While "Start from my location" is on, follow the GPS. "Try again" starts it again after an error
+let stopMyLocation = null;
+function myLocationWatchACB() {
+  return reactiveModel.useMyLocation ? "on " + reactiveModel.myLocationAttempt : "";
+}
+function gotMyLocationACB(location) {
+  reactiveModel.setMyLocation(location);
+}
+function myLocationErrorACB(error) {
+  reactiveModel.setMyLocationError(error);
+}
+function myLocationWatchChangedACB(on) {
+  if (stopMyLocation) stopMyLocation();
+  stopMyLocation = on ? watchMyLocation(gotMyLocationACB, myLocationErrorACB) : null;
+}
+reaction(myLocationWatchACB, myLocationWatchChangedACB);
+
+// Plan the trip again when I have moved about 100 m, or stop using my location.
+// Not during a started trip, so the trip I am on stays the same
 function myLocationACB() {
-  const location = reactiveModel.myLocationPromiseState.data;
-  return reactiveModel.useMyLocation && location ? location.join(",") : "";
+  const location = reactiveModel.myLocation;
+  if (!reactiveModel.useMyLocation || !location) return "";
+  if (reactiveModel.startedTripMeetupId) return "started";
+  return roundedLocation(location);
 }
-reaction(myLocationACB, planTripACB);
+function replanFromMyLocationACB(key) {
+  if (key === "started") return;
+  reactiveModel.chooseTrip(0); // the old choice belongs to trips from another start
+  reactiveModel.planNextTrip();
+}
+reaction(myLocationACB, replanFromMyLocationACB);
 
-
-// When the GPS answers (or is turned off), look up the name of the place so the user sees where routes start
-function myLocationDataACB() {
-  return reactiveModel.myLocationPromiseState.data;
+// Look up the name of where I am while the You page shows it, again after moving about 100 m
+function myPlaceACB() {
+  const location = reactiveModel.myLocation;
+  return reactiveModel.currentPath === "/you" && reactiveModel.useMyLocation && location ? roundedLocation(location) : "";
 }
-function lookUpMyPlaceACB() {
-  reactiveModel.lookUpMyPlace();
+function lookUpMyPlaceACB(key) {
+  if (key) reactiveModel.lookUpMyPlace();
 }
-reaction(myLocationDataACB, lookUpMyPlaceACB);
+reaction(myPlaceACB, lookUpMyPlaceACB);
 
 // When the New meetup page is opened, make sure the draft's date isn't in the past
 function currentPathACB() {

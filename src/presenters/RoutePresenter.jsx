@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { nextMeetup, routeOptions, mapBounds } from "../utilities";
+import { nextMeetup, routeOptions, mapBounds, tripStartPoint } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
@@ -27,7 +27,8 @@ const Route = observer(
     const chosenIndex = trips && trips[props.model.chosenTripIndex] ? props.model.chosenTripIndex : 0;
     const trip = trips && trips[chosenIndex];
     const started = props.model.startedTripMeetupId === meetup.id;
-    const start = props.model.startCoord();
+    // a home stop saved before it had a coordinate shows where the trip starts instead
+    const start = props.model.startCoord() || tripStartPoint(trip);
     const bounds = mapBounds(meetup, trip, start);
 
     // the map is shown even without a trip, so you still see where you are and where you are going
@@ -35,10 +36,8 @@ const Route = observer(
       <div className="col">
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={chosenIndex} onChoose={chooseTripACB} />}
-        {/* Leaflet only reads bounds when the map is created, so a new key gives a new map when the points change */}
         {meetup.coord && (
           <MapView
-            key={bounds.join(",")}
             place={{ name: meetup.place, coord: meetup.coord }}
             start={start}
             legs={trip ? trip.legs : []}

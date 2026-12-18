@@ -80,16 +80,20 @@ const You = observer(
             props.model.setUseMyLocation(use);
         }
 
+        function retryMyLocationACB() {
+            props.model.retryMyLocation();
+        }
+
         function myLocationStatus() {
-            const location = props.model.myLocationPromiseState;
-            if (!props.model.useMyLocation) return "Off, routes start at your home stop";
-            if (location.error) return "Couldn't get your location, using your home stop";
-            if (!location.data) return "Finding your location...";
+            const hasHomeStop = !!props.model.homeStop;
+            if (!props.model.useMyLocation) return hasHomeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
+            if (props.model.myLocationError) return hasHomeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
+            if (!props.model.myLocation) return "Finding your location...";
             return "Routes start from where you are";
         }
 
         function myPlaceText() {
-            const location = props.model.myLocationPromiseState.data;
+            const location = props.model.myLocation;
             const place = props.model.myPlacePromiseState.data;
             if (!props.model.useMyLocation || !location) return null;
             if (place) return "Near " + place;
@@ -170,6 +174,8 @@ const You = observer(
                     on={props.model.useMyLocation}
                     status={myLocationStatus()}
                     place={myPlaceText()}
+                    failed={!!props.model.myLocationError}
+                    onRetry={retryMyLocationACB}
                     onToggle={useMyLocationACB}
                 />
                 <AddFriendView
