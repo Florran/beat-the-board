@@ -14,10 +14,14 @@ export function MapView(props) {
     />
   }
 
+  // bounds around a single point would zoom in all the way
+  const fit = props.bounds.length > 1 ? { bounds: props.bounds } : { center: props.bounds[0], zoom: 15 };
+
   return (
-    <MapContainer bounds={props.bounds} className="map">
+    <MapContainer {...fit} className="map">
       <TileLayer url={url} attribution={attribution} />
       <CircleMarker center={props.place.coord} />
+      {props.start && <CircleMarker center={props.start} className="mapStart" />}
       {props.legs.map(legToPolyLineCB)}
     </MapContainer>
   )

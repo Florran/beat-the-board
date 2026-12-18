@@ -44,7 +44,7 @@ export const model = {
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
 
-  homeStop: null, // {id, name} of the SL stop routes start from, private to the user
+  homeStop: null, // {id, name, coord} of the SL stop routes start from, private to the user
   homeStopSearchText: "",
   homeStopSearchPromiseState: {},
   useMyLocation: false, // start trips from the GPS position instead of the home stop
@@ -196,8 +196,15 @@ export const model = {
     return null;
   },
 
+  // where I start, for showing on the map
+  startCoord() {
+    const location = this.myLocationPromiseState.data;
+    if (this.useMyLocation && location) return location;
+    return this.homeStop && this.homeStop.coord;
+  },
+
   chooseHomeStop(place) {
-    this.homeStop = { id: place.id, name: place.name };
+    this.homeStop = { id: place.id, name: place.name, coord: place.coord };
     this.homeStopSearchText = "";
     resolvePromise(null, this.homeStopSearchPromiseState);
   },

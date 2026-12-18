@@ -221,3 +221,13 @@ export function makeJoinCode() {
   const chars = Array.from({ length: 6 }, randomLetterCB).join("");
   return chars.slice(0, 3) + "-" + chars.slice(3);
 }
+
+// the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
+export function mapBounds(meetup, trip, start) {
+  function legPathCB(leg) {
+    return leg.path;
+  }
+
+  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB)];
+  return start ? [meetup.coord, start] : [meetup.coord];
+}
