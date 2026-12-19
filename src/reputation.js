@@ -1,4 +1,4 @@
-import { meetupPhase, onTimeUntil, excusedUntil } from "./LiveMeetupModel";
+import { meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
 import { pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
@@ -17,8 +17,9 @@ export function reputationChange(meetup, now, uid) {
   function otherJoinedCB(other) {
     return other !== uid && meetup.answers[other] === "join";
   }
-  function hasArrivedCB(progress) {
-    return Boolean(progress.arrivedAt);
+  // someone who checked in and then left doesn't count
+  function isThereCB(member) {
+    return meetup.answers[member] === "join" && hasArrived(meetup, member);
   }
 
   if (meetupPhase(meetup, now) !== "finished" || meetup.repOn === false) {
@@ -39,7 +40,7 @@ export function reputationChange(meetup, now, uid) {
   }
 
   // everyone forgot the check-in, so nobody can tell who was late
-  if (!Object.values(meetup.progress || {}).some(hasArrivedCB)) {
+  if (!Object.keys(meetup.answers).some(isThereCB)) {
     return 0;
   }
 

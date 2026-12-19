@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { canStartTrip, isTooEarlyForTrip, hasArrived } from "../LiveMeetupModel";
-import { nextMeetup, routeOptions, mapBounds, tripStartPoint } from "../utilities";
+import { nextMeetup, cancelledMeetups, routeOptions, mapBounds, tripStartPoint } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
@@ -9,12 +9,21 @@ import { RouteTimelineView } from "../views/RouteTimelineView";
 import { SharingView } from "../views/SharingView";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { NoTripView } from "../views/NoTripView";
+import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
 import { NothingChosenView } from "../views/NothingChosenView";
 
 const Route = observer(
   function RouteRenderer(props) {
-    const meetup = nextMeetup(props.model.meetups, props.model.now, props.model.profile.uid);
-    if (!meetup) return <NothingChosenView page="route" />;
+    const me = props.model.profile.uid;
+    const meetup = nextMeetup(props.model.meetups, props.model.now, me);
+
+    // someone can already be on the way to a meetup that is cancelled
+    function couldBeOnTheWayCB(cancelled) {
+      return !isTooEarlyForTrip(cancelled, props.model.now);
+    }
+    const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me).filter(couldBeOnTheWayCB);
+    const notice = cancelled.length > 0 && <CancelledMeetupsView meetups={cancelled} me={me} onMeetupSelect={meetupSelectACB} />;
+    if (!meetup) return <PageLayoutView>{notice}<NothingChosenView page="route" /></PageLayoutView>;
 
     const tripState = props.model.nextTripPromiseState;
     const arrived = hasArrived(meetup, props.model.profile.uid);
@@ -42,6 +51,7 @@ const Route = observer(
     // the map is shown even without a trip, so you still see where you are and where you are going
     return (
       <PageLayoutView>
+        {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={trips.indexOf(trip)} onChoose={chooseTripACB} />}
         {meetup.coord && (

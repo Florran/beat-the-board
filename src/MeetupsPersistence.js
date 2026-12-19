@@ -10,6 +10,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
     let unsubscribe = null;
     let remoteMeetups = []; // what Firestore last sent us
 
+    let cancelledIds = []; // the cancelled meetups according to Firestore
     let failedSaves = new Set(); // a new set for every login, so a late answer can't reach the next user
 
     function forgetFailed(saves) {
@@ -19,6 +20,14 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (failedSaves.size === 0) return;
         saves.forEach(removeCB);
         if (failedSaves.size === 0) model.clearSyncError("meetups");
+    }
+
+    // a save that lost the race against a cancellation no longer matters
+    function forgetCancelled() {
+        function isCancelledCB(save) {
+            return cancelledIds.includes(save.split(" ")[0]); // a save starts with the meetup's id
+        }
+        forgetFailed([...failedSaves].filter(isCancelledCB));
     }
 
     function etaSave(meetup) {
@@ -41,6 +50,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             if (failed !== failedSaves) return;
             saves.forEach(addCB);
             model.setSyncError("meetups", SAVE_ERROR);
+            forgetCancelled();
         }
         promise.then(savedACB).catch(saveErrorACB);
     }
@@ -59,6 +69,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (unsubscribe) unsubscribe();
         unsubscribe = null;
         remoteMeetups = [];
+        cancelledIds = [];
         failedSaves = new Set();
         if (!uid) return;
 
@@ -72,6 +83,15 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         }
 
         remoteMeetups = snapshot.docs.map(toMeetupCB).filter(isReadableMeetup).map(repairedMeetup);
+        function isCancelledCB(meetupDoc) {
+            return meetupDoc.data().cancelledAt && !meetupDoc.metadata.hasPendingWrites;
+        }
+        function idCB(meetupDoc) {
+            return meetupDoc.id;
+        }
+        cancelledIds = snapshot.docs.filter(isCancelledCB).map(idCB);
+        forgetCancelled();
+
         // no ETA can be saved any more when I have arrived or the meetup is over
         function isOverCB(meetup) {
             return !canShareProgress(meetup, model.user?.uid, Date.now());
@@ -113,6 +133,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const myProgress = meetup.progress?.[me];
             if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remote.progress?.[me])) changes["progress." + me] = myProgress;
             if (meetup.host === me && meetup.finishedAt && !remote.finishedAt) changes.finishedAt = meetup.finishedAt;
+            if (meetup.host === me && meetup.cancelledAt && !remote.cancelledAt) changes.cancelledAt = meetup.cancelledAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
             if (meetup.delays[me] !== remote.delays[me]) changes["delays." + me] = meetup.delays[me];
             const newReports = meetup.reports.filter(isMyNewReportCB);
@@ -152,15 +173,18 @@ export function connectMeetupsToPersistence(model, watchFunction) {
                 model.finishJoin({ type: "error", text: "No meetup with that code" });
                 return;
             }
+            if (snapshot.data().cancelledAt) {
+                model.finishJoin({ type: "error", text: "That meetup is cancelled" });
+                return;
+            }
             if (snapshot.data().startTime < Date.now()) {
                 model.finishJoin({ type: "error", text: "That meetup has already started" });
                 return;
             }
-            return updateDoc(meetupRef, {
-                members: arrayUnion(me),
-                ["names." + me]: model.profile.username,
-                ["answers." + me]: "join",
-            }).then(joinedACB);
+            // someone who was invited or has left is still a member, then only the answer changes
+            const isMember = snapshot.data().members.includes(me);
+            const newMember = { members: arrayUnion(me), ["names." + me]: model.profile.username };
+            return updateDoc(meetupRef, { ...(isMember ? {} : newMember), ["answers." + me]: "join" }).then(joinedACB);
         }
 
         function joinErrorACB(error) {

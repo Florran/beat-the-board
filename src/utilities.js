@@ -1,4 +1,4 @@
-import { meetupPhase, hasArrived } from "./LiveMeetupModel";
+import { isOver, hasArrived } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -25,15 +25,27 @@ export function lineColor(line) {
 // Meetups I am invited to but have not answered, until they start
 export function pendingInvites(meetups, now, me) {
   function isOpenInviteCB(meetup) {
-    return !meetup.answers[me] && meetup.startTime > now && !meetup.finishedAt;
+    return !meetup.answers[me] && meetup.startTime > now && !isOver(meetup, now);
   }
   return meetups.filter(isOpenInviteCB);
 }
 
-// Joined meetups that are finished, latest first
+function isCancelledAhead(meetup, now) {
+  return !!meetup.cancelledAt && meetup.startTime > now;
+}
+
+// Cancelled meetups I could have gone to, shown until they would have started so nobody goes there
+export function cancelledMeetups(meetups, now, me) {
+  function isNewsCB(meetup) {
+    return isCancelledAhead(meetup, now) && meetup.answers[me] !== "cant";
+  }
+  return meetups.filter(isNewsCB);
+}
+
+// Joined meetups that are finished, or cancelled and past their start, latest first
 export function pastMeetups(meetups, now, me) {
   function isPastCB(meetup) {
-    return meetupPhase(meetup, now) === "finished" && meetup.answers[me] === "join";
+    return isOver(meetup, now) && !isCancelledAhead(meetup, now) && meetup.answers[me] === "join";
   }
   function byLatestStartCB(a, b) {
     return b.startTime - a.startTime;
@@ -56,7 +68,7 @@ export function formatTime(iso) {
 // Joined meetups that are planned or live, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
-    return meetupPhase(meetup, now) !== "finished" && meetup.answers[me] === "join";
+    return !isOver(meetup, now) && meetup.answers[me] === "join";
   }
   function byStartCB(a, b) {
     return a.startTime - b.startTime;

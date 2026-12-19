@@ -1,4 +1,4 @@
-import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, hasArrived, excusableDelay } from "./LiveMeetupModel";
+import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, canCancel, canLeave, isOver, hasArrived, excusableDelay } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
@@ -49,6 +49,7 @@ export const model = {
   meetupsLoaded: false,
   friendReputations: {},
   currentMeetupId: null,
+  meetupToExit: null, // the meetup I am asked to confirm cancelling or leaving
   joinCodeText: "",
   joinCode: null, // the code the persistence should join, null when not joining
   joinMessage: null,
@@ -145,6 +146,7 @@ export const model = {
     this.meetupsLoaded = false;
     this.friendReputations = {};
     this.currentMeetupId = null;
+    this.meetupToExit = null;
     this.joinCodeText = "";
     this.joinCode = null;
     this.joinMessage = null;
@@ -183,6 +185,7 @@ export const model = {
 
   setCurrentMeetupId(id) {
     this.currentMeetupId = id;
+    this.meetupToExit = null;
   },
 
   setNewMeetupTitle(title) {
@@ -423,7 +426,13 @@ export const model = {
       this.joinMessage = { type: "error", text: "Type a join code" };
       return;
     }
-    if (this.findMeetup(code)) {
+    const meetup = this.findMeetup(code);
+    if (meetup?.cancelledAt) {
+      this.joinMessage = { type: "error", text: "That meetup is cancelled" };
+      return;
+    }
+    // someone who was invited or has left can still join
+    if (meetup?.answers[this.profile.uid] === "join") {
       this.joinMessage = { type: "error", text: "You are already in that meetup" };
       return;
     }
@@ -440,7 +449,7 @@ export const model = {
   answerInvite(meetupId, answer) {
     this.tick(); // the rules in Firestore use the exact time, now can be 30 seconds old
     const meetup = this.findMeetup(meetupId);
-    if (!meetup || meetup.finishedAt || meetup.startTime <= this.now) return;
+    if (!meetup || isOver(meetup, this.now) || meetup.startTime <= this.now) return;
     this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
   },
 
@@ -600,6 +609,31 @@ export const model = {
     const meetup = this.findMeetup(meetupId);
     if (!meetup || !canFinish(meetup, this.profile?.uid, this.now)) return;
     this.updateMeetup(meetupId, { finishedAt: this.now });
+  },
+
+  setMeetupToExit(meetupId) {
+    this.meetupToExit = meetupId;
+  },
+
+  cancelMeetup(meetupId) {
+    this.tick();
+    this.meetupToExit = null;
+    const meetup = this.findMeetup(meetupId);
+    if (!meetup || !canCancel(meetup, this.profile?.uid, this.now)) return;
+    this.updateMeetup(meetupId, { cancelledAt: this.now });
+  },
+
+  leaveMeetup(meetupId) {
+    this.tick();
+    this.meetupToExit = null;
+    const meetup = this.findMeetup(meetupId);
+    if (!meetup) return;
+    if (!canLeave(meetup, this.profile?.uid, this.now)) {
+      this.joinMessage = { type: "error", text: "It's too late to leave " + meetup.title };
+      return;
+    }
+    this.answerInvite(meetupId, "cant");
+    this.joinMessage = { type: "success", text: "You left " + meetup.title + ". Join again with the code " + meetupId };
   },
 
   // source is one of the keys in syncErrors
