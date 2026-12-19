@@ -32,7 +32,7 @@ function setup() {
   // what Firestore sends, also after it has rejected a write
   function remoteACB(changes) {
     const gotMeetupsACB = mocks.onSnapshot.mock.calls[0][2];
-    gotMeetupsACB({ docs: [{ id: "m", data: () => ({ ...meetup, ...changes }) }], metadata: {} });
+    gotMeetupsACB({ docs: [{ id: "m", data: () => ({ ...meetup, ...changes }), metadata: {} }], metadata: {} });
   }
   async function saveACB(changes) {
     remoteACB();
@@ -41,6 +41,22 @@ function setup() {
   }
   return { state, remote: remoteACB, save: saveACB };
 }
+
+test("the chat is open once the server has let me in, and after leaving not until the new answer is saved", function chatOpenCB() {
+  const { state } = setup();
+  const [, options, gotMeetupsACB] = mocks.onSnapshot.mock.calls[0];
+  function isOpenAfter(answer, hasPendingWrites) {
+    gotMeetupsACB({ docs: [{ id: "m", data: () => ({ ...meetup, answers: { me: answer } }), metadata: { hasPendingWrites } }], metadata: {} });
+    return state.isChatOpen("m");
+  }
+  expect(options).toEqual({ includeMetadataChanges: true });
+  expect(isOpenAfter("join", true)).toBe(false);
+  expect(isOpenAfter("join", false)).toBe(true);
+  expect(isOpenAfter("maybe", true)).toBe(true);
+  expect(isOpenAfter("cant", true)).toBe(false);
+  expect(isOpenAfter("join", true)).toBe(false);
+  expect(isOpenAfter("join", false)).toBe(true);
+});
 
 test("a failed check-in is shown until a check-in is saved", async function failedCheckInCB() {
   const { state, save } = setup();

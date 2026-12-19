@@ -1,4 +1,6 @@
 import { Meetup } from "./MeetupPresenter";
+import { MeetupFeed } from "./MeetupFeedPresenter";
+import { PageLayoutView } from "../views/PageLayoutView";
 import { observer } from "mobx-react-lite";
 import { Nav } from "./NavPresenter";
 import { createHashRouter, RouterProvider } from "react-router-dom";
@@ -14,7 +16,15 @@ import { ShellView } from "../views/ShellView";
 function createRouter(model) {
   return createHashRouter([
     { path: "/", element: <Home model={model} /> },
-    { path: "/meetup", element: <Meetup model={model} /> },
+    {
+      path: "/meetup",
+      element: (
+        <PageLayoutView>
+          <Meetup model={model} />
+          <MeetupFeed model={model} />
+        </PageLayoutView>
+      ),
+    },
     { path: "/new", element: <NewMeetup model={model} /> },
     { path: "/you", element: <You model={model} /> },
     { path: "/friend", element: <FriendProfile model={model} /> },
