@@ -49,7 +49,14 @@ const Meetup = observer(
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
     if (phase === "cancelled") {
-      return <MeetupCancelledView meetup={meetup} isHost={meetup.host === me} errors={[meetups, meetupsListener, positions]} />;
+      return (
+        <MeetupCancelledView
+          meetup={meetup}
+          isHost={meetup.host === me}
+          unsent={meetup.host === me && props.model.unsentMeetupIds.includes(meetup.id)}
+          errors={[meetups, meetupsListener, positions]}
+        />
+      );
     }
 
     if (phase === "finished") {

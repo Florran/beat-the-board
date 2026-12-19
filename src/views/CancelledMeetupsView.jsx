@@ -13,6 +13,7 @@ export function CancelledMeetupsView(props) {
         <div className="sub">
           {formatDayTime(meetup.startTime)} · cancelled by {meetup.host === props.me ? "you" : meetup.names[meetup.host]}
         </div>
+        {props.unsentIds.includes(meetup.id) && <div className="sub">Not sent yet, keep the app open</div>}
       </a>
     );
   }

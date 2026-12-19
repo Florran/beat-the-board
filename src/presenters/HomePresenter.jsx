@@ -69,7 +69,14 @@ const Home = observer(
           rep={totalReputation(props.model.meetups, props.model.now, me)}
         />
         <ErrorsView errors={[meetups, meetupsListener, reputation]} />
-        {cancelled.length > 0 && <CancelledMeetupsView meetups={cancelled} me={me} onMeetupSelect={meetupSelectACB} />}
+        {cancelled.length > 0 && (
+          <CancelledMeetupsView
+            meetups={cancelled}
+            me={me}
+            unsentIds={props.model.unsentMeetupIds}
+            onMeetupSelect={meetupSelectACB}
+          />
+        )}
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
         {next && (tripState.data || arrived || !tripState.promise || tripState.error
           ? <NextMeetupView meetup={next} trip={trip} now={props.model.now} onMeetupSelect={meetupSelectACB} />
@@ -86,7 +93,7 @@ const Home = observer(
         <JoinMeetupView
           text={props.model.joinCodeText}
           joining={!!props.model.joinCode}
-          message={props.model.joinMessage}
+          message={props.model.joinMessage || props.model.leaveMessage()}
           onTextChange={joinCodeTextACB}
           onJoin={joinMeetupACB}
         />

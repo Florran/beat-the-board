@@ -89,7 +89,11 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         function idCB(meetupDoc) {
             return meetupDoc.id;
         }
+        function isUnsentCB(meetupDoc) {
+            return meetupDoc.metadata.hasPendingWrites;
+        }
         cancelledIds = snapshot.docs.filter(isCancelledCB).map(idCB);
+        model.setUnsentMeetupIds(snapshot.docs.filter(isUnsentCB).map(idCB));
         forgetCancelled();
 
         // no ETA can be saved any more when I have arrived or the meetup is over

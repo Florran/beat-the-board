@@ -121,13 +121,14 @@ test("only members who joined are listed as participants", function participants
   expect(participants(invited, 500)).toEqual([{ uid: "me", name: "Melvin", progress: undefined, status: "Not sharing ETA" }]);
 });
 
-test("positions older than 10 minutes are not shown", function oldPositionsCB() {
+test("positions older than 10 minutes or from someone who left are not shown", function oldPositionsCB() {
   const minute = 60 * 1000;
   const entries = [
     { uid: "me", updatedAt: 10 * minute, eta: null },
     { uid: "other", updatedAt: 11 * minute, eta: 5 * minute },
+    { uid: "gone", updatedAt: 20 * minute, eta: null },
   ];
-  const named = { startTime: 2 * minute, names: { other: "Anna" } };
+  const named = { startTime: 2 * minute, names: { other: "Anna", gone: "Erik" }, answers: { me: "join", other: "join", gone: "cant" } };
   expect(sharedPositions(entries, named, "me", 20 * minute)).toEqual([{ ...entries[1], username: "Anna", late: 3 }]);
 });
 
@@ -180,9 +181,26 @@ describe("cancelling and leaving", function exitCB() {
     expect(reputationChange({ ...state.meetups[0], finishedAt: 2000 }, 5000, "me")).toBe(0);
 
     state.meetups = [{ ...state.meetups[0], id: "M" }];
-    state.joinCodeText = "m";
+    state.setJoinCodeText("m");
     state.joinMeetup();
     expect(state.joinCode).toBe("M"); // the persistence joins and says when it is saved
+  });
+
+  test("the message about leaving is only shown while it is true", function leaveMessageCB() {
+    const state = stateFor("you", 900);
+    state.leaveMeetup("m");
+    expect(state.leaveMessage()).toMatchObject({ type: "success", text: expect.stringContaining("You left") });
+    state.setUnsentMeetupIds(["m"]);
+    expect(state.leaveMessage()).toMatchObject({ type: "pending", text: expect.stringContaining("Not sent yet") });
+
+    const [left] = state.meetups;
+    state.meetups = [{ ...left, cancelledAt: 950 }];
+    expect(state.leaveMessage()).toBeNull();
+    state.meetups = [planned]; // Firestore refused the answer
+    expect(state.leaveMessage()).toBeNull();
+    state.meetups = [left];
+    state.answerInvite("m", "join");
+    expect(state.leaveMessage()).toBeNull();
   });
 
   test("the code of a cancelled or joined meetup gives an error", function wrongCodeCB() {

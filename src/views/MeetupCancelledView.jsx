@@ -14,6 +14,7 @@ export function MeetupCancelledView(props) {
         <div className="sub">
           {props.isHost ? "You" : props.meetup.names[props.meetup.host]} called it off. Nobody's rep changes.
         </div>
+        {props.unsent && <div className="sub">Not sent yet, the others still see the meetup. Keep the app open until you are online again.</div>}
       </div>
     </div>
   );

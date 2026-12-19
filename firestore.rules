@@ -172,9 +172,12 @@ service cloud.firestore {
         && onlyMine("answers");
     }
     match /meetups/{meetupId}/live/{uid} {
+      // positions are only shared until the meetup is finished or cancelled
       function isGoing() {
+        let meetup = get(/databases/$(database)/documents/meetups/$(meetupId)).data;
         return request.auth != null
-          && get(/databases/$(database)/documents/meetups/$(meetupId)).data.answers.get(request.auth.uid, "") == "join";
+          && meetup.answers.get(request.auth.uid, "") == "join"
+          && !("finishedAt" in meetup) && !("cancelledAt" in meetup);
       }
       // everyone who is going sees who is on the way, but only writes their own position
       allow read: if isGoing();

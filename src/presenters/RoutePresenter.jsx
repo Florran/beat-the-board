@@ -22,7 +22,9 @@ const Route = observer(
       return !isTooEarlyForTrip(cancelled, props.model.now);
     }
     const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me).filter(couldBeOnTheWayCB);
-    const notice = cancelled.length > 0 && <CancelledMeetupsView meetups={cancelled} me={me} onMeetupSelect={meetupSelectACB} />;
+    const notice = cancelled.length > 0 && (
+      <CancelledMeetupsView meetups={cancelled} me={me} unsentIds={props.model.unsentMeetupIds} onMeetupSelect={meetupSelectACB} />
+    );
     if (!meetup) return <PageLayoutView>{notice}<NothingChosenView page="route" /></PageLayoutView>;
 
     const tripState = props.model.nextTripPromiseState;

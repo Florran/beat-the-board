@@ -99,6 +99,15 @@ test("a failed ETA no longer matters when the host has finished", async function
   expect(state.syncErrors.meetups).toBeNull();
 });
 
+test("a change counts as unsent until Firestore has it", function unsentCB() {
+  const { state } = setup();
+  const gotMeetupsACB = mocks.onSnapshot.mock.calls[0][2];
+  for (const hasPendingWrites of [true, false]) {
+    gotMeetupsACB({ docs: [{ id: "m", data: () => meetup, metadata: { hasPendingWrites } }], metadata: {} });
+    expect([...state.unsentMeetupIds]).toEqual(hasPendingWrites ? ["m"] : []);
+  }
+});
+
 test("the cancellation is saved by the host only", async function cancelledCB() {
   const { state, remote } = setup();
   remote();

@@ -337,13 +337,14 @@ function minutesLate(eta, startTime) {
 
 // Members who shared where they are in the last 10 minutes, older positions are left out
 export function sharedPositions(entries, meetup, me, now) {
-  function isFreshCB(entry) {
-    return now - entry.updatedAt < 10 * 60 * 1000;
+  // the position of someone who left on another device stays in Firestore for a while
+  function isShownCB(entry) {
+    return meetup.answers[entry.uid] === "join" && now - entry.updatedAt < 10 * 60 * 1000;
   }
   function withNameCB(entry) {
     const username = entry.uid === me ? "You" : meetup.names[entry.uid];
     const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
     return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
   }
-  return entries.filter(isFreshCB).map(withNameCB);
+  return entries.filter(isShownCB).map(withNameCB);
 }

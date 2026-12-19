@@ -1,4 +1,4 @@
-import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, canCancel, canLeave, isOver, hasArrived, excusableDelay } from "./LiveMeetupModel";
+import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, excusableDelay } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
@@ -50,6 +50,8 @@ export const model = {
   friendReputations: {},
   currentMeetupId: null,
   meetupToExit: null, // the meetup I am asked to confirm cancelling or leaving
+  leftMeetupId: null, // the meetup I last left, Home tells how to join it again
+  unsentMeetupIds: [], // meetups with changes that Firestore has not got yet, e.g. when offline
   joinCodeText: "",
   joinCode: null, // the code the persistence should join, null when not joining
   joinMessage: null,
@@ -147,6 +149,8 @@ export const model = {
     this.friendReputations = {};
     this.currentMeetupId = null;
     this.meetupToExit = null;
+    this.leftMeetupId = null;
+    this.unsentMeetupIds = [];
     this.joinCodeText = "";
     this.joinCode = null;
     this.joinMessage = null;
@@ -418,6 +422,7 @@ export const model = {
   setJoinCodeText(text) {
     this.joinCodeText = text;
     this.joinMessage = null;
+    this.leftMeetupId = null;
   },
 
   joinMeetup() {
@@ -633,7 +638,22 @@ export const model = {
       return;
     }
     this.answerInvite(meetupId, "cant");
-    this.joinMessage = { type: "success", text: "You left " + meetup.title + ". Join again with the code " + meetupId };
+    this.joinMessage = null;
+    this.leftMeetupId = meetupId;
+  },
+
+  // Shown as long as it is true, so not when I have joined again or Firestore refused my answer
+  leaveMessage() {
+    const meetup = this.findMeetup(this.leftMeetupId);
+    if (!meetup || meetup.answers[this.profile?.uid] !== "cant" || meetupPhase(meetup, this.now) !== "planned") return null;
+    if (this.unsentMeetupIds.includes(meetup.id)) {
+      return { type: "pending", text: "Leaving " + meetup.title + ". Not sent yet, keep the app open" };
+    }
+    return { type: "success", text: "You left " + meetup.title + ". Join again with the code " + meetup.id };
+  },
+
+  setUnsentMeetupIds(ids) {
+    this.unsentMeetupIds = ids;
   },
 
   // source is one of the keys in syncErrors
