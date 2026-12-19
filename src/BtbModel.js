@@ -48,6 +48,7 @@ export const model = {
   friendFilterText: "",
   meetups: [],
   meetupsLoaded: false,
+  openChatIds: [], // meetups where the server knows that I may chat, a new one is missing until it is saved
   friendReputations: {},
   currentMeetupId: null,
   joinCodeText: "",
@@ -85,8 +86,9 @@ export const model = {
   meetupFeed: [], // the chat of the open meetup, from Firestore
   meetupFeedLoaded: false,
   feedText: "",
-  feedPostRequest: null, // a new { meetupId, uid, text } for every message the persistence should post
-  feedSendError: null,
+  feedPostRequest: null, // a new { id, meetupId, uid, text } for every message the persistence should post
+  feedPostCount: 0, // gives every request its own id
+  failedFeedPosts: [], // the requests Firestore refused, until they are sent again or removed
 
   tick() {
     this.now = Date.now();
@@ -148,6 +150,7 @@ export const model = {
     this.friendFilterText = "";
     this.meetups = [];
     this.meetupsLoaded = false;
+    this.openChatIds = [];
     this.friendReputations = {};
     this.currentMeetupId = null;
     this.joinCodeText = "";
@@ -174,7 +177,7 @@ export const model = {
     this.meetupFeedLoaded = false;
     this.feedText = "";
     this.feedPostRequest = null;
-    this.feedSendError = null;
+    this.failedFeedPosts = [];
   },
 
   toggleUpcomingExpanded() {
@@ -188,10 +191,7 @@ export const model = {
 
   setCurrentMeetupId(id) {
     // a message written for one meetup should not be sent to another
-    if (id !== this.currentMeetupId) {
-      this.feedText = "";
-      this.feedSendError = null;
-    }
+    if (id !== this.currentMeetupId) this.feedText = "";
     this.currentMeetupId = id;
   },
 
@@ -396,6 +396,14 @@ export const model = {
   setPersistedMeetups(meetups, loaded) {
     this.meetupsLoaded = loaded;
     this.meetups = meetups;
+  },
+
+  setOpenChatIds(ids) {
+    this.openChatIds = ids;
+  },
+
+  isChatOpen(meetupId) {
+    return this.openChatIds.includes(meetupId);
   },
 
   setFriendReputation(uid, rep) {
@@ -827,6 +835,12 @@ export const model = {
     this.feedText = text.slice(0, FEED_MAX);
   },
 
+  // Without a working listener a sent message would not be shown, so nothing is sent then
+  canSendFeedPost(meetup) {
+    return !!meetup && this.isChatOpen(meetup.id) && !this.syncErrors.feedListener
+      && canPostInFeed(meetup, this.profile?.uid, this.now);
+  },
+
   // Without a text the typed message is sent. A quick message leaves what is typed alone
   sendFeedPost(quickText) {
     this.tick();
@@ -834,16 +848,39 @@ export const model = {
     const text = cleanFeedText(typed ? this.feedText : quickText);
     const meetup = this.findMeetup(this.currentMeetupId);
     const uid = this.profile?.uid;
-    if (!text || !meetup || !canPostInFeed(meetup, uid, this.now)) return;
+    if (!text || !this.canSendFeedPost(meetup)) return;
 
-    this.feedPostRequest = { meetupId: meetup.id, uid, text };
-    this.feedSendError = null;
+    this.requestFeedPost(meetup.id, uid, text);
     if (typed) this.feedText = "";
   },
 
-  // Called by the persistence when Firestore said no, the text comes back so it isn't lost
+  requestFeedPost(meetupId, uid, text) {
+    this.feedPostCount++;
+    this.feedPostRequest = { id: this.feedPostCount, meetupId, uid, text };
+  },
+
+  // Called by the persistence when Firestore said no, the message is kept so it isn't lost
   feedPostFailed(request) {
-    this.feedSendError = "Could not send your message. Try again.";
-    if (request.meetupId === this.currentMeetupId && this.feedText === "") this.feedText = request.text;
+    this.failedFeedPosts = [...this.failedFeedPosts, request];
+  },
+
+  removeFailedFeedPost(id) {
+    function isOtherCB(request) {
+      return request.id !== id;
+    }
+    this.failedFeedPosts = this.failedFeedPosts.filter(isOtherCB);
+  },
+
+  retryFeedPost(id) {
+    function isRequestCB(request) {
+      return request.id === id;
+    }
+    this.tick();
+    const request = this.failedFeedPosts.find(isRequestCB);
+    const meetup = request && this.findMeetup(request.meetupId);
+    if (!this.canSendFeedPost(meetup)) return;
+
+    this.removeFailedFeedPost(id);
+    this.requestFeedPost(request.meetupId, request.uid, request.text);
   },
 };

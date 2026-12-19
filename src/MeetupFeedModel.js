@@ -1,4 +1,4 @@
-import { meetupPhase } from "./LiveMeetupModel";
+import { canShareProgress } from "./LiveMeetupModel";
 import { formatTime, formatDayTime } from "./utilities";
 
 export const FEED_MAX = 280; 
@@ -13,13 +13,18 @@ export function cleanFeedText(text) {
     return clean;
 }
 
-export function canPostInFeed(meetup, uid, now) {
-    return meetup.members.includes(uid) && now < meetup.startTime + FEED_OPEN;
+// Everyone who is invited, except those who said no or left. The same as in firestore.rules
+export function canReadFeed(meetup, uid) {
+    return meetup.members.includes(uid) && meetup.answers[uid] !== "cant";
 }
 
-// "On my way" only makes sense for someone who is going, before the meetup is over
+export function canPostInFeed(meetup, uid, now) {
+    return canReadFeed(meetup, uid) && !meetup.cancelledAt && now < meetup.startTime + FEED_OPEN;
+}
+
+// "On my way" only makes sense for someone who is going and has not checked in, before the meetup is over
 export function canUseQuickMessages(meetup, uid, now) {
-    return meetup.answers[uid] === "join" && meetupPhase(meetup, now) !== "finished";
+    return meetup.answers[uid] === "join" && canShareProgress(meetup, uid, now);
 }
 
 // A post from Firestore in the shape the app uses, or null if it is broken
@@ -39,8 +44,10 @@ export function feedItems(posts, meetup, me, now) {
         const time = post.createdAt === null ? "" : isSameDay(post.createdAt) ? formatTime(post.createdAt) : formatDayTime(post.createdAt);
         return { id: post.id, name, text: post.text, time, pending: post.pending, mine: post.from === me };
     }
+    // a message being sent has its time from this computer, whose clock can be wrong
     function newestFirstCB(a, b) {
-        return (b.createdAt ?? Infinity) - (a.createdAt ?? Infinity);
+        if (a.pending !== b.pending) return a.pending ? -1 : 1;
+        return (b.createdAt ?? 0) - (a.createdAt ?? 0);
     }
     return [...posts].sort(newestFirstCB).map(itemCB);
 }

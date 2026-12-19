@@ -320,6 +320,7 @@ button {
 }
 
 .field {
+  min-width: 0;
   flex: 1;
   padding: 10px 14px;
   border: 1px solid var(--line);
@@ -727,4 +728,10 @@ a.btn {
 
 .feedQuick {
   flex-wrap: wrap;
+}
+
+/* not disabled for real, that would drop the keyboard focus after every message */
+.pill[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
 }

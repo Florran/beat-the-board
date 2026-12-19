@@ -11,7 +11,8 @@ export function connectMeetupFeedToPersistence(model, watchFunction) {
   let unsubscribe = null;
 
   function openMeetupACB() {
-    return model.user && model.ready ? model.currentMeetupId : null;
+    // Firestore refuses the chat, and ends the listener, until it knows that I am a member
+    return model.user && model.ready && model.isChatOpen(model.currentMeetupId) ? model.currentMeetupId : null;
   }
 
   function openMeetupChangedACB(meetupId) {
@@ -35,7 +36,11 @@ export function connectMeetupFeedToPersistence(model, watchFunction) {
     }
 
     function listenErrorACB(error) {
+      function isSentCB(post) {
+        return !post.pending;
+      }
       console.error("Could not read the meetup chat from Firestore:", error);
+      model.setMeetupFeed(model.meetupFeed.filter(isSentCB), loaded); // nothing tells us any more if a pending one was sent
       model.setSyncError("feedListener", "The chat is disconnected. Reload to reconnect.");
     }
 

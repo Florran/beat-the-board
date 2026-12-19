@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { cleanFeedText, canPostInFeed, canUseQuickMessages, remoteFeedPost, feedItems, FEED_MAX } from "./MeetupFeedModel";
+import { cleanFeedText, canReadFeed, canPostInFeed, canUseQuickMessages, remoteFeedPost, feedItems, FEED_MAX } from "./MeetupFeedModel";
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = new Date(2026, 11, 20, 18, 0).getTime();
@@ -30,6 +30,15 @@ describe("feed text", function feedTextCB() {
 });
 
 describe("who can post", function whoCanPostCB() {
+    test("not someone who said no or left, and nobody in a cancelled meetup", function leftCB() {
+        const left = { ...meetup, answers: { me: "join", anna: "cant", erik: "maybe" } };
+        expect(canReadFeed(left, "anna")).toBe(false);
+        expect(canPostInFeed(left, "anna", START)).toBe(false);
+        expect(canPostInFeed(left, "erik", START)).toBe(true);
+        expect(canReadFeed({ ...left, cancelledAt: START - 5 }, "me")).toBe(true);
+        expect(canPostInFeed({ ...left, cancelledAt: START - 5 }, "me", START)).toBe(false);
+    });
+
     test("members until a day after the start", function membersCB() {
         expect(canPostInFeed(meetup, "erik", START + DAY - 1)).toBe(true);
         expect(canPostInFeed(meetup, "erik", START + DAY)).toBe(false);
@@ -39,6 +48,7 @@ describe("who can post", function whoCanPostCB() {
     test("quick messages only for those going, before the meetup is over", function quickCB() {
         expect(canUseQuickMessages(meetup, "anna", START - 1)).toBe(true);
         expect(canUseQuickMessages(meetup, "erik", START - 1)).toBe(false);
+        expect(canUseQuickMessages({ ...meetup, progress: { anna: { arrivedAt: START - 2 } } }, "anna", START - 1)).toBe(false);
         expect(canUseQuickMessages({ ...meetup, finishedAt: START + 1 }, "anna", START + 2)).toBe(false);
     });
 });
@@ -69,6 +79,11 @@ describe("feed items", function itemsCB() {
         expect(items.map(function nameCB(item) { return item.name; })).toEqual(["You", "Anna", "Someone"]);
         expect(items[0].pending).toBe(true);
         expect(items[0].mine).toBe(true);
+    });
+
+    test("a message being sent is first even if this computer's clock is slow", function slowClockCB() {
+        const slow = { id: "d", from: "me", text: "new", createdAt: START - 2 * DAY, pending: true };
+        expect(feedItems([slow, posts[0]], meetup, "me", START)[0].id).toBe("d");
     });
 
     test("posts from another day show the day", function dayCB() {

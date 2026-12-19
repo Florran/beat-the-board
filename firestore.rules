@@ -181,12 +181,15 @@ service cloud.firestore {
       function meetup() {
         return get(/databases/$(database)/documents/meetups/$(meetupId)).data;
       }
-      function isMember() {
-        return request.auth != null && request.auth.uid in meetup().members;
+      // everyone who is invited, except those who said no or left
+      function isInChat() {
+        return request.auth != null && request.auth.uid in meetup().members
+          && meetup().answers.get(request.auth.uid, "") != "cant";
       }
-      // every member reads the chat, and posts only in their own name, up to a day after the start
-      allow read: if isMember();
-      allow create: if isMember()
+      // they read the chat, and post only in their own name, up to a day after the start
+      allow read: if isInChat();
+      allow create: if isInChat()
+        && !("cancelledAt" in meetup())
         && request.resource.data.keys().hasOnly(["from", "text", "createdAt"])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.text is string

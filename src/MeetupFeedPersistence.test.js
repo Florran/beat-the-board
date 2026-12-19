@@ -31,6 +31,7 @@ function setup() {
   connectMeetupFeedToPersistence(state, reaction);
   state.setUser({ uid: "me" });
   state.setProfile({ uid: "me", username: "Fredrik" });
+  state.setOpenChatIds(["m", "other"]);
   state.setPersistedMeetups([meetup], true);
   state.setReady(true);
   return state;
@@ -103,18 +104,47 @@ test("a refused message shows an error for the same user, not for the next one",
   const state = setup();
   state.setCurrentMeetupId("m");
   mocks.setDoc.mockRejectedValueOnce(new Error("denied"));
-  state.setFeedText("hej");
-  state.sendFeedPost();
+  state.sendFeedPost("hej");
+  state.setCurrentMeetupId("other");
   await new Promise(function waitCB(resolve) { setTimeout(resolve); });
-  expect(state.feedSendError).toContain("Could not send");
-  expect(state.feedText).toBe("hej");
+  expect(state.failedFeedPosts).toMatchObject([{ meetupId: "m", text: "hej" }]);
 
-  state.setFeedText("");
-  state.sendFeedPost("On my way");
+  state.setCurrentMeetupId("m");
   mocks.setDoc.mockRejectedValueOnce(new Error("denied"));
   state.sendFeedPost("At the entrance");
   state.setUser({ uid: "someone else" });
   state.resetUserData();
   await new Promise(function waitCB(resolve) { setTimeout(resolve); });
-  expect(state.feedSendError).toBe(null);
+  expect(state.failedFeedPosts).toEqual([]);
+});
+
+test("a new meetup's chat waits until the meetup is saved, and starts once", function unsavedCB() {
+  const state = setup();
+  state.setOpenChatIds([]);
+  state.setCurrentMeetupId("m");
+  state.sendFeedPost("too early");
+  expect(mocks.onSnapshot).not.toHaveBeenCalled();
+  expect(mocks.setDoc).not.toHaveBeenCalled();
+
+  state.setOpenChatIds(["m"]);
+  state.setOpenChatIds(["m"]);
+  expect(mocks.onSnapshot).toHaveBeenCalledTimes(1);
+});
+
+test("when the listener breaks, nothing is left as sending and nothing more is sent", function brokenListenerCB() {
+  const state = setup();
+  state.setCurrentMeetupId("m");
+  const [, , gotFeedACB, listenErrorACB] = mocks.onSnapshot.mock.calls[0];
+  gotFeedACB(snapshot([{ id: "a", from: "anna", text: "hej" }, { id: "b", from: "me", text: "on the way", pending: true }], false));
+  listenErrorACB(new Error("denied"));
+  expect(state.meetupFeed).toMatchObject([{ id: "a" }]);
+
+  const failed = { id: 1, meetupId: "m", uid: "me", text: "on the way" };
+  state.feedPostFailed(failed);
+  state.setFeedText("draft");
+  state.sendFeedPost();
+  state.retryFeedPost(1);
+  expect(mocks.setDoc).not.toHaveBeenCalled();
+  expect(state.feedText).toBe("draft");
+  expect(state.failedFeedPosts).toEqual([failed]);
 });

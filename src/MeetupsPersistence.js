@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, o
 import { db } from "./firestoreModel";
 import { isReadableMeetup, repairedMeetup } from "./RemoteDataPersistence";
 import { canShareProgress } from "./LiveMeetupModel";
+import { canReadFeed } from "./MeetupFeedModel";
 
 const MEETUPS = "meetups";
 const SAVE_ERROR = "Could not save your meetup update. Check your connection and that your clock is right, then reload and try again.";
@@ -70,6 +71,14 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         function toMeetupCB(meetupDoc) {
             return { ...meetupDoc.data(), id: meetupDoc.id };
         }
+        function toIdCB(meetupDoc) {
+            return meetupDoc.id;
+        }
+        // once the server has let me in, later changes of the meetup don't matter until I leave
+        function isChatOpenCB(meetupDoc) {
+            return isReadableMeetup(meetupDoc.data()) && canReadFeed(meetupDoc.data(), model.user?.uid)
+                && (!meetupDoc.metadata.hasPendingWrites || model.openChatIds.includes(meetupDoc.id));
+        }
 
         remoteMeetups = snapshot.docs.map(toMeetupCB).filter(isReadableMeetup).map(repairedMeetup);
         // no ETA can be saved any more when I have arrived or the meetup is over
@@ -77,6 +86,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             return !canShareProgress(meetup, model.user?.uid, Date.now());
         }
         forgetFailed(remoteMeetups.filter(isOverCB).map(etaSave));
+        model.setOpenChatIds(snapshot.docs.filter(isChatOpenCB).map(toIdCB));
         model.setPersistedMeetups(remoteMeetups, !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
     }
 

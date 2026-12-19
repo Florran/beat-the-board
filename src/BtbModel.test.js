@@ -205,7 +205,7 @@ test("the check-in sends an SL delay that could not be saved again", function de
 
 describe("meetup chat", function meetupChatCB() {
   function chatModel() {
-    const state = { ...model, profile: { uid: "me" }, currentMeetupId: "m", syncErrors: { ...model.syncErrors } };
+    const state = { ...model, profile: { uid: "me" }, currentMeetupId: "m", openChatIds: ["m"], syncErrors: { ...model.syncErrors } };
     state.meetups = [{ id: "m", startTime: Date.now() + DAY, members: ["me", "anna"], answers: { me: "join" }, names: {} }];
     return state;
   }
@@ -214,7 +214,7 @@ describe("meetup chat", function meetupChatCB() {
     const state = chatModel();
     state.setFeedText("  hej  ");
     state.sendFeedPost();
-    expect(state.feedPostRequest).toEqual({ meetupId: "m", uid: "me", text: "hej" });
+    expect(state.feedPostRequest).toMatchObject({ meetupId: "m", uid: "me", text: "hej" });
     expect(state.feedText).toBe("");
   });
 
@@ -238,15 +238,48 @@ describe("meetup chat", function meetupChatCB() {
     expect(state.feedPostRequest).toBe(null);
   });
 
-  test("a failed message comes back to the field, and changing meetup clears it", function failedCB() {
+  function textCB(request) {
+    return request.text;
+  }
+
+  test("every failed message is kept, also when I write or open something else", function failedCB() {
     const state = chatModel();
-    state.sendFeedPost("hej");
-    state.feedPostFailed(state.feedPostRequest);
-    expect(state.feedText).toBe("hej");
-    expect(state.feedSendError).toContain("Could not send");
+    state.sendFeedPost("one");
+    const one = state.feedPostRequest;
+    state.sendFeedPost("two");
+    const two = state.feedPostRequest;
+    state.setFeedText("three");
+    state.feedPostFailed(one);
     state.setCurrentMeetupId("other");
+    state.feedPostFailed(two);
+    expect(state.failedFeedPosts.map(textCB)).toEqual(["one", "two"]);
     expect(state.feedText).toBe("");
-    expect(state.feedSendError).toBe(null);
+  });
+
+  test("a failed message can be sent again or removed", function retryCB() {
+    const state = chatModel();
+    state.sendFeedPost("one");
+    state.feedPostFailed(state.feedPostRequest);
+    state.sendFeedPost("two");
+    state.feedPostFailed(state.feedPostRequest);
+
+    const [one, two] = state.failedFeedPosts;
+    state.retryFeedPost(one.id);
+    expect(state.feedPostRequest).toMatchObject({ meetupId: "m", uid: "me", text: "one" });
+    expect(state.failedFeedPosts).toEqual([two]);
+    state.removeFailedFeedPost(two.id);
+    expect(state.failedFeedPosts).toEqual([]);
+  });
+
+  test("a failed message stays when the chat has closed", function closedRetryCB() {
+    const state = chatModel();
+    state.sendFeedPost("one");
+    const request = state.feedPostRequest;
+    state.feedPostFailed(request);
+    state.meetups = [{ ...state.meetups[0], startTime: Date.now() - 2 * DAY }];
+    state.retryFeedPost(request.id);
+    expect(state.feedPostRequest).toBe(request);
+    expect(state.failedFeedPosts).toEqual([request]);
   });
 
   test("the text is cut at the limit and logging out clears the chat", function resetCB() {
@@ -255,6 +288,7 @@ describe("meetup chat", function meetupChatCB() {
     expect(state.feedText).toHaveLength(280);
     state.setMeetupFeed([{ id: "p" }], true);
     state.resetUserData();
+    expect(state.openChatIds).toEqual([]);
     expect(state.meetupFeed).toEqual([]);
     expect(state.meetupFeedLoaded).toBe(false);
     expect(state.feedText).toBe("");
