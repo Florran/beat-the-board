@@ -4,7 +4,7 @@ import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup } from "../uti
 import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
-import { totalReputation, reputationChange } from "../reputation";
+import { totalReputation, reputationChange, onTimeStreak } from "../reputation";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
@@ -63,7 +63,7 @@ const Home = observer(
       <>
         <HomeHeaderView
           username={props.model.profile.username}
-          streak={props.model.profile.streak}
+          streak={onTimeStreak(props.model.meetups, props.model.now, me)}
           rep={totalReputation(props.model.meetups, props.model.now, me)}
         />
         <ErrorsView errors={[meetups, meetupsListener, reputation]} />

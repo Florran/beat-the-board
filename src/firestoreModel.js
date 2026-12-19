@@ -61,7 +61,6 @@ export function connectToPersistence(model, watchFunction) {
       username: model.profile.username,
       usernameLower: model.profile.username.toLowerCase(), // queries are case sensitive
       friendCode: model.profile.friendCode,
-      streak: model.profile.streak,
     }, { merge: true }).catch(saveErrorACB);
   }
 

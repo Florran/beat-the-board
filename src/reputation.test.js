@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { reputationChange, totalReputation } from "./reputation.js";
+import { reputationChange, totalReputation, onTimeStreak } from "./reputation.js";
 
 // A fixed "now" so the tests give the same result every time they run
 const NOW = 1_000_000_000_000;
@@ -104,6 +104,39 @@ describe("totalReputation", function totalReputationTestsCB() {
       makeMeetup({ answers: {} }),
     ];
     expect(totalReputation(meetups, NOW, ME)).toBe(0);
+  });
+});
+
+describe("onTimeStreak", function onTimeStreakTestsCB() {
+  const late = { reports: [report("Moa", ME)] };
+
+  function daysAgo(days, overrides) {
+    return makeMeetup({ startTime: NOW - days * DAY, ...overrides });
+  }
+
+  test("no meetups gives 0", function emptyStreakCB() {
+    expect(onTimeStreak([], NOW, ME)).toBe(0);
+  });
+
+  test("counts back from the latest meetup to the last late one, in any list order", function untilLateCB() {
+    const meetups = [daysAgo(4), daysAgo(1), daysAgo(3, late), daysAgo(2)];
+    expect(onTimeStreak(meetups, NOW, ME)).toBe(2);
+  });
+
+  test("being late to the latest meetup resets it", function resetCB() {
+    expect(onTimeStreak([daysAgo(2), daysAgo(1, late)], NOW, ME)).toBe(0);
+  });
+
+  test("excused, casual and unjoined meetups don't break it", function neutralCB() {
+    const meetups = [
+      daysAgo(5),
+      daysAgo(4, { ...late, delays: { [ME]: 8 } }),
+      daysAgo(3, { ...late, repOn: false }),
+      daysAgo(2, { ...late, answers: { [ME]: "cant", Moa: "join" } }),
+      daysAgo(1),
+      daysAgo(-1),
+    ];
+    expect(onTimeStreak(meetups, NOW, ME)).toBe(2);
   });
 });
 

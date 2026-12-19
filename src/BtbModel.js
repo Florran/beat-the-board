@@ -29,7 +29,7 @@ export const model = {
   signingOut: false, // the persistence signs the user out when this turns true
   signOutError: null,
 
-  profile: null, // sub object like: {username, friendCode, streak, ...}
+  profile: null, // sub object like: {username, friendCode, ...}
   friends: [],
   friendRequests: [],
   foundUsers: [], // profiles from the latest friend search, filled in by the persistence

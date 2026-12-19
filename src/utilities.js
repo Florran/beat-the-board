@@ -270,7 +270,6 @@ export function makeProfile(user) {
   return {
     username: username,
     friendCode: username.slice(0, 2).toUpperCase() + "-" + digits,
-    streak: 0,
   };
 }
 
