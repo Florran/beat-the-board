@@ -8,13 +8,13 @@ export function MeetupResultsView(props) {
       props.onReportLate(person.uid);
     }
 
-    // a check-in decides the result, so reports only matter for people without one
+    // the check-in decides the result, reports are only for older meetups without it
     const arrivedAt = props.meetup.progress?.[person.uid]?.arrivedAt;
-    if (arrivedAt) {
+    if (props.meetup.liveEnabled) {
       return (
         <div key={person.uid} className="between">
           <div className="t2">{person.username}</div>
-          <span className="sub">Checked in {formatTime(arrivedAt)}</span>
+          <span className="sub">{arrivedAt ? "Checked in " + formatTime(arrivedAt) : "Didn't check in"}</span>
         </div>
       );
     }

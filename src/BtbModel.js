@@ -1,4 +1,4 @@
-import { meetupPhase, journeyKey, canShareProgress } from "./LiveMeetupModel";
+import { journeyKey, canShareProgress, canCheckIn, canFinish } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
@@ -45,7 +45,7 @@ export const model = {
   joinMessage: null,
 
   liveTrip: null,
-  liveRefreshPending: false,
+  liveTripPromiseState: {}, // the latest answer from SL for the trip I am on
   liveEtaError: null,
   meetupSyncError: null,
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
@@ -94,7 +94,7 @@ export const model = {
   // clears everything that belongs to the logged in user
   resetUserData() {
     this.liveTrip = null;
-    this.liveRefreshPending = false;
+    resolvePromise(null, this.liveTripPromiseState);
     this.liveEtaError = null;
     this.meetupSyncError = null;
     this.profile = null;
@@ -395,6 +395,7 @@ export const model = {
 
   answerInvite(meetupId, answer) {
     const meetup = this.findMeetup(meetupId);
+    if (!meetup || meetup.finishedAt || meetup.startTime <= this.now) return;
     this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
   },
 
@@ -422,8 +423,8 @@ export const model = {
     const trips = this.nextTripPromiseState.data;
     const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
     if (!trips || trips.length === 0 || !next) return;
-    // the delay decides the SL excuse, so it is locked once I have checked in
-    if (next.progress?.[this.profile.uid]?.arrivedAt) return;
+    // once I have started a trip, only that trip changes the delay that can excuse me
+    if (next.progress?.[this.profile.uid]) return;
 
     const trip = trips[this.chosenTripIndex] || trips[0];
     this.recordDelay(next.id, this.profile.uid, trip.delay);
@@ -466,12 +467,14 @@ export const model = {
 
   startTrip(meetupId) {
     const meetup = this.findMeetup(meetupId);
-    const trip = this.nextTripPromiseState.data?.[this.chosenTripIndex];
+    const trips = this.nextTripPromiseState.data;
+    const trip = trips && (trips[this.chosenTripIndex] || trips[0]); // SL can answer with fewer trips than before
     const next = nextMeetup(this.meetups, this.now, this.profile.uid); // always one I joined that isn't finished
-    if (!meetup?.liveEnabled || next?.id !== meetupId || !trip) return;
+    if (!meetup?.liveEnabled || next?.id !== meetupId || !trip || !canShareProgress(meetup, this.profile.uid, this.now)) return;
 
     this.startedTripMeetupId = meetupId;
     this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), arriveBy: meetup.startTime };
+    resolvePromise(null, this.liveTripPromiseState);
     this.liveEtaError = null;
     this.shareTripProgress(trip);
   },
@@ -492,31 +495,27 @@ export const model = {
     });
   },
 
+  // Asks SL again about the trip I am on, updateLiveEta runs when the answer arrives
   refreshLiveEta() {
     const session = this.liveTrip;
     const meetup = session && this.findMeetup(session.meetupId);
-    if (!meetup || this.liveRefreshPending || !canShareProgress(meetup, session.uid, this.now)) return;
+    const { promise, data, error } = this.liveTripPromiseState;
+    const waiting = promise && !data && !error;
+    if (!meetup || waiting || !canShareProgress(meetup, session.uid, this.now)) return;
 
-    this.liveRefreshPending = true;
-    const model = this;
-
-    function refreshedACB(trips) {
-      model.finishLiveRefresh(session, trips, null);
-    }
-    function refreshErrorACB(error) {
-      model.finishLiveRefresh(session, null, error);
-    }
-    searchTrips(session.from, meetup.coord, session.arriveBy).then(refreshedACB).catch(refreshErrorACB);
+    resolvePromise(searchTrips(session.from, meetup.coord, session.arriveBy), this.liveTripPromiseState);
   },
 
-  finishLiveRefresh(session, trips, error) {
-    if (this.liveTrip !== session) return;
-    this.liveRefreshPending = false;
+  updateLiveEta() {
+    const { data, error } = this.liveTripPromiseState;
+    const session = this.liveTrip;
+    if (!session || (!data && !error)) return;
+
     function isChosenTripCB(trip) {
       return journeyKey(trip) === journeyKey(session.trip);
     }
-    const trip = trips?.find(isChosenTripCB);
-    if (error || !trip) {
+    const trip = data && data.find(isChosenTripCB);
+    if (!trip) {
       this.liveEtaError = "Could not refresh your selected journey. Your last ETA is shown with its update time.";
       return;
     }
@@ -527,16 +526,17 @@ export const model = {
   checkIn(meetupId) {
     const meetup = this.findMeetup(meetupId);
     const uid = this.profile?.uid;
-    if (!meetup?.liveEnabled || meetup.answers[uid] !== "join" || meetupPhase(meetup, this.now) === "finished") return;
+    if (!meetup?.liveEnabled || !canCheckIn(meetup, uid, this.now)) return;
 
     const now = Date.now();
     const arrived = { eta: now, delay: meetup.delays[uid] || 0, updatedAt: now, arrivedAt: now };
     this.updateMeetup(meetupId, { progress: { ...meetup.progress, [uid]: arrived } });
+    this.stopTrip();
   },
 
   finishMeetup(meetupId) {
     const meetup = this.findMeetup(meetupId);
-    if (meetup?.host !== this.profile?.uid || meetupPhase(meetup, this.now) !== "live") return;
+    if (!meetup || !canFinish(meetup, this.profile?.uid, this.now)) return;
     this.updateMeetup(meetupId, { finishedAt: Date.now() });
   },
 
@@ -544,10 +544,16 @@ export const model = {
     this.meetupSyncError = message;
   },
 
+  // Called when what failed works again, an error about something else stays
+  clearMeetupSyncError(message) {
+    if (this.meetupSyncError === message) this.meetupSyncError = null;
+  },
+
   stopTrip() {
     this.startedTripMeetupId = null;
     this.liveTrip = null;
-    this.liveRefreshPending = false;
+    this.liveEtaError = null;
+    resolvePromise(null, this.liveTripPromiseState);
   },
 
   // Called when the next meetup changes, since the old choice belongs to another meetups trips

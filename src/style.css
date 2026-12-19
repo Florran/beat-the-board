@@ -271,18 +271,6 @@ button {
   color: var(--card);
 }
 
-/* someone on the way who will arrive after the start */
-.pill.late {
-  border-color: var(--sl-red);
-  color: var(--sl-red);
-}
-
-/* the pill and the arrival time to the right in the Going list */
-.liveStatus {
-  align-items: flex-end;
-  gap: 2px;
-}
-
 /* an on/off switch, a checkbox that looks like a toggle */
 .toggle {
   appearance: none;

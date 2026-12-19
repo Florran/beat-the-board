@@ -26,8 +26,7 @@ hashChangedACB();
 function tickACB() {
   reactiveModel.tick();
 }
-setInterval(tickACB, 30 * 1000)
-
+setInterval(tickACB, 30 * 1000);
 
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
@@ -159,8 +158,16 @@ function userChangedACB(user) {
 }
 reaction(userACB, userChangedACB);
 
-// Refresh the selected journey while sharing an ETA.
+// Refresh the selected journey while sharing an ETA
 function refreshLiveEtaACB() {
   reactiveModel.refreshLiveEta();
 }
-setInterval(refreshLiveEtaACB, 60000);
+setInterval(refreshLiveEtaACB, 60 * 1000);
+
+function liveTripAnswerACB() {
+  return [reactiveModel.liveTripPromiseState.data, reactiveModel.liveTripPromiseState.error];
+}
+function updateLiveEtaACB() {
+  reactiveModel.updateLiveEta();
+}
+reaction(liveTripAnswerACB, updateLiveEtaACB);

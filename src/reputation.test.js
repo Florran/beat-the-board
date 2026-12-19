@@ -3,7 +3,8 @@ import { reputationChange, totalReputation } from "./reputation.js";
 
 // A fixed "now" so the tests give the same result every time they run
 const NOW = 1_000_000_000_000;
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
 
 // The user whose reputation we calculate in every test
 const ME = "du";
@@ -11,7 +12,14 @@ const ME = "du";
 // Builds a meetup that already happened, with no reports and no SL delay.
 // Each test only overrides the properties it cares about.
 function makeMeetup(overrides) {
-  return { startTime: NOW - DAY, answers: { [ME]: "join" }, reports: [], delays: {}, ...overrides };
+  return { startTime: NOW - DAY, answers: { [ME]: "join", Moa: "join" }, reports: [], delays: {}, ...overrides };
+}
+
+// A live meetup that started a day ago and was finished an hour later. arrivedAfter is in minutes, null for no check-in
+function makeLiveMeetup(arrivedAfter, overrides) {
+  const start = NOW - DAY;
+  const progress = arrivedAfter === null ? {} : { [ME]: { arrivedAt: start + arrivedAfter * MINUTE } };
+  return makeMeetup({ liveEnabled: true, finishedAt: start + 60 * MINUTE, progress, ...overrides });
 }
 
 // Builds a report: `from` says that `about` was late
@@ -99,19 +107,38 @@ describe("totalReputation", function totalReputationTestsCB() {
 
 describe("meetup rules", function meetupRulesCB() {
   test("check-in at the grace boundary counts as on time despite a report", function boundaryCB() {
-    const meetup = makeMeetup({ graceMinutes: 5, progress: { [ME]: { arrivedAt: NOW - DAY + 300000 } }, reports: [report("Moa", ME)] });
+    const meetup = makeLiveMeetup(5, { graceMinutes: 5, reports: [report("Moa", ME)] });
     expect(reputationChange(meetup, NOW, ME)).toBe(1);
   });
+
   test("check-in after the grace boundary is late without a report", function lateCheckInCB() {
-    const meetup = makeMeetup({ graceMinutes: 5, progress: { [ME]: { arrivedAt: NOW - DAY + 300001 } } });
-    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
+    expect(reputationChange(makeLiveMeetup(5.01, { graceMinutes: 5 }), NOW, ME)).toBe(-1);
   });
+
+  test("SL only excuses as many minutes as it was delayed", function excusedCheckInCB() {
+    const rules = { graceMinutes: 5, delays: { [ME]: 8 } };
+    expect(reputationChange(makeLiveMeetup(13, rules), NOW, ME)).toBe(0);
+    expect(reputationChange(makeLiveMeetup(13.01, rules), NOW, ME)).toBe(-1);
+    expect(reputationChange(makeLiveMeetup(45, { delays: { [ME]: 1 } }), NOW, ME)).toBe(-1);
+  });
+
   test("SL excuse can be disabled", function disabledExcuseCB() {
-    const meetup = makeMeetup({ slExcuse: false, reports: [report("Moa", ME)], delays: { [ME]: 8 } });
-    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
+    const rules = { slExcuse: false, delays: { [ME]: 8 } };
+    expect(reputationChange(makeLiveMeetup(5, rules), NOW, ME)).toBe(-1);
+    expect(reputationChange(makeMeetup({ ...rules, reports: [report("Moa", ME)] }), NOW, ME)).toBe(-1);
   });
-  test("late check-in is excused by SL when enabled", function excusedCheckInCB() {
-    const meetup = makeMeetup({ slExcuse: true, progress: { [ME]: { arrivedAt: NOW - DAY + 600000 } }, delays: { [ME]: 8 } });
+
+  test("no check-in counts as late", function noCheckInCB() {
+    expect(reputationChange(makeLiveMeetup(null, {}), NOW, ME)).toBe(-1);
+    expect(reputationChange(makeLiveMeetup(null, { finishedAt: undefined, delays: { [ME]: 8 } }), NOW, ME)).toBe(-1);
+  });
+
+  test("finishing while my SL delay still excuses me gives 0", function finishedEarlyCB() {
+    const meetup = makeLiveMeetup(null, { finishedAt: NOW - DAY + 5 * MINUTE, delays: { [ME]: 8 } });
     expect(reputationChange(meetup, NOW, ME)).toBe(0);
+  });
+
+  test("a meetup nobody else joined gives 0", function aloneCB() {
+    expect(reputationChange(makeLiveMeetup(0, { answers: { [ME]: "join", Moa: "cant" } }), NOW, ME)).toBe(0);
   });
 });

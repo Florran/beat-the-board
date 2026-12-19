@@ -32,7 +32,9 @@ export function MeetupLiveView(props) {
       <p className="sub">ETAs are shared with this meetup. Updates refresh while the person sharing has the app open.</p>
       {props.people.map(personRowCB)}
       {props.canCheckIn && <button className="btn" onClick={checkInClickACB}>I'm here</button>}
+      {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the start.</p>}
       {props.canFinish && <button className="btn" onClick={finishClickACB}>Finish meetup · show results</button>}
+      {!props.canFinish && props.waitingToFinish && <p className="sub">You can finish when everyone is here or the grace period is over.</p>}
       {props.error && <p role="alert">{props.error}</p>}
     </section>
   );

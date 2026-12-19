@@ -34,18 +34,18 @@ function setup() {
   return { state, watchers };
 }
 
-test("does not publish zero before meetups have loaded and merges the real score", async () => {
+test("does not publish zero before meetups have loaded and merges the real score", async function notLoadedCB() {
   const { state, watchers } = setup();
   const watcher = watchers[0];
   watcher.effect(watcher.read());
   expect(mocks.setDoc).not.toHaveBeenCalled();
   state.meetupsLoaded = true;
-  state.meetups = [{ startTime: 1000, answers: { me: "join" }, reports: [], delays: {} }];
+  state.meetups = [{ startTime: 1000, answers: { me: "join", a: "join" }, reports: [], delays: {} }];
   watcher.effect(watcher.read());
   expect(mocks.setDoc).toHaveBeenCalledWith("profiles/me", { rep: 1 }, { merge: true });
 });
 
-test("updates the right UID and cleans up removed friends and logout listeners", () => {
+test("updates the right UID and cleans up removed friends and logout listeners", function listenersCB() {
   const { state, watchers } = setup();
   const watcher = watchers[1];
   watcher.effect(watcher.read());
@@ -64,7 +64,7 @@ test("updates the right UID and cleans up removed friends and logout listeners",
   expect(state.friends[0].rep).toBeNull();
 });
 
-test("an unchanged reputation is written once, but again after a failed write", async () => {
+test("an unchanged reputation is written once, but again after a failed write", async function unchangedCB() {
   const { state, watchers } = setup();
   const watcher = watchers[0];
   function run(loaded) {
@@ -84,7 +84,7 @@ test("an unchanged reputation is written once, but again after a failed write", 
   expect(mocks.setDoc).toHaveBeenCalledTimes(2);
 });
 
-test("a late save error is not shown to the next user", async () => {
+test("a late save error is not shown to the next user", async function lateErrorCB() {
   const { state, watchers } = setup();
   state.meetupsLoaded = true;
   mocks.setDoc.mockRejectedValueOnce(new Error("denied"));

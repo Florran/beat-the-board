@@ -165,7 +165,16 @@ export function registerLogoutCleanup(cleanup) {
   logoutCleanup = cleanup;
 }
 
+// Offline the cleanup never finishes, so it gets 3 seconds before the user is signed out anyway.
+// A position that is left behind is hidden for the others after 10 minutes
 export async function logout() {
-  await logoutCleanup();
+  function timeoutCB(resolve) {
+    setTimeout(resolve, 3000);
+  }
+  function cleanupErrorACB(error) {
+    console.error("Could not remove the shared position:", error);
+  }
+
+  await Promise.race([logoutCleanup().catch(cleanupErrorACB), new Promise(timeoutCB)]);
   await signOut(auth);
 }

@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { canShareProgress } from "../LiveMeetupModel";
 import { nextMeetup, routeOptions, mapBounds, tripStartPoint } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
@@ -31,6 +32,7 @@ const Route = observer(
     const chosenIndex = trips && trips[props.model.chosenTripIndex] ? props.model.chosenTripIndex : 0;
     const trip = trips && trips[chosenIndex];
     const started = props.model.startedTripMeetupId === meetup.id;
+    const canStart = meetup.liveEnabled && !started && canShareProgress(meetup, props.model.profile.uid, props.model.now);
     // a home stop saved before it had a coordinate shows where the trip starts instead
     const start = props.model.startCoord() || tripStartPoint(trip);
     const bounds = mapBounds(meetup, trip, start);
@@ -54,7 +56,7 @@ const Route = observer(
             onStop={stopSharingACB}
           />
         )}
-        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} onStartTrip={startTripACB} />}
+        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} canStart={canStart} onStartTrip={startTripACB} />}
         {!trip && (trips
           ? <div className="sub">SL found no trip to {meetup.place}</div>
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
