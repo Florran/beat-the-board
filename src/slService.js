@@ -71,7 +71,7 @@ export function searchTrips(from, toCoord, arriveBy) {
         minutes: Math.round(leg.duration / 60),
         distance: leg.distance, // only walks have this, transfers inside a station don't
         delay: delayMinutes(origin.departureTimePlanned, origin.departureTimeEstimated),
-        path: leg.coords,
+        path: leg.coords || [], // SL has no coordinates for transfers inside a station
       };
     }
 

@@ -7,7 +7,7 @@ import { RouteHeaderView } from "../views/RouteHeaderView";
 import { RouteOptionsView } from "../views/RouteOptionsView";
 import { RouteTimelineView } from "../views/RouteTimelineView";
 import { SharingView } from "../views/SharingView";
-import { PageView } from "../views/PageView";
+import { PageLayoutView } from "../views/PageLayoutView";
 import { NoTripView } from "../views/NoTripView";
 import { NothingChosenView } from "../views/NothingChosenView";
 
@@ -41,7 +41,7 @@ const Route = observer(
 
     // the map is shown even without a trip, so you still see where you are and where you are going
     return (
-      <PageView>
+      <PageLayoutView>
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={trips.indexOf(trip)} onChoose={chooseTripACB} />}
         {meetup.coord && (
@@ -62,7 +62,7 @@ const Route = observer(
         {!trip && (trips || arrived
           ? <NoTripView place={meetup.place} arrived={arrived} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
-      </PageView>
+      </PageLayoutView>
     );
   }
 );

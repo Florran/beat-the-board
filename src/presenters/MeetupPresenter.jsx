@@ -2,7 +2,7 @@ import { observer } from "mobx-react-lite";
 import { meetupPhase, participants, canCheckIn, canFinish, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
 import { reportedBy } from "../reputation";
-import { PageView } from "../views/PageView";
+import { PageLayoutView } from "../views/PageLayoutView";
 import { NothingChosenView } from "../views/NothingChosenView";
 import { MapView } from "../views/MapView";
 import { MeetupPlannedView } from "../views/MeetupPlannedView";
@@ -51,7 +51,7 @@ const Meetup = observer(
     const live = sharedPositions(props.model.meetupLive, meetup, me, now);
 
     return (
-      <PageView>
+      <PageLayoutView>
         <MeetupPlannedView meetup={meetup} trip={trip} now={now} />
         {meetup.coord && (
           <MapView
@@ -79,7 +79,7 @@ const Meetup = observer(
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />
         )}
-      </PageView>
+      </PageLayoutView>
     );
   }
 );
