@@ -30,11 +30,15 @@ export function pendingInvites(meetups, now, me) {
   return meetups.filter(isOpenInviteCB);
 }
 
+// Joined meetups that are finished, latest first
 export function pastMeetups(meetups, now, me) {
   function isPastCB(meetup) {
     return meetupPhase(meetup, now) === "finished" && meetup.answers[me] === "join";
   }
-  return meetups.filter(isPastCB);
+  function byLatestStartCB(a, b) {
+    return b.startTime - a.startTime;
+  }
+  return meetups.filter(isPastCB).sort(byLatestStartCB);
 }
 
 export function formatDay(ms) {
