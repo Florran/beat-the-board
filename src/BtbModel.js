@@ -29,7 +29,7 @@ export const model = {
   signingOut: false, // the persistence signs the user out when this turns true
   signOutError: null,
 
-  profile: null, // sub object like: {username, friendCode, streak, ...}
+  profile: null, // sub object like: {username, friendCode, ...}
   friends: [],
   friendRequests: [],
   foundUsers: [], // profiles from the latest friend search, filled in by the persistence
@@ -77,6 +77,7 @@ export const model = {
 
   currentPath: "/",
   upcomingExpanded: false, // whether Home shows all upcoming meetups or only the first few
+  pastExpanded: false, // the same for past meetups
   darkMode: false,
   nextTripPromiseState: {},
   placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
@@ -154,6 +155,7 @@ export const model = {
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
     this.upcomingExpanded = false;
+    this.pastExpanded = false;
     this.homeStopSearchText = "";
     this.homeStop = null;
     this.useMyLocation = false;
@@ -168,6 +170,10 @@ export const model = {
 
   toggleUpcomingExpanded() {
     this.upcomingExpanded = !this.upcomingExpanded;
+  },
+
+  togglePastExpanded() {
+    this.pastExpanded = !this.pastExpanded;
   },
 
   setCurrentPath(path) {

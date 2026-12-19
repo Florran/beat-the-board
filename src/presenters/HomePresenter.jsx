@@ -4,7 +4,7 @@ import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup } from "../uti
 import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
-import { totalReputation, reputationChange } from "../reputation";
+import { totalReputation, reputationChange, onTimeStreak } from "../reputation";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
@@ -24,8 +24,12 @@ const Home = observer(
       props.model.setCurrentMeetupId(meetupId);
     }
 
-    function toggleExpandedACB() {
+    function toggleUpcomingACB() {
       props.model.toggleUpcomingExpanded();
+    }
+
+    function togglePastACB() {
+      props.model.togglePastExpanded();
     }
 
     function joinCodeTextACB(text) {
@@ -59,7 +63,7 @@ const Home = observer(
       <>
         <HomeHeaderView
           username={props.model.profile.username}
-          streak={props.model.profile.streak}
+          streak={onTimeStreak(props.model.meetups, props.model.now, me)}
           rep={totalReputation(props.model.meetups, props.model.now, me)}
         />
         <ErrorsView errors={[meetups, meetupsListener, reputation]} />
@@ -72,7 +76,7 @@ const Home = observer(
           <UpcomingMeetupsView
             meetups={upcoming}
             expanded={props.model.upcomingExpanded}
-            onToggleExpanded={toggleExpandedACB}
+            onToggleExpanded={toggleUpcomingACB}
             onMeetupSelect={meetupSelectACB}
           />
         )}
@@ -83,7 +87,14 @@ const Home = observer(
           onTextChange={joinCodeTextACB}
           onJoin={joinMeetupACB}
         />
-        {past.length > 0 && <PastMeetupsView meetups={pastWithReputation} onMeetupSelect={meetupSelectACB} />}
+        {past.length > 0 && (
+          <PastMeetupsView
+            meetups={pastWithReputation}
+            expanded={props.model.pastExpanded}
+            onToggleExpanded={togglePastACB}
+            onMeetupSelect={meetupSelectACB}
+          />
+        )}
 
       </>
     )

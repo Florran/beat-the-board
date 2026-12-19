@@ -1,4 +1,5 @@
 import { meetupPhase, onTimeUntil, excusedUntil } from "./LiveMeetupModel";
+import { pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
 //
@@ -65,6 +66,24 @@ export function totalReputation(meetups, now, uid) {
 
   const joined = meetups.filter(isJoinedCB);
   return joined.reduce(addReputationCB, 0);
+}
+
+// How many meetups in a row the user was on time to, counted back from the latest.
+// Meetups that gave 0, e.g. when SL was delayed, neither add to the streak nor break it.
+export function onTimeStreak(meetups, now, uid) {
+  function changeCB(meetup) {
+    return reputationChange(meetup, now, uid);
+  }
+  function isCountedCB(change) {
+    return change !== 0;
+  }
+  function isLateCB(change) {
+    return change < 0;
+  }
+
+  const changes = pastMeetups(meetups, now, uid).map(changeCB).filter(isCountedCB);
+  const latestLate = changes.findIndex(isLateCB);
+  return latestLate === -1 ? changes.length : latestLate;
 }
 
 // The people I have reported as late to a meetup
