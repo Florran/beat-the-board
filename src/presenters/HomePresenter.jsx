@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { pendingInvites, pastMeetups, upcomingMeetups } from "../utilities";
+import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup } from "../utilities";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
 import { totalReputation, reputationChange } from "../reputation";
@@ -35,17 +35,19 @@ const Home = observer(
     }
 
     const me = props.model.profile.uid;
-    const invites = pendingInvites(props.model.meetups, me);
+    const invites = pendingInvites(props.model.meetups, props.model.now, me);
     const past = pastMeetups(props.model.meetups, props.model.now, me);
     function withReputationCB(meetup) {
       return { ...meetup, reputation: reputationChange(meetup, props.model.now, me) };
     }
     const pastWithReputation = past.map(withReputationCB);
 
-    const allUpcoming = upcomingMeetups(props.model.meetups, props.model.now, me);
-    const next = allUpcoming[0];
-    // Everything after the next meetup, which already has its own card
-    const upcoming = allUpcoming.slice(1);
+    const next = nextMeetup(props.model.meetups, props.model.now, me);
+    function isNotNextCB(meetup) {
+      return meetup.id !== next.id;
+    }
+    // the next meetup already has its own card
+    const upcoming = upcomingMeetups(props.model.meetups, props.model.now, me).filter(isNotNextCB);
     const tripState = props.model.nextTripPromiseState;
 
     return (
@@ -65,6 +67,7 @@ const Home = observer(
             meetups={upcoming}
             expanded={props.model.upcomingExpanded}
             onToggleExpanded={toggleExpandedACB}
+            onMeetupSelect={meetupSelectACB}
           />
         )}
         <JoinMeetupView

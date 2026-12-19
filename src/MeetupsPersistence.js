@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, o
 import { db } from "./firestoreModel";
 
 const MEETUPS = "meetups";
+const SAVE_ERROR = "Could not save your meetup update. Check your connection and that your clock is right, then reload and try again.";
 
 export function connectMeetupsToPersistence(model, watchFunction) {
     let unsubscribe = null;
@@ -9,10 +10,16 @@ export function connectMeetupsToPersistence(model, watchFunction) {
 
     function saveErrorACB(error) {
         console.error("Could not save meetup to Firestore:", error);
+        model.setMeetupSyncError(SAVE_ERROR);
+    }
+
+    function savedACB() {
+        model.clearMeetupSyncError(SAVE_ERROR);
     }
 
     function listenErrorACB(error) {
         console.error("Could not read meetups from Firestore:", error);
+        model.setMeetupSyncError("Live updates are disconnected. Reload to reconnect.");
     }
 
     // Start listening when a user is logged in and their data is read, stop when they log out
@@ -27,7 +34,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (!uid) return;
 
         const myMeetups = query(collection(db, MEETUPS), where("members", "array-contains", uid));
-        unsubscribe = onSnapshot(myMeetups, meetupsACB, listenErrorACB);
+        unsubscribe = onSnapshot(myMeetups, { includeMetadataChanges: true }, meetupsACB, listenErrorACB);
     }
 
     function meetupsACB(snapshot) {
@@ -36,7 +43,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         }
 
         remoteMeetups = snapshot.docs.map(toMeetupCB);
-        model.setMeetups(remoteMeetups);
+        model.setPersistedMeetups(remoteMeetups, !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
     }
 
     function meetupsChangedACB() {
@@ -56,7 +63,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const meetupRef = doc(db, MEETUPS, meetup.id);
 
             if (!remote) {
-                setDoc(meetupRef, meetup).catch(saveErrorACB);
+                setDoc(meetupRef, meetup).then(savedACB).catch(saveErrorACB);
                 return;
             }
 
@@ -69,12 +76,15 @@ export function connectMeetupsToPersistence(model, watchFunction) {
 
             // only my own fields, so two members answering at once don't overwrite each other
             const changes = {};
+            const myProgress = meetup.progress?.[me];
+            if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remote.progress?.[me])) changes["progress." + me] = myProgress;
+            if (meetup.host === me && meetup.finishedAt && !remote.finishedAt) changes.finishedAt = meetup.finishedAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
             if (meetup.delays[me] !== remote.delays[me]) changes["delays." + me] = meetup.delays[me];
             const newReports = meetup.reports.filter(isMyNewReportCB);
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 
-            if (Object.keys(changes).length > 0) updateDoc(meetupRef, changes).catch(saveErrorACB);
+            if (Object.keys(changes).length > 0) updateDoc(meetupRef, changes).then(savedACB).catch(saveErrorACB);
         }
 
         model.meetups.forEach(syncMeetupCB);

@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
-import { GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
-import { auth } from "../firestoreModel";
+import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { auth, logout } from "../firestoreModel";
 import { SuspenseView } from "../views/SuspenseView";
 import { LoginWithView } from "../views/LoginWithView";
 import { LoggedInUserView } from "../views/LoggedInUserView";
@@ -17,7 +17,7 @@ const GoogleAuth = observer(
     }
 
     function logoutACB() {
-      signOut(auth).catch(loginErrorACB);
+      logout().catch(loginErrorACB);
     }
 
     // undefined = Firebase doesn't know yet if someone is logged in
@@ -27,7 +27,7 @@ const GoogleAuth = observer(
       return <LoginWithView provider="Google" error={props.model.authError} onLogin={loginACB} />;
     }
 
-    return <LoggedInUserView email={props.model.user.email} onLogout={logoutACB} />;
+    return <LoggedInUserView email={props.model.user.email} onLogout={logoutACB} error={props.model.authError} />;
   }
 );
 

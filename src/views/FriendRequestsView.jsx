@@ -22,7 +22,7 @@ export function FriendRequestsView(props) {
                     <div>
                         <div className="t2">{request.username}</div>
                         <div className="sub">
-                            <Star size={14} className="star" /> {request.rep}
+                            <Star size={14} className="star" /> {request.rep ?? "—"}
                             {request.mutual > 0 && " · " + request.mutual + (request.mutual === 1 ? " mutual friend" : " mutual friends")}
                         </div>
                     </div>

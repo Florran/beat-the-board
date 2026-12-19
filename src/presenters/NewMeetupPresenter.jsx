@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { isValidMeetupDraft, toDateInput, addDays } from "../utilities";
+import { isValidMeetupDraft, meetupStartTime, toDateInput, addDays } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -25,6 +25,12 @@ const NewMeetup = observer(
       props.model.setNewMeetupTime(time);
     }
 
+    function graceChangeACB(value) {
+      props.model.setNewMeetupGraceMinutes(value);
+    }
+    function slExcuseToggleACB(enabled) {
+      props.model.setNewMeetupSlExcuse(enabled);
+    }
     function repToggleACB(repOn) {
       props.model.setNewMeetupRepOn(repOn);
     }
@@ -33,6 +39,7 @@ const NewMeetup = observer(
       props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
+      props.model.tick(); // shows the hint right away if the start time passed while the form was open
       props.model.createMeetup();
     }
     function cancelACB() {
@@ -40,7 +47,10 @@ const NewMeetup = observer(
     }
 
     const draft = props.model.newMeetup;
-    const now = Date.now();
+    // model.now re-renders the form as time passes, Date.now() is exact between its ticks
+    const now = Math.max(props.model.now, Date.now());
+    // the form opens with the current time, so the hint waits until the time is what is missing
+    const askForTime = draft.timeChosen || (draft.title.trim() !== "" && draft.place.trim() !== "");
 
     return (
       <NewMeetupView
@@ -52,9 +62,12 @@ const NewMeetup = observer(
         today={toDateInput(now)}
         tomorrow={toDateInput(addDays(now, 1))}
         time={draft.time}
+        graceMinutes={draft.graceMinutes}
+        slExcuse={draft.slExcuse}
         repOn={draft.repOn}
         invited={draft.invited}
         friends={props.model.friends}
+        needsLaterStart={askForTime && !(meetupStartTime(draft.date, draft.time) > now)}
         canCreate={isValidMeetupDraft(draft, now)}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
@@ -62,6 +75,8 @@ const NewMeetup = observer(
         onCoordSelect={coordSelectACB}
         onDateChange={dateChangeACB}
         onTimeChange={timeChangeACB}
+        onGraceChange={graceChangeACB}
+        onSlExcuseToggle={slExcuseToggleACB}
         onRepToggle={repToggleACB}
         onInviteToggle={inviteToggleACB}
         onCreate={createACB}

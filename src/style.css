@@ -56,6 +56,12 @@ body {
 .map { height: 260px; border-radius: 16px; }
 
 .mapStart { stroke: var(--me); fill: var(--me); }
+.mapPerson {
+  stroke: #fff;
+  stroke-width: 2;
+  fill: var(--sl-pink);
+  fill-opacity: 1;
+}
 
 .mapRoute { stroke-width: 5; }
 .mapRoute.walk { stroke-dasharray: 2 8; }

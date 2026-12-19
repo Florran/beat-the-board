@@ -66,7 +66,9 @@ export function connectFriendsToPersistence(model, watchFunction) {
     // Requests sent to me. Requests from blocked users are left out
     function incomingACB(snapshot) {
         function senderCB(requestDoc) {
-            return { ...requestDoc.data().from, rep: 0 };
+            // fromUid is checked by the Firestore rules
+            const { from, fromUid } = requestDoc.data();
+            return { ...from, uid: fromUid, rep: model.friendReputations[fromUid] ?? null };
         }
         const blockedUids = model.blockedUsers.map(uidCB);
         function notBlockedCB(user) {
@@ -97,9 +99,8 @@ export function connectFriendsToPersistence(model, watchFunction) {
             const otherUid = data.uids[0] === me ? data.uids[1] : data.uids[0];
             return { uid: otherUid, id: friendshipDoc.id, user: data.users[otherUid], createdAt: data.createdAt };
         }
-        // TODO: rep is not public yet, so friends get 0 until it is saved in their profile
         function toFriendCB(friendship) {
-            return { ...friendship.user, rep: 0, lastInteraction: friendship.createdAt };
+            return { ...friendship.user, uid: friendship.uid, rep: model.friendReputations[friendship.uid] ?? null, lastInteraction: friendship.createdAt };
         }
 
         remoteFriendships = snapshot.docs.map(toFriendshipCB);

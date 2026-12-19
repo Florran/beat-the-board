@@ -1,3 +1,5 @@
+import { meetupPhase } from "./LiveMeetupModel";
+
 const METRO_COLORS = {
   "10": "blue",
   "11": "blue",
@@ -20,14 +22,17 @@ export function lineColor(line) {
   return MODE_COLORS[line.mode] || "gray";
 }
 
-// Meetups I am a member of but have not answered yet
-export function pendingInvites(meetups, me) {
-  return meetups.filter(m => !m.answers[me]);
+// Meetups I am invited to but have not answered, until they start
+export function pendingInvites(meetups, now, me) {
+  function isOpenInviteCB(meetup) {
+    return !meetup.answers[me] && meetup.startTime > now && !meetup.finishedAt;
+  }
+  return meetups.filter(isOpenInviteCB);
 }
 
 export function pastMeetups(meetups, now, me) {
   function isPastCB(meetup) {
-    return meetup.startTime < now && meetup.answers[me] === "join";
+    return meetupPhase(meetup, now) === "finished" && meetup.answers[me] === "join";
   }
   return meetups.filter(isPastCB);
 }
@@ -44,10 +49,10 @@ export function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-// All joined meetups that haven't happened yet, soonest first
+// Joined meetups that are planned or live, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
-    return meetup.startTime > now && meetup.answers[me] === "join";
+    return meetupPhase(meetup, now) !== "finished" && meetup.answers[me] === "join";
   }
   function byStartCB(a, b) {
     return a.startTime - b.startTime;
@@ -55,8 +60,13 @@ export function upcomingMeetups(meetups, now, me) {
   return meetups.filter(isUpcomingJoinedCB).sort(byStartCB);
 }
 
+// The one to travel to next. After checking in that is the following meetup, even if the first one isn't finished
 export function nextMeetup(meetups, now, me) {
-  return upcomingMeetups(meetups, now, me)[0];
+  function isNotThereYetCB(meetup) {
+    return !meetup.progress?.[me]?.arrivedAt;
+  }
+  const upcoming = upcomingMeetups(meetups, now, me);
+  return upcoming.find(isNotThereYetCB) || upcoming[0];
 }
 
 // members that answered join
@@ -118,7 +128,9 @@ export function meetupStartTime(date, time) {
 // True if the "New meetup" draft has a title, a place and a start time in the future
 export function isValidMeetupDraft(draft, now) {
   const start = meetupStartTime(draft.date, draft.time);
-  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now;
+  const grace = draft.graceMinutes ?? 0;
+  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
+    && Number.isInteger(grace) && grace >= 0 && grace <= 60;
 }
 
 export function leaveText(departureIso, now) {
@@ -144,7 +156,7 @@ export function mutualFriends(user, myFriends) {
 
 export function sortFriends(friends, sortBy) {
   function byRepCB(a, b) {
-    return b.rep - a.rep;
+    return (b.rep ?? -Infinity) - (a.rep ?? -Infinity);
   }
 
   function byLastInteractionCB(a, b) {
@@ -250,4 +262,10 @@ export function distanceInMeters(a, b) {
   const dLon = (b[1] - a[1]) * toRadians;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRadians) * Math.cos(b[0] * toRadians) * Math.sin(dLon / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+// How many minutes after the start someone arrives, negative when early. null when there is no arrival time
+export function minutesLate(eta, startTime) {
+  if (!eta) return null;
+  return Math.round((new Date(eta).getTime() - startTime) / 60000);
 }

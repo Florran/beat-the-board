@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { MapContainer, TileLayer, CircleMarker, Polyline, useMap } from "react-leaflet"
+import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip, useMap } from "react-leaflet"
 import { lineColor, roundedLocation } from "../utilities";
 
 export function MapView(props) {
@@ -15,6 +15,14 @@ export function MapView(props) {
     />
   }
 
+  function personMarkerCB(person) {
+    return (
+      <CircleMarker key={person.uid} center={person.coord} radius={8} className="mapPerson">
+        <Tooltip permanent direction="top">{person.username}</Tooltip>
+      </CircleMarker>
+    );
+  }
+
   // bounds around a single point would zoom in all the way
   const fit = props.bounds.length > 1 ? { bounds: props.bounds } : { center: props.bounds[0], zoom: 15 };
 
@@ -25,6 +33,7 @@ export function MapView(props) {
       <CircleMarker center={props.place.coord} />
       {props.start && <CircleMarker center={props.start} className="mapStart" />}
       {props.legs.map(legToPolyLineCB)}
+      {(props.people || []).map(personMarkerCB)}
     </MapContainer>
   )
 }

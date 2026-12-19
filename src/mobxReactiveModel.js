@@ -1,3 +1,4 @@
+import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
@@ -5,6 +6,7 @@ import { watchMyLocation } from "./locationService";
 import { connectToPersistence } from "./firestoreModel";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
+import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -24,17 +26,14 @@ hashChangedACB();
 function tickACB() {
   reactiveModel.tick();
 }
-setInterval(tickACB, 30 * 1000)
-
-
-// Makes the model available in the browser console as "myModel"
-// used only as debugging
-window.myModel = reactiveModel; // TODO: remove this before prod
+setInterval(tickACB, 30 * 1000);
 
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
 connectFriendsToPersistence(reactiveModel, reaction);
 connectMeetupsToPersistence(reactiveModel, reaction);
+connectReputationToPersistence(reactiveModel, reaction);
+connectLiveLocationToPersistence(reactiveModel, reaction);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {
@@ -57,10 +56,12 @@ function planTripACB() {
 }
 reaction(tripInputsACB, planTripACB);
 
-// While "Start from my location" is on, follow the GPS. "Try again" starts it again after an error
+// While "Start from my location" is on, or I share where I am on the way to a meetup, follow the GPS.
+// "Try again" starts it again after an error
 let stopMyLocation = null;
 function myLocationWatchACB() {
-  return reactiveModel.useMyLocation ? "on " + reactiveModel.myLocationAttempt : "";
+  const needed = reactiveModel.useMyLocation || reactiveModel.sharingMeetupId();
+  return needed ? "on " + reactiveModel.myLocationAttempt : "";
 }
 function gotMyLocationACB(location) {
   reactiveModel.setMyLocation(location);
@@ -71,6 +72,7 @@ function myLocationErrorACB(error) {
 function myLocationWatchChangedACB(on) {
   if (stopMyLocation) stopMyLocation();
   stopMyLocation = on ? watchMyLocation(gotMyLocationACB, myLocationErrorACB) : null;
+  if (!on) reactiveModel.setMyLocation(null); // so an old position is never shared or used later
 }
 reaction(myLocationWatchACB, myLocationWatchChangedACB);
 
@@ -138,9 +140,6 @@ function homeStopTextChangedACB() {
 }
 reaction(homeStopSearchTextACB, homeStopTextChangedACB);
 
-// TODO: the trip (and the delay) is only fetched again when the next meetup changes.
-// It should also refresh every few minutes so the delay stays up to date.
-
 // When dark mode is switched, set the theme on the page so the CSS can change colors
 function darkModeACB() {
   return reactiveModel.darkMode;
@@ -158,3 +157,17 @@ function userChangedACB(user) {
   if (user === null) window.location.hash = "#/";
 }
 reaction(userACB, userChangedACB);
+
+// Refresh the selected journey while sharing an ETA
+function refreshLiveEtaACB() {
+  reactiveModel.refreshLiveEta();
+}
+setInterval(refreshLiveEtaACB, 60 * 1000);
+
+function liveTripAnswerACB() {
+  return [reactiveModel.liveTripPromiseState.data, reactiveModel.liveTripPromiseState.error];
+}
+function updateLiveEtaACB() {
+  reactiveModel.updateLiveEta();
+}
+reaction(liveTripAnswerACB, updateLiveEtaACB);

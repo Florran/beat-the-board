@@ -1,0 +1,105 @@
+import { describe, test, expect } from "vitest";
+import { meetupPhase, participantStatus, canCheckIn, canFinish } from "./LiveMeetupModel";
+import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup } from "./utilities";
+import { reputationChange } from "./reputation";
+import { model } from "./BtbModel";
+
+const meetup = { liveEnabled: true, startTime: 1000, answers: { me: "join" }, progress: {}, reports: [], delays: {} };
+
+describe("live meetups", function liveMeetupsCB() {
+  test("stays active after the start until the host finishes", function staysActiveCB() {
+    expect(meetupPhase(meetup, 500)).toBe("planned");
+    expect(meetupPhase(meetup, 2000)).toBe("live");
+    expect(upcomingMeetups([meetup], 2000, "me")).toHaveLength(1);
+    expect(pastMeetups([meetup], 2000, "me")).toHaveLength(0);
+    expect(reputationChange(meetup, 2000, "me")).toBe(0);
+    expect(meetupPhase({ ...meetup, finishedAt: 1500 }, 2000)).toBe("finished");
+  });
+
+  test("keeps historical meetups in results", function historicalCB() {
+    expect(meetupPhase({ ...meetup, liveEnabled: undefined }, 2000)).toBe("finished");
+  });
+
+  test("does not claim arrival from an elapsed ETA", function elapsedEtaCB() {
+    const shared = { ...meetup, progress: { me: { eta: 1500, updatedAt: 1000 } } };
+    expect(participantStatus(shared, "me", 2000)).toBe("Awaiting check-in");
+    expect(participantStatus(shared, "me", 200000)).toBe("ETA out of date");
+    shared.progress.me.arrivedAt = 2000;
+    expect(participantStatus(shared, "me", 200000)).toBe("Arrived");
+  });
+});
+
+test("check-in updates only the current participant and only the host can finish", function ownCheckInCB() {
+  const other = { eta: 3000, updatedAt: 1000, arrivedAt: null };
+  const state = { ...model, now: 2000, profile: { uid: "me" }, meetups: [{ ...meetup, id: "test", host: "other", members: ["me", "other"], progress: { other } }] };
+  state.checkIn("test");
+  expect(state.meetups[0].progress.me.arrivedAt).toBeTypeOf("number");
+  expect(state.meetups[0].progress.other).toEqual(other);
+  state.finishMeetup("test");
+  expect(state.meetups[0].finishedAt).toBeUndefined();
+  state.profile = { uid: "other" };
+  state.finishMeetup("test");
+  expect(state.meetups[0].finishedAt).toBeTypeOf("number");
+});
+
+test("a new next meetup stops the started trip, so its ETA is not shared any more", function stoppedTripCB() {
+  const state = { ...model, startedTripMeetupId: "test", liveTrip: { meetupId: "test" } };
+  state.resetRoute();
+  expect(state.startedTripMeetupId).toBeNull();
+  expect(state.liveTrip).toBeNull();
+});
+
+describe("time limits", function timeLimitsCB() {
+  const MINUTE = 60 * 1000;
+  const START = 600 * MINUTE;
+  const arrived = { arrivedAt: START };
+
+  function makeMeetup(overrides) {
+    return { ...meetup, startTime: START, host: "host", members: ["host", "me"], answers: { host: "join", me: "join" }, ...overrides };
+  }
+
+  test("check-in opens 30 minutes before the start", function checkInCB() {
+    expect(canCheckIn(makeMeetup({}), "me", START - 30 * MINUTE - 1)).toBe(false);
+    expect(canCheckIn(makeMeetup({}), "me", START - 30 * MINUTE)).toBe(true);
+    expect(canCheckIn(makeMeetup({ progress: { me: arrived } }), "me", START)).toBe(false);
+  });
+
+  test("the host can finish after the grace period, or when everyone is here", function finishCB() {
+    const waiting = makeMeetup({ graceMinutes: 5 });
+    expect(canFinish(waiting, "host", START + 5 * MINUTE)).toBe(false);
+    expect(canFinish(waiting, "host", START + 5 * MINUTE + 1)).toBe(true);
+    expect(canFinish(waiting, "me", START + 6 * MINUTE)).toBe(false);
+
+    const everyoneHere = makeMeetup({ graceMinutes: 5, progress: { host: arrived, me: arrived } });
+    expect(canFinish(everyoneHere, "host", START)).toBe(true);
+    expect(canFinish(everyoneHere, "host", START - 1)).toBe(false);
+  });
+
+  test("starting a trip early does not make the meetup live", function earlyTripCB() {
+    expect(meetupPhase(makeMeetup({ progress: { me: { eta: START } } }), START - 60 * MINUTE)).toBe("planned");
+  });
+
+  test("a meetup the host never finishes is over after 3 hours", function autoFinishCB() {
+    expect(meetupPhase(makeMeetup({}), START + 180 * MINUTE)).toBe("live");
+    expect(meetupPhase(makeMeetup({}), START + 180 * MINUTE + 1)).toBe("finished");
+  });
+
+  test("after checking in, the following meetup is next", function overlappingCB() {
+    const first = makeMeetup({ id: "first" });
+    const second = makeMeetup({ id: "second", startTime: START + 60 * MINUTE });
+    const now = START + 30 * MINUTE;
+    expect(nextMeetup([second, first], now, "me").id).toBe("first");
+    expect(nextMeetup([second, { ...first, progress: { me: arrived } }], now, "me").id).toBe("second");
+    expect(nextMeetup([{ ...first, progress: { me: arrived } }], now, "me").id).toBe("first");
+  });
+
+  test("an invite can't be answered after the start", function oldInviteCB() {
+    const invite = makeMeetup({ id: "test", answers: { host: "join" } });
+    expect(pendingInvites([invite], START - 1, "me")).toHaveLength(1);
+    expect(pendingInvites([invite], START, "me")).toHaveLength(0);
+
+    const state = { ...model, now: START, profile: { uid: "me" }, meetups: [invite] };
+    state.answerInvite("test", "join");
+    expect(state.meetups[0].answers.me).toBeUndefined();
+  });
+});

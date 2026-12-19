@@ -1,0 +1,73 @@
+import { test, expect, vi } from "vitest";
+import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
+
+const mocks = vi.hoisted(() => ({ setDoc: vi.fn(), deleteDoc: vi.fn(), cleanup: null }));
+
+vi.mock("firebase/firestore", () => ({
+  doc: (db, ...path) => path.join("/"),
+  collection: vi.fn(),
+  onSnapshot: vi.fn(),
+  setDoc: mocks.setDoc,
+  deleteDoc: mocks.deleteDoc,
+}));
+
+vi.mock("./firestoreModel", () => ({
+  db: {},
+  registerLogoutCleanup: (cleanup) => { mocks.cleanup = cleanup; },
+}));
+
+async function setup() {
+  vi.clearAllMocks();
+  const model = {
+    user: { uid: "me" },
+    ready: true,
+    currentMeetupId: null,
+    myLocation: [59, 18],
+    now: Date.now(),
+    sharing: "meetup",
+    sharingMeetupId() { return this.sharing; },
+    myEta() { return null; },
+    stopTrip() { this.sharing = null; },
+    setMeetupSyncError: vi.fn(),
+    clearMeetupSyncError: vi.fn(),
+    setMeetupLive: vi.fn(),
+  };
+  const watchers = [];
+  connectLiveLocationToPersistence(model, (read, changed) => watchers.push(changed));
+  const syncACB = watchers.at(-1);
+  syncACB();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  return { model, sync: syncACB, changeUser: watchers[0] };
+}
+
+test("GPS loss deletes the last shared marker", async function gpsLossCB() {
+  const { model, sync } = await setup();
+  expect(mocks.setDoc).toHaveBeenCalledOnce();
+  model.myLocation = null;
+  sync();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/meetup/live/me");
+});
+
+test("logout cleanup rejects on failed deletion and retains the marker for retry", async function logoutCleanupCB() {
+  await setup();
+  mocks.deleteDoc.mockRejectedValueOnce(new Error("offline"));
+  await expect(mocks.cleanup()).rejects.toThrow("offline");
+  await mocks.cleanup();
+  expect(mocks.deleteDoc).toHaveBeenCalledTimes(2);
+});
+
+test("a write that never finishes offline does not block the next user", async function offlineWriteCB() {
+  const { model, sync, changeUser } = await setup();
+  mocks.setDoc.mockReturnValueOnce(new Promise(() => {}));
+  model.myLocation = [60, 18];
+  sync();
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  model.user = { uid: "next" };
+  changeUser();
+  sync();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(mocks.setDoc).toHaveBeenLastCalledWith("meetups/meetup/live/next", expect.anything());
+  expect(mocks.deleteDoc).not.toHaveBeenCalled();
+});

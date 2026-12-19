@@ -1,11 +1,11 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
+import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
 
 const COLLECTION = "btbUsers"; // private, only the owner can read it
-const PROFILES = "profiles"; // public, every signed in user can read it
+export const PROFILES = "profiles"; // public, every signed in user can read it
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
@@ -61,7 +61,7 @@ export function connectToPersistence(model, watchFunction) {
       usernameLower: model.profile.username.toLowerCase(), // queries are case sensitive
       friendCode: model.profile.friendCode,
       streak: model.profile.streak,
-    }).catch(saveErrorACB);
+    }, { merge: true }).catch(saveErrorACB);
   }
 
   function readErrorACB(error) {
@@ -156,4 +156,25 @@ export function connectToPersistence(model, watchFunction) {
   watchFunction(checkACB, saveModelACB);
   watchFunction(profileACB, saveProfileACB);
   watchFunction(friendSearchTextACB, friendSearchChangedACB);
+}
+
+// the shared position has to be removed while the user still is signed in
+let logoutCleanup = async function noCleanupACB() {};
+
+export function registerLogoutCleanup(cleanup) {
+  logoutCleanup = cleanup;
+}
+
+// Offline the cleanup never finishes, so it gets 3 seconds before the user is signed out anyway.
+// A position that is left behind is hidden for the others after 10 minutes
+export async function logout() {
+  function timeoutCB(resolve) {
+    setTimeout(resolve, 3000);
+  }
+  function cleanupErrorACB(error) {
+    console.error("Could not remove the shared position:", error);
+  }
+
+  await Promise.race([logoutCleanup().catch(cleanupErrorACB), new Promise(timeoutCB)]);
+  await signOut(auth);
 }

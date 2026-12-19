@@ -1,36 +1,54 @@
+import { meetupPhase, onTimeUntil, excusedUntil } from "./LiveMeetupModel";
+
 // reputationChange: how much one meetup changes a user's reputation.
 //
 // Cases:
-// 1. Meetup hasn't happened yet              -> 0
-// 2. Rep is turned off for the meetup        -> 0
-// 3. Reported late, but SL was delayed       -> 0
-// 4. Reported late (or didn't show up)       -> -1
-// 5. Meetup is over, nobody reported them    -> +1
-
+// 1. Not finished, rep is turned off, or nobody else joined  -> 0
+// 2. Nobody checked in                                       -> 0
+// 3. On time                                                 -> +1
+// 4. Late, but no more than the SL delay explains            -> 0 (if SL delays are excused)
+// 5. Later than that, or not checked in when others did      -> -1
+// Older meetups have no check-in, there the reports decide who was late.
 export function reputationChange(meetup, now, uid) {
-  function validReportCB(report) {
+  function isReportedCB(report) {
     return report.about === uid;
   }
+  function otherJoinedCB(other) {
+    return other !== uid && meetup.answers[other] === "join";
+  }
+  function hasArrivedCB(progress) {
+    return Boolean(progress.arrivedAt);
+  }
 
-  const myReports = meetup.reports.filter(validReportCB);
-
-  if (meetup.startTime > now) {
+  if (meetupPhase(meetup, now) !== "finished" || meetup.repOn === false) {
     return 0;
   }
 
-  if (meetup.repOn === false) {
+  // a meetup alone gives nothing, otherwise rep could be collected without meeting anyone
+  if (!Object.keys(meetup.answers).some(otherJoinedCB)) {
     return 0;
   }
 
-  if (myReports.length > 0 && meetup.delays[uid] > 0) {
+  const onTime = onTimeUntil(meetup);
+  const excused = excusedUntil(meetup, uid);
+
+  if (!meetup.liveEnabled) {
+    if (!meetup.reports.some(isReportedCB)) return 1;
+    return excused > onTime ? 0 : -1;
+  }
+
+  // everyone forgot the check-in, so nobody can tell who was late
+  if (!Object.values(meetup.progress || {}).some(hasArrivedCB)) {
     return 0;
   }
 
-  if (myReports.length > 0) {
-    return -1;
+  const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
+  if (!arrivedAt) {
+    // the host finished while an SL delay still excused me, so I never got the chance to check in
+    return excused > onTime && meetup.finishedAt <= excused ? 0 : -1;
   }
-
-  return 1;
+  if (arrivedAt <= onTime) return 1;
+  return arrivedAt <= excused ? 0 : -1;
 }
 
 // totalReputation: the user's total reputation from all their meetups.
@@ -47,7 +65,4 @@ export function totalReputation(meetups, now, uid) {
 
   const joined = meetups.filter(isJoinedCB);
   return joined.reduce(addReputationCB, 0);
-
-
-
 }

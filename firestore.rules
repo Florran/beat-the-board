@@ -13,6 +13,7 @@ service cloud.firestore {
         && (request.auth.uid == resource.data.fromUid || request.auth.uid == resource.data.toUid);
       allow create: if request.auth != null
         && request.auth.uid == request.resource.data.fromUid
+        && request.auth.uid == request.resource.data.from.uid
         && requestId == request.resource.data.fromUid + "_" + request.resource.data.toUid;
     }
     match /friendships/{friendshipId} {
@@ -28,26 +29,114 @@ service cloud.firestore {
         return request.resource.data[field].diff(resource.data[field]).affectedKeys().hasOnly([request.auth.uid]);
       }
 
+      // a member can add one report at a time, in their own name and about another member
+      function onlyMyNewReport() {
+        let old = resource.data.reports;
+        let reports = request.resource.data.reports;
+        let added = reports.removeAll(old);
+        return reports.hasAll(old)
+          && reports.size() == old.size() + added.size()
+          && (added.size() == 0 || (added.size() == 1
+            && added[0].keys().hasOnly(["from", "about"])
+            && added[0].from == request.auth.uid
+            && added[0].about in resource.data.members));
+      }
+
+      function now() {
+        return request.time.toMillis();
+      }
+      function isNow(time) {
+        return time is number && math.abs(time - now()) < 2 * 60 * 1000;
+      }
+      // a check-in gets the real time, from 30 minutes before the start, and can't be changed afterwards
+      function validArrival() {
+        let before = resource.data.progress.get(request.auth.uid, {}).get("arrivedAt", null);
+        let after = request.resource.data.progress[request.auth.uid].arrivedAt;
+        return after == before
+          || (before == null && isNow(after) && now() >= resource.data.startTime - 30 * 60 * 1000);
+      }
+
+      // the delay can excuse being late, so it is locked after the check-in and when the meetup is over
+      function delayOpen() {
+        return !("finishedAt" in resource.data)
+          && now() < resource.data.startTime + 3 * 60 * 60 * 1000
+          && resource.data.get("progress", {}).get(request.auth.uid, {}).get("arrivedAt", null) == null;
+      }
+
       // the id is the join code, so knowing it is enough to read the meetup
       allow get: if request.auth != null;
       allow list: if request.auth != null && request.auth.uid in resource.data.members;
       allow create: if request.auth != null
         && request.resource.data.host == request.auth.uid
-        && request.auth.uid in request.resource.data.members;
-      // members can only change their own answer and delay, and add reports
+        && request.auth.uid in request.resource.data.members
+        // a new meetup can't come with answers, reports or delays for other people
+        && request.resource.data.answers.keys().hasOnly([request.auth.uid])
+        && request.resource.data.reports == []
+        && request.resource.data.delays == {}
+        && request.resource.data.get("progress", {}) == {}
+        && !("finishedAt" in request.resource.data)
+        && (!("graceMinutes" in request.resource.data)
+          || (request.resource.data.graceMinutes is int && request.resource.data.graceMinutes >= 0 && request.resource.data.graceMinutes <= 60))
+        && (!("slExcuse" in request.resource.data) || request.resource.data.slExcuse is bool);
+      // members can only change their own answer (until the start) and delay, and add reports
       allow update: if request.auth != null
         && request.auth.uid in resource.data.members
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["answers", "delays", "reports"])
         && onlyMine("answers")
+        && (request.resource.data.answers == resource.data.answers || now() < resource.data.startTime)
         && onlyMine("delays")
-        && request.resource.data.reports.hasAll(resource.data.reports);
-      // joining with the code, where you can only add yourself
+        && (request.resource.data.delays == resource.data.delays || delayOpen())
+        && onlyMyNewReport();
+      // each participant only changes their own ETA and check-in, until the meetup ends by itself after 3 hours
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.members
+        && resource.data.answers[request.auth.uid] == "join"
+        && resource.data.liveEnabled == true
+        && !("finishedAt" in resource.data)
+        && now() < resource.data.startTime + 3 * 60 * 60 * 1000
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["progress", "delays"])
+        && onlyMine("progress") && onlyMine("delays")
+        && (request.resource.data.delays == resource.data.delays || delayOpen())
+        && request.resource.data.progress[request.auth.uid].keys().hasOnly(["eta", "delay", "updatedAt", "arrivedAt"])
+        && request.resource.data.progress[request.auth.uid].eta is number
+        && request.resource.data.progress[request.auth.uid].delay is number
+        && request.resource.data.progress[request.auth.uid].updatedAt is number
+        && validArrival();
+      // the host finishes the meetup, not before it has started
+      allow update: if request.auth != null && request.auth.uid == resource.data.host
+        && resource.data.liveEnabled == true
+        && !("finishedAt" in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["finishedAt"])
+        && now() >= resource.data.startTime
+        && isNow(request.resource.data.finishedAt);
+      // joining with the code until the start, where you can only add yourself
       allow update: if request.auth != null
         && !(request.auth.uid in resource.data.members)
+        && now() < resource.data.startTime
+        && !("finishedAt" in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names", "answers"])
         && request.resource.data.members == resource.data.members.concat([request.auth.uid])
         && onlyMine("names")
         && onlyMine("answers");
+    }
+    match /meetups/{meetupId}/live/{uid} {
+      function isMember() {
+        return request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/meetups/$(meetupId)).data.members;
+      }
+      // everyone in the meetup sees who is on the way, but only writes their own position
+      allow read: if isMember();
+      allow delete: if isMember() && request.auth.uid == uid;
+      // a broken position would break the map for everyone, so only a real [lat, lon] and time are allowed
+      allow create, update: if isMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["coord", "eta", "updatedAt"])
+        && request.resource.data.coord is list
+        && request.resource.data.coord.size() == 2
+        && request.resource.data.coord[0] is number
+        && request.resource.data.coord[1] is number
+        && (request.resource.data.eta == null || request.resource.data.eta is string)
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedAt <= request.time.toMillis() + 60000;
     }
   }
 }
