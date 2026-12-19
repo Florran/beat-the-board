@@ -177,5 +177,23 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int
         && request.resource.data.updatedAt <= request.time.toMillis() + 60000;
     }
+    match /meetups/{meetupId}/feed/{postId} {
+      function meetup() {
+        return get(/databases/$(database)/documents/meetups/$(meetupId)).data;
+      }
+      function isMember() {
+        return request.auth != null && request.auth.uid in meetup().members;
+      }
+      // every member reads the chat, and posts only in their own name, up to a day after the start
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(["from", "text", "createdAt"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.trim().size() > 0
+        && request.resource.data.text.size() <= 280
+        && request.resource.data.createdAt == request.time
+        && request.time.toMillis() < meetup().startTime + 24 * 60 * 60 * 1000;
+    }
   }
 }

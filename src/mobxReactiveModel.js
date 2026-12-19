@@ -7,6 +7,7 @@ import { connectToPersistence } from "./firestoreModel";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
+import { connectMeetupFeedToPersistence } from "./MeetupFeedPersistence";
 
 // "observed" (default): All state that is observed somewhere needs to be changed through actions.
 // This is the default, and the recommended strictness mode in non-trivial applications.
@@ -34,6 +35,7 @@ connectFriendsToPersistence(reactiveModel, reaction);
 connectMeetupsToPersistence(reactiveModel, reaction);
 connectReputationToPersistence(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
+connectMeetupFeedToPersistence(reactiveModel, reaction);
 
 // When SL answers with a new trip, save my delay on the next meetup
 function nextTripDataACB() {

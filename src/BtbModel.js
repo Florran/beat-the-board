@@ -2,6 +2,7 @@ import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, hasA
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
+import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -18,7 +19,7 @@ function emptyMeetupDraft() {
 
 // What went wrong with Firestore, kept apart so that one error doesn't hide another
 function emptySyncErrors() {
-  return { meetups: null, meetupsListener: null, positions: null, positionsListener: null, reputation: null };
+  return { meetups: null, meetupsListener: null, positions: null, positionsListener: null, reputation: null, feedListener: null };
 }
 
 export const model = {
@@ -81,6 +82,11 @@ export const model = {
   nextTripPromiseState: {},
   placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
   placeSearchPromiseState: {},
+  meetupFeed: [], // the chat of the open meetup, from Firestore
+  meetupFeedLoaded: false,
+  feedText: "",
+  feedPostRequest: null, // a new { meetupId, uid, text } for every message the persistence should post
+  feedSendError: null,
 
   tick() {
     this.now = Date.now();
@@ -164,6 +170,11 @@ export const model = {
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
+    this.meetupFeed = [];
+    this.meetupFeedLoaded = false;
+    this.feedText = "";
+    this.feedPostRequest = null;
+    this.feedSendError = null;
   },
 
   toggleUpcomingExpanded() {
@@ -176,6 +187,11 @@ export const model = {
   },
 
   setCurrentMeetupId(id) {
+    // a message written for one meetup should not be sent to another
+    if (id !== this.currentMeetupId) {
+      this.feedText = "";
+      this.feedSendError = null;
+    }
     this.currentMeetupId = id;
   },
 
@@ -800,5 +816,34 @@ export const model = {
 
   setFriendFilterText(text) {
     this.friendFilterText = text;
+  },
+
+  setMeetupFeed(posts, loaded) {
+    this.meetupFeed = posts;
+    this.meetupFeedLoaded = loaded;
+  },
+
+  setFeedText(text) {
+    this.feedText = text.slice(0, FEED_MAX);
+  },
+
+  // Without a text the typed message is sent. A quick message leaves what is typed alone
+  sendFeedPost(quickText) {
+    this.tick();
+    const typed = quickText === undefined;
+    const text = cleanFeedText(typed ? this.feedText : quickText);
+    const meetup = this.findMeetup(this.currentMeetupId);
+    const uid = this.profile?.uid;
+    if (!text || !meetup || !canPostInFeed(meetup, uid, this.now)) return;
+
+    this.feedPostRequest = { meetupId: meetup.id, uid, text };
+    this.feedSendError = null;
+    if (typed) this.feedText = "";
+  },
+
+  // Called by the persistence when Firestore said no, the text comes back so it isn't lost
+  feedPostFailed(request) {
+    this.feedSendError = "Could not send your message. Try again.";
+    if (request.meetupId === this.currentMeetupId && this.feedText === "") this.feedText = request.text;
   },
 };

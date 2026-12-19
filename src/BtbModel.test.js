@@ -1,4 +1,4 @@
-import { test, expect, vi, afterEach } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import { model } from "./BtbModel";
 import { isValidMeetupDraft, toDateInput } from "./utilities";
 import { participantStatus } from "./LiveMeetupModel";
@@ -201,4 +201,62 @@ test("the check-in sends an SL delay that could not be saved again", function de
   state.meetups = [meetup]; // Firestore rejected the save
   state.checkIn("m");
   expect(state.meetups[0].delays.me).toBe(15);
+});
+
+describe("meetup chat", function meetupChatCB() {
+  function chatModel() {
+    const state = { ...model, profile: { uid: "me" }, currentMeetupId: "m", syncErrors: { ...model.syncErrors } };
+    state.meetups = [{ id: "m", startTime: Date.now() + DAY, members: ["me", "anna"], answers: { me: "join" }, names: {} }];
+    return state;
+  }
+
+  test("a typed message is sent and the field is emptied", function typedCB() {
+    const state = chatModel();
+    state.setFeedText("  hej  ");
+    state.sendFeedPost();
+    expect(state.feedPostRequest).toEqual({ meetupId: "m", uid: "me", text: "hej" });
+    expect(state.feedText).toBe("");
+  });
+
+  test("a quick message keeps what is typed, and the same one twice is sent twice", function quickCB() {
+    const state = chatModel();
+    state.setFeedText("half written");
+    state.sendFeedPost("On my way");
+    const first = state.feedPostRequest;
+    state.sendFeedPost("On my way");
+    expect(state.feedPostRequest).not.toBe(first);
+    expect(state.feedText).toBe("half written");
+  });
+
+  test("nothing is sent when the text is empty or the chat is closed", function notSentCB() {
+    const state = chatModel();
+    state.sendFeedPost();
+    state.sendFeedPost("   ");
+    expect(state.feedPostRequest).toBe(null);
+    state.meetups = [{ ...state.meetups[0], startTime: Date.now() - 2 * DAY }];
+    state.sendFeedPost("late");
+    expect(state.feedPostRequest).toBe(null);
+  });
+
+  test("a failed message comes back to the field, and changing meetup clears it", function failedCB() {
+    const state = chatModel();
+    state.sendFeedPost("hej");
+    state.feedPostFailed(state.feedPostRequest);
+    expect(state.feedText).toBe("hej");
+    expect(state.feedSendError).toContain("Could not send");
+    state.setCurrentMeetupId("other");
+    expect(state.feedText).toBe("");
+    expect(state.feedSendError).toBe(null);
+  });
+
+  test("the text is cut at the limit and logging out clears the chat", function resetCB() {
+    const state = chatModel();
+    state.setFeedText("a".repeat(300));
+    expect(state.feedText).toHaveLength(280);
+    state.setMeetupFeed([{ id: "p" }], true);
+    state.resetUserData();
+    expect(state.meetupFeed).toEqual([]);
+    expect(state.meetupFeedLoaded).toBe(false);
+    expect(state.feedText).toBe("");
+  });
 });

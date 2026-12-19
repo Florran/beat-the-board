@@ -713,3 +713,18 @@ a.btn {
   font-weight: 800;
   line-height: 1.25;
 }
+
+/* Meetup chat */
+.feedList {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.feedItem p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.feedQuick {
+  flex-wrap: wrap;
+}
