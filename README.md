@@ -34,7 +34,7 @@ We started with a clickable prototype and tested it with someone from our target
 
 ## What's next
 
-The big one is Firebase: logging in and saving data, so every user has their own meetups and nothing disappears when you reload. Right now everything comes from `src/mockData.js`.
+Firebase is in place: you log in and your data is saved, so every user has their own meetups and nothing disappears when you reload.
 
 After that we want to add:
 
@@ -52,8 +52,7 @@ We use Model-View-Presenter with MobX. All the state lives in the model, the vie
 src/
 ├── index.jsx               starts the app
 ├── BtbModel.js             the model: all the app's state and the methods that change it
-├── mobxReactiveModel.js    makes the model reactive and loads the mock data
-├── mockData.js             fake users, meetups and friends until we have Firebase
+├── mobxReactiveModel.js    makes the model reactive and connects it to Firebase and SL
 ├── slService.js            talks to SL's Journey Planner
 ├── resolvePromise.js       keeps track of a promise and its result (from the labs)
 ├── reputation.js           calculates rep from meetups
