@@ -4,6 +4,7 @@ import { distanceInMeters } from "./utilities";
 
 const MEETUPS = "meetups";
 const LIVE = "live"; // meetups/{meetupId}/live/{uid}, one document per member on the way
+const SHARE_ERROR = "Could not update shared location. Your last position may still be visible. Please retry.";
 
 // Members on the way to a meetup share where they are and when SL says they arrive.
 // A listener keeps the open meetup's positions live, and a reaction writes my own.
@@ -15,7 +16,12 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
     function errorACB(error) {
         console.error("Live location in Firestore failed:", error);
-        model.setMeetupSyncError("Could not update shared location. Your last position may still be visible. Please retry.");
+        model.setMeetupSyncError(SHARE_ERROR);
+    }
+
+    function listenErrorACB(error) {
+        console.error("Could not read live positions from Firestore:", error);
+        model.setMeetupSyncError("Live positions are disconnected. Reload to reconnect.");
     }
 
     function openMeetupACB() {
@@ -27,7 +33,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         unsubscribe = null;
         model.setMeetupLive([]);
         if (!meetupId) return;
-        unsubscribe = onSnapshot(collection(db, MEETUPS, meetupId, LIVE), liveACB, errorACB);
+        unsubscribe = onSnapshot(collection(db, MEETUPS, meetupId, LIVE), liveACB, listenErrorACB);
     }
 
     function liveACB(snapshot) {
@@ -48,11 +54,25 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         queue.catch(errorACB);
     }
 
-    async function clearShared() {
-        if (!shared) return;
-        await deleteDoc(doc(db, MEETUPS, shared.meetupId, LIVE, shared.uid));
+    function userACB() {
+        return model.user ? model.user.uid : null;
+    }
+
+    // A write that is still waiting for the network belongs to the old user and must not hold up the next one
+    function userChangedACB() {
+        queue = Promise.resolve();
         shared = null;
         written = null;
+    }
+
+    async function clearShared() {
+        if (!shared) return;
+        const removed = shared;
+        await deleteDoc(doc(db, MEETUPS, removed.meetupId, LIVE, removed.uid));
+        if (shared !== removed) return; // someone else logged in meanwhile
+        shared = null;
+        written = null;
+        model.clearMeetupSyncError(SHARE_ERROR);
     }
 
     async function logoutCleanupACB() {
@@ -78,16 +98,20 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (!moved && !old && written.eta === eta) return;
 
         const nextWritten = { coord: model.myLocation, eta: eta, at: Date.now() };
-        shared = { meetupId: meetupId, uid: model.user.uid };
+        const target = { meetupId: meetupId, uid: model.user.uid };
+        shared = target;
         await setDoc(doc(db, MEETUPS, meetupId, LIVE, model.user.uid), {
             coord: model.myLocation,
             eta: eta,
             updatedAt: Date.now(),
         });
+        if (shared !== target) return; // someone else logged in meanwhile
         written = nextWritten;
+        model.clearMeetupSyncError(SHARE_ERROR);
     }
 
     registerLogoutCleanup(logoutCleanupACB);
+    watchFunction(userACB, userChangedACB);
     watchFunction(openMeetupACB, openMeetupChangedACB);
     watchFunction(myLiveACB, myLiveChangedACB);
 }

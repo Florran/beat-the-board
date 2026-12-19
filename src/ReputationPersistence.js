@@ -2,6 +2,8 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { db, PROFILES } from "./firestoreModel";
 import { totalReputation } from "./reputation";
 
+const SAVE_ERROR = "Could not publish your reputation. Friends may see an older value.";
+
 export function connectReputationToPersistence(model, watchFunction) {
   const listeners = new Map();
   let owner = null;
@@ -26,10 +28,13 @@ export function connectReputationToPersistence(model, watchFunction) {
       console.error("Could not publish reputation:", error);
       if (lastSaved === value) lastSaved = null; // try again next time
       if (model.user?.uid !== uid) return; // someone else has logged in since
-      model.setMeetupSyncError("Could not publish your reputation. Friends may see an older value.");
+      model.setMeetupSyncError(SAVE_ERROR);
+    }
+    function savedACB() {
+      model.clearMeetupSyncError(SAVE_ERROR);
     }
 
-    setDoc(doc(db, PROFILES, uid), { rep }, { merge: true }).catch(saveErrorACB);
+    setDoc(doc(db, PROFILES, uid), { rep }, { merge: true }).then(savedACB).catch(saveErrorACB);
   }
 
   // friends and people who sent me a request, their reputation is read live

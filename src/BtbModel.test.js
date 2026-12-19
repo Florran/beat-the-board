@@ -77,3 +77,53 @@ test("the draft follows the clock until a time is chosen", function draftTimeCB(
   state.refreshNewMeetupDate();
   expect(state.newMeetup.time).toBe("03:07");
 });
+
+test("a new answer from SL updates my ETA, and a missing trip shows an error", function refreshCB() {
+  function makeTrip(name, arrival) {
+    const stop = { name: "T-Centralen", plannedTime: "10:00" };
+    return { arrival: arrival, delay: 4, legs: [{ kind: "ride", name: name, from: stop, to: stop }] };
+  }
+  const meetup = { id: "m", liveEnabled: true, startTime: 5000, answers: { me: "join" }, delays: {}, progress: {} };
+  const state = {
+    ...model,
+    now: 2000,
+    profile: { uid: "me" },
+    meetups: [meetup],
+    liveTrip: { meetupId: "m", uid: "me", trip: makeTrip("17", "2026-01-01T10:20:00Z") },
+    liveTripPromiseState: { data: [makeTrip("18", "2026-01-01T10:30:00Z"), makeTrip("17", "2026-01-01T10:24:00Z")] },
+  };
+  state.updateLiveEta();
+  expect(state.meetups[0].progress.me.eta).toBe(Date.parse("2026-01-01T10:24:00Z"));
+  expect(state.meetups[0].delays.me).toBe(4);
+  expect(state.liveEtaError).toBeNull();
+
+  state.liveTripPromiseState = { data: [makeTrip("18", "2026-01-01T10:30:00Z")] };
+  state.updateLiveEta();
+  expect(state.liveEtaError).toContain("Could not refresh");
+});
+
+test("only the same error is cleared when something works again", function clearErrorCB() {
+  const state = { ...model, meetupSyncError: "disconnected" };
+  state.clearMeetupSyncError("could not save");
+  expect(state.meetupSyncError).toBe("disconnected");
+  state.clearMeetupSyncError("disconnected");
+  expect(state.meetupSyncError).toBeNull();
+});
+
+test("checking in ends the trip, so nothing more is shared", function checkInEndsTripCB() {
+  const meetup = { id: "m", liveEnabled: true, startTime: 1000, answers: { me: "join" }, delays: {}, progress: {} };
+  const state = {
+    ...model,
+    now: 2000,
+    profile: { uid: "me" },
+    meetups: [meetup],
+    startedTripMeetupId: "m",
+    liveTrip: { meetupId: "m", uid: "me" },
+    liveEtaError: "Could not refresh",
+  };
+  state.checkIn("m");
+  expect(state.meetups[0].progress.me.arrivedAt).toBeTypeOf("number");
+  expect(state.startedTripMeetupId).toBeNull();
+  expect(state.liveTrip).toBeNull();
+  expect(state.liveEtaError).toBeNull();
+});

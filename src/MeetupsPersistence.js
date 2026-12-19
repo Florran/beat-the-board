@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, o
 import { db } from "./firestoreModel";
 
 const MEETUPS = "meetups";
+const SAVE_ERROR = "Could not save your meetup update. Check your connection and that your clock is right, then reload and try again.";
 
 export function connectMeetupsToPersistence(model, watchFunction) {
     let unsubscribe = null;
@@ -9,7 +10,11 @@ export function connectMeetupsToPersistence(model, watchFunction) {
 
     function saveErrorACB(error) {
         console.error("Could not save meetup to Firestore:", error);
-        model.setMeetupSyncError("Could not save your meetup update. Reload to restore saved data before trying again.");
+        model.setMeetupSyncError(SAVE_ERROR);
+    }
+
+    function savedACB() {
+        model.clearMeetupSyncError(SAVE_ERROR);
     }
 
     function listenErrorACB(error) {
@@ -58,7 +63,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const meetupRef = doc(db, MEETUPS, meetup.id);
 
             if (!remote) {
-                setDoc(meetupRef, meetup).catch(saveErrorACB);
+                setDoc(meetupRef, meetup).then(savedACB).catch(saveErrorACB);
                 return;
             }
 
@@ -79,7 +84,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const newReports = meetup.reports.filter(isMyNewReportCB);
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 
-            if (Object.keys(changes).length > 0) updateDoc(meetupRef, changes).catch(saveErrorACB);
+            if (Object.keys(changes).length > 0) updateDoc(meetupRef, changes).then(savedACB).catch(saveErrorACB);
         }
 
         model.meetups.forEach(syncMeetupCB);

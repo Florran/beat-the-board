@@ -1,5 +1,5 @@
 import { MeetupLiveView } from "../views/MeetupLiveView";
-import { meetupPhase, participantStatus } from "../LiveMeetupModel";
+import { meetupPhase, participantStatus, canCheckIn, canFinish } from "../LiveMeetupModel";
 import { observer } from "mobx-react-lite";
 import { MeetupResultsView } from "../views/MeetupResultsView";
 import { MapView } from "../views/MapView";
@@ -9,9 +9,6 @@ import { MeetupGoingView } from "../views/MeetupGoingView";
 
 const Meetup = observer(
   function MeetupRenderer(props) {
-
-
-
     function isCurrentMeetupCB(meetup) {
       return meetup.id === props.model.currentMeetupId;
     }
@@ -56,7 +53,8 @@ const Meetup = observer(
       }
       function withNameCB(entry) {
         const username = entry.uid === me ? "You" : meetup.names[entry.uid];
-        return { ...entry, username: username, late: minutesLate(entry.eta, meetup.startTime) };
+        const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
+        return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
       }
       function coordCB(entry) {
         return entry.coord;
@@ -80,19 +78,20 @@ const Meetup = observer(
             <MeetupLiveView
               phase={phase}
               people={meetup.members.filter(isGoingCB).map(personCB)}
-              canCheckIn={isGoingCB(me) && !meetup.progress?.[me]?.arrivedAt}
-              canFinish={meetup.host === me && phase === "live"}
+              canCheckIn={canCheckIn(meetup, me, props.model.now)}
+              waitingToCheckIn={phase === "planned" && isGoingCB(me) && !meetup.progress?.[me]?.arrivedAt}
+              canFinish={canFinish(meetup, me, props.model.now)}
+              waitingToFinish={phase === "live" && meetup.host === me}
               onCheckIn={checkInACB}
               onFinish={finishACB}
               error={props.model.meetupSyncError || props.model.liveEtaError}
             />
           ) : (
-            <MeetupGoingView meetup={meetup} me={me} live={live} />
+            <MeetupGoingView meetup={meetup} me={me} />
           )}
         </div>
       );
     }
-
 
     function isMyReportCB(report) {
       return report.from === me;

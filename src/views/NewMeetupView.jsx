@@ -116,12 +116,12 @@ export function NewMeetupView(props) {
           <span className="t2">Grace period (minutes)</span>
           <input className="input" type="number" min="0" max="60" step="1" aria-describedby="graceHint" value={props.graceMinutes} onChange={graceInputACB} />
         </label>
-        <div id="graceHint" className="sub">Check in within this many minutes after the start to count as on time. Enter a whole number from 0 to 60.</div>
+        <div id="graceHint" className="sub">Check in within this many minutes after the start to count as on time, no check-in counts as late. Enter a whole number from 0 to 60.</div>
         {props.repOn && (
           <label className="between">
             <span className="col">
               <span className="t2">Excuse SL delays</span>
-              <span className="sub">When enabled, a recorded SL delay means a late arrival gets 0 rep instead of −1.</span>
+              <span className="sub">Being late by no more than the SL delay gives 0 rep instead of −1.</span>
             </span>
             <input type="checkbox" role="switch" className="toggle" checked={props.slExcuse} onChange={slExcuseInputACB} />
           </label>

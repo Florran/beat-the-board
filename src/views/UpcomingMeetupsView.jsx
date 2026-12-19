@@ -10,8 +10,13 @@ export function UpcomingMeetupsView(props) {
   }
 
   function meetupCardCB(meetup) {
+    function cardClickACB() {
+      props.onMeetupSelect(meetup.id);
+      window.location.hash = "#/meetup";
+    }
+
     return (
-      <div key={meetup.id} className="card">
+      <div key={meetup.id} className="card" onClick={cardClickACB}>
         <div className="t2"><MeetupIconView icon={meetup.icon} /> {meetup.title} @ {meetup.place}</div>
         <div className="sub">{formatDayTime(meetup.startTime)}</div>
       </div>

@@ -49,6 +49,8 @@ const NewMeetup = observer(
     const draft = props.model.newMeetup;
     // model.now re-renders the form as time passes, Date.now() is exact between its ticks
     const now = Math.max(props.model.now, Date.now());
+    // the form opens with the current time, so the hint waits until the time is what is missing
+    const askForTime = draft.timeChosen || (draft.title.trim() !== "" && draft.place.trim() !== "");
 
     return (
       <NewMeetupView
@@ -65,7 +67,7 @@ const NewMeetup = observer(
         repOn={draft.repOn}
         invited={draft.invited}
         friends={props.model.friends}
-        needsLaterStart={!(meetupStartTime(draft.date, draft.time) > now)}
+        needsLaterStart={askForTime && !(meetupStartTime(draft.date, draft.time) > now)}
         canCreate={isValidMeetupDraft(draft, now)}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}

@@ -22,9 +22,12 @@ export function lineColor(line) {
   return MODE_COLORS[line.mode] || "gray";
 }
 
-// Meetups I am a member of but have not answered yet
-export function pendingInvites(meetups, me) {
-  return meetups.filter(m => !m.answers[me]);
+// Meetups I am invited to but have not answered, until they start
+export function pendingInvites(meetups, now, me) {
+  function isOpenInviteCB(meetup) {
+    return !meetup.answers[me] && meetup.startTime > now && !meetup.finishedAt;
+  }
+  return meetups.filter(isOpenInviteCB);
 }
 
 export function pastMeetups(meetups, now, me) {
@@ -57,8 +60,13 @@ export function upcomingMeetups(meetups, now, me) {
   return meetups.filter(isUpcomingJoinedCB).sort(byStartCB);
 }
 
+// The one to travel to next. After checking in that is the following meetup, even if the first one isn't finished
 export function nextMeetup(meetups, now, me) {
-  return upcomingMeetups(meetups, now, me)[0];
+  function isNotThereYetCB(meetup) {
+    return !meetup.progress?.[me]?.arrivedAt;
+  }
+  const upcoming = upcomingMeetups(meetups, now, me);
+  return upcoming.find(isNotThereYetCB) || upcoming[0];
 }
 
 // members that answered join
