@@ -258,13 +258,17 @@ export function makeJoinCode() {
 }
 
 // the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
-export function mapBounds(meetup, trip, start) {
+export function mapBounds(meetup, trip, start, people = []) {
   function legPathCB(leg) {
     return leg.path;
   }
+  function coordCB(person) {
+    return person.coord;
+  }
 
-  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB)];
-  return start ? [meetup.coord, start] : [meetup.coord];
+  const peopleCoords = people.map(coordCB);
+  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB), ...peopleCoords];
+  return start ? [meetup.coord, start, ...peopleCoords] : [meetup.coord, ...peopleCoords];
 }
 
 // A position rounded to about 100 m, so small GPS movements don't count as a new place
@@ -288,7 +292,20 @@ export function distanceInMeters(a, b) {
 }
 
 // How many minutes after the start someone arrives, negative when early. null when there is no arrival time
-export function minutesLate(eta, startTime) {
+function minutesLate(eta, startTime) {
   if (!eta) return null;
   return Math.round((new Date(eta).getTime() - startTime) / 60000);
+}
+
+// Members who shared where they are in the last 10 minutes, older positions are left out
+export function sharedPositions(entries, meetup, me, now) {
+  function isFreshCB(entry) {
+    return now - entry.updatedAt < 10 * 60 * 1000;
+  }
+  function withNameCB(entry) {
+    const username = entry.uid === me ? "You" : meetup.names[entry.uid];
+    const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
+    return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
+  }
+  return entries.filter(isFreshCB).map(withNameCB);
 }

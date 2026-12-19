@@ -59,3 +59,19 @@ export function participantStatus(meetup, uid, now) {
   if (progress.delay > 0) return "Delayed";
   return "On the way";
 }
+
+// Everyone who joined, with their ETA and status
+export function participants(meetup, now) {
+  function isGoingCB(uid) {
+    return meetup.answers[uid] === "join";
+  }
+  function toParticipantCB(uid) {
+    return {
+      uid: uid,
+      name: meetup.names[uid],
+      progress: meetup.progress?.[uid],
+      status: participantStatus(meetup, uid, now),
+    };
+  }
+  return meetup.members.filter(isGoingCB).map(toParticipantCB);
+}

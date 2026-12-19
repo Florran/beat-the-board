@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { FriendProfileView } from "../views/FriendProfileView";
+import { NothingChosenView } from "../views/NothingChosenView";
 import { mutualFriends } from "../utilities";
 
 const FriendProfile = observer(
@@ -12,7 +13,7 @@ const FriendProfile = observer(
         const request = props.model.friendRequests.find(isCurrentUserCB);
         const user = friend || request;
 
-        if (!user) return <a href="#/you">No friend chosen. Back to You</a>;
+        if (!user) return <NothingChosenView page="friend" />;
 
         function acceptACB() {
             props.model.acceptRequest(user);

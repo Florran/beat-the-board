@@ -7,11 +7,14 @@ import { RouteHeaderView } from "../views/RouteHeaderView";
 import { RouteOptionsView } from "../views/RouteOptionsView";
 import { RouteTimelineView } from "../views/RouteTimelineView";
 import { SharingView } from "../views/SharingView";
+import { PageView } from "../views/PageView";
+import { NoTripView } from "../views/NoTripView";
+import { NothingChosenView } from "../views/NothingChosenView";
 
 const Route = observer(
   function RouteRenderer(props) {
     const meetup = nextMeetup(props.model.meetups, props.model.now, props.model.profile.uid);
-    if (!meetup) return <a href="#/">No upcoming meetup. Back to Home</a>;
+    if (!meetup) return <NothingChosenView page="route" />;
 
     const tripState = props.model.nextTripPromiseState;
     const trips = tripState.data;
@@ -39,7 +42,7 @@ const Route = observer(
 
     // the map is shown even without a trip, so you still see where you are and where you are going
     return (
-      <div className="col">
+      <PageView>
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={chosenIndex} onChoose={chooseTripACB} />}
         {meetup.coord && (
@@ -58,9 +61,9 @@ const Route = observer(
         )}
         {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} canStart={canStart} onStartTrip={startTripACB} />}
         {!trip && (trips
-          ? <div className="sub">SL found no trip to {meetup.place}</div>
+          ? <NoTripView place={meetup.place} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
-      </div>
+      </PageView>
     );
   }
 );

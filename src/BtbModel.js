@@ -28,7 +28,7 @@ export const model = {
   sentRequests: [],
   friendSearchText: "",
   addFriendMessage: null,
-  friendCodeCopied: false,
+  friendCodeCopied: null, // true when copied, false when the browser refused
   friendToRemove: null,
   currentFriendUid: null,
   friendToBlock: null,
@@ -104,7 +104,7 @@ export const model = {
     this.sentRequests = [];
     this.friendSearchText = "";
     this.addFriendMessage = null;
-    this.friendCodeCopied = false;
+    this.friendCodeCopied = null;
     this.friendToRemove = null;
     this.currentFriendUid = null;
     this.friendToBlock = null;

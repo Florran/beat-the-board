@@ -1,6 +1,6 @@
 import { describe, test, expect } from "vitest";
-import { meetupPhase, participantStatus, canCheckIn, canFinish } from "./LiveMeetupModel";
-import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup } from "./utilities";
+import { meetupPhase, participantStatus, participants, canCheckIn, canFinish } from "./LiveMeetupModel";
+import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
 
@@ -102,4 +102,19 @@ describe("time limits", function timeLimitsCB() {
     state.answerInvite("test", "join");
     expect(state.meetups[0].answers.me).toBeUndefined();
   });
+});
+
+test("only members who joined are listed as participants", function participantsCB() {
+  const invited = { ...meetup, members: ["me", "other"], names: { me: "Melvin", other: "Anna" } };
+  expect(participants(invited, 500)).toEqual([{ uid: "me", name: "Melvin", progress: undefined, status: "Not sharing ETA" }]);
+});
+
+test("positions older than 10 minutes are not shown", function oldPositionsCB() {
+  const minute = 60 * 1000;
+  const entries = [
+    { uid: "me", updatedAt: 10 * minute, eta: null },
+    { uid: "other", updatedAt: 11 * minute, eta: 5 * minute },
+  ];
+  const named = { startTime: 2 * minute, names: { other: "Anna" } };
+  expect(sharedPositions(entries, named, "me", 20 * minute)).toEqual([{ ...entries[1], username: "Anna", late: 3 }]);
 });
