@@ -655,6 +655,12 @@ export const model = {
     this.addFriendMessage = { type: "success", text: "Request sent to " + user.username };
   },
 
+  // Usernames are not unique, so a user picked from the suggestions is added by code
+  sendFriendRequestTo(user) {
+    this.setFriendSearchText(user.friendCode);
+    this.sendFriendRequest();
+  },
+
   setFriendCodeCopied(copied) {
     this.friendCodeCopied = copied;
   },

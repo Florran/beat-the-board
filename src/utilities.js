@@ -72,7 +72,7 @@ export function goingPeople(meetup) {
   return meetup.members.filter(hasJoinedCB).map(toPersonCB);
 }
 
-export function matchingUsers(users, text, excludedUids) {
+function matchingUsers(users, text, excludedUids) {
   const search = text.trim().replace("@", "").toLowerCase();
 
   function matchesCB(user) {
@@ -82,6 +82,16 @@ export function matchingUsers(users, text, excludedUids) {
   }
 
   return users.filter(matchesCB);
+}
+
+// At most 5 users to add, without those I already have a relation to
+export function friendSuggestions(users, text, friends, sentRequests, blockedUsers) {
+  function uidCB(user) {
+    return user.uid;
+  }
+
+  const excluded = [...friends, ...sentRequests, ...blockedUsers].map(uidCB);
+  return matchingUsers(users, text, excluded).slice(0, 5);
 }
 
 // Turns a timestamp into "YYYY-MM-DD" (local time), the format <input type="date"> uses
@@ -146,7 +156,7 @@ export function mutualFriends(user, myFriends) {
   return (user.friends || []).filter(isMutualCB);
 }
 
-export function sortFriends(friends, sortBy) {
+function sortFriends(friends, sortBy) {
   function byRepCB(a, b) {
     return (b.rep ?? -Infinity) - (a.rep ?? -Infinity);
   }
@@ -158,7 +168,7 @@ export function sortFriends(friends, sortBy) {
   return [...friends].sort(sortBy === "rep" ? byRepCB : byLastInteractionCB);
 }
 
-export function filterFriends(friends, text) {
+function filterFriends(friends, text) {
   const search = text.trim().toLowerCase();
 
   function matchesCB(friend) {
@@ -166,6 +176,19 @@ export function filterFriends(friends, text) {
   }
 
   return friends.filter(matchesCB);
+}
+
+// The friend list as shown on the You page. The leaderboard includes me and keeps
+// the real rank when searching, the recent list only shows friends
+export function visibleFriends(friends, me, sortBy, text) {
+  function withRankCB(friend, index) {
+    return { ...friend, rank: index + 1 };
+  }
+
+  if (sortBy === "rep") {
+    return filterFriends(sortFriends([...friends, me], "rep").map(withRankCB), text);
+  }
+  return filterFriends(sortFriends(friends, "recent"), text);
 }
 
 function changeCountCB(trip) {
