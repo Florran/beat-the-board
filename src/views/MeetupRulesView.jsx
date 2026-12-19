@@ -11,7 +11,7 @@ export function MeetupRulesView(props) {
       {props.meetup.repOn !== false && (
         <div>SL delays: {slText()}</div>
       )}
-      {props.meetup.repOn !== false && props.meetup.liveEnabled && <div>No check-in counts as late</div>}
+      {props.meetup.repOn !== false && props.meetup.liveEnabled && <div>No check-in counts as late, unless nobody checks in</div>}
     </div>
   );
 }

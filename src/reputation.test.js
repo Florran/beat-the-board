@@ -15,10 +15,12 @@ function makeMeetup(overrides) {
   return { startTime: NOW - DAY, answers: { [ME]: "join", Moa: "join" }, reports: [], delays: {}, ...overrides };
 }
 
-// A live meetup that started a day ago and was finished an hour later. arrivedAfter is in minutes, null for no check-in
+// A live meetup that started a day ago and was finished an hour later, where Moa checked in on time.
+// arrivedAfter is in minutes, null for no check-in
 function makeLiveMeetup(arrivedAfter, overrides) {
   const start = NOW - DAY;
-  const progress = arrivedAfter === null ? {} : { [ME]: { arrivedAt: start + arrivedAfter * MINUTE } };
+  const progress = { Moa: { arrivedAt: start } };
+  if (arrivedAfter !== null) progress[ME] = { arrivedAt: start + arrivedAfter * MINUTE };
   return makeMeetup({ liveEnabled: true, finishedAt: start + 60 * MINUTE, progress, ...overrides });
 }
 
@@ -131,6 +133,13 @@ describe("meetup rules", function meetupRulesCB() {
   test("no check-in counts as late", function noCheckInCB() {
     expect(reputationChange(makeLiveMeetup(null, {}), NOW, ME)).toBe(-1);
     expect(reputationChange(makeLiveMeetup(null, { finishedAt: undefined, delays: { [ME]: 8 } }), NOW, ME)).toBe(-1);
+  });
+
+  test("nobody loses rep when nobody checked in", function nobodyCheckedInCB() {
+    const onTheWay = { eta: NOW, updatedAt: NOW, arrivedAt: null };
+    expect(reputationChange(makeLiveMeetup(null, { progress: {} }), NOW, ME)).toBe(0);
+    expect(reputationChange(makeLiveMeetup(null, { progress: { [ME]: onTheWay } }), NOW, ME)).toBe(0);
+    expect(reputationChange(makeLiveMeetup(null, { progress: {}, finishedAt: undefined }), NOW, ME)).toBe(0);
   });
 
   test("finishing while my SL delay still excuses me gives 0", function finishedEarlyCB() {
