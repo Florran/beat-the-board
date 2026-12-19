@@ -1,3 +1,4 @@
+import { MeetupRulesView } from "./MeetupRulesView";
 import { MeetupIconView } from "./MeetupIconView";
 import { formatDayTime, formatTime, leaveText } from "../utilities";
 
@@ -17,7 +18,7 @@ export function MeetupPlannedView(props) {
         <div>
           <div className="t2">{props.meetup.place}</div>
           <div className="sub">hosted by {props.meetup.names[props.meetup.host]}</div>
-          {props.meetup.repOn === false && <div className="sub">Casual meetup, no rep</div>}
+          <MeetupRulesView meetup={props.meetup} />
           <div className="sub">Join code {props.meetup.id}</div>
         </div>
       </div>

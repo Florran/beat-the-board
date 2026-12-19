@@ -26,13 +26,22 @@ const Meetup = observer(
 
     const me = props.model.profile.uid;
 
-    // a meetup that hasn't started yet shows the plan, not the results
     const phase = meetupPhase(meetup, props.model.now);
-    function checkInACB() { props.model.checkIn(meetup.id); }
-    function finishACB() { props.model.finishMeetup(meetup.id); }
+
+    function checkInACB() {
+      props.model.checkIn(meetup.id);
+    }
+    function finishACB() {
+      props.model.finishMeetup(meetup.id);
+    }
+    function isGoingCB(uid) {
+      return meetup.answers[uid] === "join";
+    }
     function personCB(uid) {
       return { uid, name: meetup.names[uid], progress: meetup.progress?.[uid], status: participantStatus(meetup, uid, props.model.now) };
     }
+
+    // planned and live meetups show the plan, not the results
     if (phase !== "finished") {
       // only the next meetup has a trip from SL
       const next = nextMeetup(props.model.meetups, props.model.now, me);
@@ -67,15 +76,19 @@ const Meetup = observer(
               people={live}
             />
           )}
-          {meetup.liveEnabled ? <MeetupLiveView
-            phase={phase}
-            people={meetup.members.filter(uid => meetup.answers[uid] === "join").map(personCB)}
-            canCheckIn={meetup.answers[me] === "join" && !meetup.progress?.[me]?.arrivedAt}
-            canFinish={meetup.host === me && phase === "live"}
-            onCheckIn={checkInACB} onFinish={finishACB}
-            error={props.model.meetupSyncError || props.model.liveEtaError}
-          /> : <MeetupGoingView meetup={meetup} me={me} live={live} />}
-
+          {meetup.liveEnabled ? (
+            <MeetupLiveView
+              phase={phase}
+              people={meetup.members.filter(isGoingCB).map(personCB)}
+              canCheckIn={isGoingCB(me) && !meetup.progress?.[me]?.arrivedAt}
+              canFinish={meetup.host === me && phase === "live"}
+              onCheckIn={checkInACB}
+              onFinish={finishACB}
+              error={props.model.meetupSyncError || props.model.liveEtaError}
+            />
+          ) : (
+            <MeetupGoingView meetup={meetup} me={me} live={live} />
+          )}
         </div>
       );
     }

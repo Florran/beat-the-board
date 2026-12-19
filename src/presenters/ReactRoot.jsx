@@ -10,8 +10,6 @@ import { Route } from "./RoutePresenter";
 import { GoogleAuth } from "./GoogleAuthPresenter";
 import { SuspenseView } from "../views/SuspenseView";
 
-// TODO:
-// - change static divs to actual custom components when they are available
 function createRouter(model) {
   return createHashRouter([
     { path: "/", element: <Home model={model} /> },

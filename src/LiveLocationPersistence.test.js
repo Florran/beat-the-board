@@ -1,19 +1,35 @@
 import { test, expect, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ setDoc: vi.fn(), deleteDoc: vi.fn(), cleanup: null }));
-vi.mock("firebase/firestore", () => ({
-  doc: (...args) => args.slice(1).join("/"), collection: vi.fn(), onSnapshot: vi.fn(),
-  setDoc: mocks.setDoc, deleteDoc: mocks.deleteDoc,
-}));
-vi.mock("./firestoreModel", () => ({ db: {}, registerLogoutCleanup: fn => { mocks.cleanup = fn; } }));
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
+
+const mocks = vi.hoisted(() => ({ setDoc: vi.fn(), deleteDoc: vi.fn(), cleanup: null }));
+
+vi.mock("firebase/firestore", () => ({
+  doc: (db, ...path) => path.join("/"),
+  collection: vi.fn(),
+  onSnapshot: vi.fn(),
+  setDoc: mocks.setDoc,
+  deleteDoc: mocks.deleteDoc,
+}));
+
+vi.mock("./firestoreModel", () => ({
+  db: {},
+  registerLogoutCleanup: (cleanup) => { mocks.cleanup = cleanup; },
+}));
 
 async function setup() {
   vi.clearAllMocks();
   const model = {
-    user: { uid: "me" }, ready: true, currentMeetupId: null,
-    myLocation: [59, 18], now: Date.now(), sharing: "meetup",
-    sharingMeetupId() { return this.sharing; }, myEta() { return null; },
-    stopTrip() { this.sharing = null; }, setMeetupSyncError: vi.fn(), setMeetupLive: vi.fn(),
+    user: { uid: "me" },
+    ready: true,
+    currentMeetupId: null,
+    myLocation: [59, 18],
+    now: Date.now(),
+    sharing: "meetup",
+    sharingMeetupId() { return this.sharing; },
+    myEta() { return null; },
+    stopTrip() { this.sharing = null; },
+    setMeetupSyncError: vi.fn(),
+    setMeetupLive: vi.fn(),
   };
   const watchers = [];
   connectLiveLocationToPersistence(model, (read, changed) => watchers.push(changed));

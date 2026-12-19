@@ -1,13 +1,17 @@
-import { meetupPhase, journeyKey } from "./LiveMeetupModel";
+import { meetupPhase, journeyKey, canShareProgress } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
+  const now = new Date();
+  const time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
   return {
-    title: "", place: "", date: toDateInput(Date.now()), time: "18:00", invited: [],
+    title: "", place: "", date: toDateInput(now.getTime()), time: time, timeChosen: false, invited: [],
     coord: null, // set by choosing a place from the search or by tapping the map
+    graceMinutes: 0,
+    slExcuse: true,
     repOn: true, // false for casual meetups that don't change anyone's reputation
   };
 }
@@ -33,6 +37,8 @@ export const model = {
   friendSort: "recent",
   friendFilterText: "",
   meetups: [],
+  meetupsLoaded: false,
+  friendReputations: {},
   currentMeetupId: null,
   joinCodeText: "",
   joinCode: null, // the code the persistence should join, null when not joining
@@ -107,6 +113,8 @@ export const model = {
     this.friendSort = "recent";
     this.friendFilterText = "";
     this.meetups = [];
+    this.meetupsLoaded = false;
+    this.friendReputations = {};
     this.currentMeetupId = null;
     this.joinCodeText = "";
     this.joinCode = null;
@@ -246,10 +254,21 @@ export const model = {
   refreshNewMeetupDate() {
     const today = toDateInput(Date.now());
     if (this.newMeetup.date < today) this.setNewMeetupDate(today);
+    if (!this.newMeetup.timeChosen) {
+      this.newMeetup = { ...this.newMeetup, time: emptyMeetupDraft().time };
+    }
   },
 
   setNewMeetupTime(time) {
-    this.newMeetup = { ...this.newMeetup, time: time };
+    this.newMeetup = { ...this.newMeetup, time: time, timeChosen: true };
+  },
+
+  setNewMeetupGraceMinutes(value) {
+    this.newMeetup = { ...this.newMeetup, graceMinutes: value === "" ? "" : Number(value) };
+  },
+
+  setNewMeetupSlExcuse(enabled) {
+    this.newMeetup = { ...this.newMeetup, slExcuse: enabled };
   },
 
   setNewMeetupRepOn(repOn) {
@@ -308,6 +327,8 @@ export const model = {
       reports: [],
       delays: {}, // used by the SL delay feature
       repOn: draft.repOn,
+      graceMinutes: draft.graceMinutes,
+      slExcuse: draft.slExcuse,
     };
 
     this.meetups = [...this.meetups, meetup];
@@ -318,8 +339,18 @@ export const model = {
     this.profile = profile;
   },
 
-  setMeetups(meetups) {
+  setPersistedMeetups(meetups, loaded) {
+    this.meetupsLoaded = loaded;
     this.meetups = meetups;
+  },
+
+  setFriendReputation(uid, rep) {
+    this.friendReputations = { ...this.friendReputations, [uid]: rep };
+    function updateCB(user) {
+      return user.uid === uid ? { ...user, rep } : user;
+    }
+    this.friends = this.friends.map(updateCB);
+    this.friendRequests = this.friendRequests.map(updateCB);
   },
 
   // replaces the meetup with a changed copy instead of changing it
@@ -391,6 +422,8 @@ export const model = {
     const trips = this.nextTripPromiseState.data;
     const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
     if (!trips || trips.length === 0 || !next) return;
+    // the delay decides the SL excuse, so it is locked once I have checked in
+    if (next.progress?.[this.profile.uid]?.arrivedAt) return;
 
     const trip = trips[this.chosenTripIndex] || trips[0];
     this.recordDelay(next.id, this.profile.uid, trip.delay);
@@ -408,14 +441,14 @@ export const model = {
     resolvePromise(searchTrips(this.tripStart(), next.coord, next.startTime), this.nextTripPromiseState);
   },
 
-  // The meetup I share my position with: the one I started the trip to, until it starts
+  // The meetup I share my position with, until I stop, check in or the meetup finishes
   sharingMeetupId() {
     const meetup = this.findMeetup(this.startedTripMeetupId);
-    if (!meetup || meetupPhase(meetup, this.now) === "finished" || meetup.progress?.[this.profile?.uid]?.arrivedAt) return null;
+    if (!meetup || !canShareProgress(meetup, this.profile?.uid, this.now)) return null;
     return meetup.id;
   },
 
-  // When I arrive according to the SL trip I chose, null without a trip
+  // When I arrive according to the trip I chose, null without a recent ETA
   myEta() {
     const meetup = this.findMeetup(this.startedTripMeetupId);
     const progress = meetup?.progress?.[this.profile?.uid];
@@ -434,8 +467,9 @@ export const model = {
   startTrip(meetupId) {
     const meetup = this.findMeetup(meetupId);
     const trip = this.nextTripPromiseState.data?.[this.chosenTripIndex];
-    const next = nextMeetup(this.meetups, this.now, this.profile.uid);
-    if (!meetup?.liveEnabled || meetup.answers[this.profile.uid] !== "join" || next?.id !== meetupId || !trip || meetupPhase(meetup, this.now) === "finished") return;
+    const next = nextMeetup(this.meetups, this.now, this.profile.uid); // always one I joined that isn't finished
+    if (!meetup?.liveEnabled || next?.id !== meetupId || !trip) return;
+
     this.startedTripMeetupId = meetupId;
     this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), arriveBy: meetup.startTime };
     this.liveEtaError = null;
@@ -445,32 +479,43 @@ export const model = {
   shareTripProgress(trip) {
     const session = this.liveTrip;
     const meetup = session && this.findMeetup(session.meetupId);
-    if (!meetup || this.profile?.uid !== session.uid || meetupPhase(meetup, this.now) === "finished" || meetup.progress?.[session.uid]?.arrivedAt) return;
+    if (!meetup || this.profile?.uid !== session.uid || !canShareProgress(meetup, session.uid, this.now)) return;
+
     const eta = Date.parse(trip.arrival);
     if (!Number.isFinite(eta)) return;
+
+    const delay = trip.delay || 0;
+    const progress = { eta, delay, updatedAt: Date.now(), arrivedAt: null };
     this.updateMeetup(meetup.id, {
-      progress: { ...meetup.progress, [session.uid]: { eta, delay: trip.delay || 0, updatedAt: Date.now(), arrivedAt: null } },
-      delays: { ...meetup.delays, [session.uid]: trip.delay || 0 },
+      progress: { ...meetup.progress, [session.uid]: progress },
+      delays: { ...meetup.delays, [session.uid]: delay },
     });
   },
 
   refreshLiveEta() {
     const session = this.liveTrip;
     const meetup = session && this.findMeetup(session.meetupId);
-    if (!meetup || this.liveRefreshPending || meetupPhase(meetup, this.now) === "finished" || meetup.progress?.[session.uid]?.arrivedAt) return;
+    if (!meetup || this.liveRefreshPending || !canShareProgress(meetup, session.uid, this.now)) return;
+
     this.liveRefreshPending = true;
     const model = this;
-    searchTrips(session.from, meetup.coord, session.arriveBy).then(function refreshedACB(trips) {
+
+    function refreshedACB(trips) {
       model.finishLiveRefresh(session, trips, null);
-    }).catch(function refreshErrorACB(error) {
+    }
+    function refreshErrorACB(error) {
       model.finishLiveRefresh(session, null, error);
-    });
+    }
+    searchTrips(session.from, meetup.coord, session.arriveBy).then(refreshedACB).catch(refreshErrorACB);
   },
 
   finishLiveRefresh(session, trips, error) {
     if (this.liveTrip !== session) return;
     this.liveRefreshPending = false;
-    const trip = trips?.find(candidate => journeyKey(candidate) === journeyKey(session.trip));
+    function isChosenTripCB(trip) {
+      return journeyKey(trip) === journeyKey(session.trip);
+    }
+    const trip = trips?.find(isChosenTripCB);
     if (error || !trip) {
       this.liveEtaError = "Could not refresh your selected journey. Your last ETA is shown with its update time.";
       return;
@@ -483,8 +528,10 @@ export const model = {
     const meetup = this.findMeetup(meetupId);
     const uid = this.profile?.uid;
     if (!meetup?.liveEnabled || meetup.answers[uid] !== "join" || meetupPhase(meetup, this.now) === "finished") return;
+
     const now = Date.now();
-    this.updateMeetup(meetupId, { progress: { ...meetup.progress, [uid]: { eta: now, delay: meetup.delays[uid] || 0, updatedAt: now, arrivedAt: now } } });
+    const arrived = { eta: now, delay: meetup.delays[uid] || 0, updatedAt: now, arrivedAt: now };
+    this.updateMeetup(meetupId, { progress: { ...meetup.progress, [uid]: arrived } });
   },
 
   finishMeetup(meetupId) {
@@ -497,7 +544,6 @@ export const model = {
     this.meetupSyncError = message;
   },
 
-  // not in the mock/prototype but probably something we will need later
   stopTrip() {
     this.startedTripMeetupId = null;
     this.liveTrip = null;
@@ -507,7 +553,7 @@ export const model = {
   // Called when the next meetup changes, since the old choice belongs to another meetups trips
   resetRoute() {
     this.chosenTripIndex = 0;
-    this.startedTripMeetupId = null;
+    this.stopTrip();
   },
 
   setFriends(friends) {

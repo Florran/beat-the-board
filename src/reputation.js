@@ -1,13 +1,14 @@
 import { meetupPhase } from "./LiveMeetupModel";
+
 // reputationChange: how much one meetup changes a user's reputation.
+// Late means checked in after the grace period, or reported late without a check-in.
 //
 // Cases:
-// 1. Meetup hasn't happened yet              -> 0
+// 1. Meetup isn't finished yet               -> 0
 // 2. Rep is turned off for the meetup        -> 0
-// 3. Reported late, but SL was delayed       -> 0
-// 4. Reported late (or didn't show up)       -> -1
-// 5. Meetup is over, nobody reported them    -> +1
-
+// 3. Late, but excused by an SL delay        -> 0
+// 4. Late                                    -> -1
+// 5. On time                                 -> +1
 export function reputationChange(meetup, now, uid) {
   function validReportCB(report) {
     return report.about === uid;
@@ -23,11 +24,16 @@ export function reputationChange(meetup, now, uid) {
     return 0;
   }
 
-  if (myReports.length > 0 && meetup.delays[uid] > 0) {
+  const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
+  const late = Number.isFinite(arrivedAt)
+    ? arrivedAt > meetup.startTime + (meetup.graceMinutes || 0) * 60000
+    : myReports.length > 0;
+
+  if (late && meetup.slExcuse !== false && meetup.delays[uid] > 0) {
     return 0;
   }
 
-  if (myReports.length > 0) {
+  if (late) {
     return -1;
   }
 
@@ -48,7 +54,4 @@ export function totalReputation(meetups, now, uid) {
 
   const joined = meetups.filter(isJoinedCB);
   return joined.reduce(addReputationCB, 0);
-
-
-
 }

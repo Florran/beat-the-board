@@ -5,7 +5,7 @@ import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
 
 const COLLECTION = "btbUsers"; // private, only the owner can read it
-const PROFILES = "profiles"; // public, every signed in user can read it
+export const PROFILES = "profiles"; // public, every signed in user can read it
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
@@ -61,7 +61,7 @@ export function connectToPersistence(model, watchFunction) {
       usernameLower: model.profile.username.toLowerCase(), // queries are case sensitive
       friendCode: model.profile.friendCode,
       streak: model.profile.streak,
-    }).catch(saveErrorACB);
+    }, { merge: true }).catch(saveErrorACB);
   }
 
   function readErrorACB(error) {
@@ -158,8 +158,13 @@ export function connectToPersistence(model, watchFunction) {
   watchFunction(friendSearchTextACB, friendSearchChangedACB);
 }
 
+// the shared position has to be removed while the user still is signed in
 let logoutCleanup = async function noCleanupACB() {};
-export function registerLogoutCleanup(cleanup) { logoutCleanup = cleanup; }
+
+export function registerLogoutCleanup(cleanup) {
+  logoutCleanup = cleanup;
+}
+
 export async function logout() {
   await logoutCleanup();
   await signOut(auth);

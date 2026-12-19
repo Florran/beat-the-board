@@ -29,7 +29,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (!uid) return;
 
         const myMeetups = query(collection(db, MEETUPS), where("members", "array-contains", uid));
-        unsubscribe = onSnapshot(myMeetups, meetupsACB, listenErrorACB);
+        unsubscribe = onSnapshot(myMeetups, { includeMetadataChanges: true }, meetupsACB, listenErrorACB);
     }
 
     function meetupsACB(snapshot) {
@@ -38,7 +38,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         }
 
         remoteMeetups = snapshot.docs.map(toMeetupCB);
-        model.setMeetups(remoteMeetups);
+        model.setPersistedMeetups(remoteMeetups, !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
     }
 
     function meetupsChangedACB() {
@@ -71,8 +71,9 @@ export function connectMeetupsToPersistence(model, watchFunction) {
 
             // only my own fields, so two members answering at once don't overwrite each other
             const changes = {};
-            if (JSON.stringify(meetup.progress?.[me]) !== JSON.stringify(remote.progress?.[me]) && meetup.progress?.[me]) changes["progress." + me] = meetup.progress[me];
-            if (meetup.host === me && meetup.finishedAt && meetup.finishedAt !== remote.finishedAt) changes.finishedAt = meetup.finishedAt;
+            const myProgress = meetup.progress?.[me];
+            if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remote.progress?.[me])) changes["progress." + me] = myProgress;
+            if (meetup.host === me && meetup.finishedAt && !remote.finishedAt) changes.finishedAt = meetup.finishedAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
             if (meetup.delays[me] !== remote.delays[me]) changes["delays." + me] = meetup.delays[me];
             const newReports = meetup.reports.filter(isMyNewReportCB);

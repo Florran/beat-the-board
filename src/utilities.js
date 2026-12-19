@@ -1,4 +1,5 @@
 import { meetupPhase } from "./LiveMeetupModel";
+
 const METRO_COLORS = {
   "10": "blue",
   "11": "blue",
@@ -45,7 +46,7 @@ export function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-// All joined meetups that haven't happened yet, soonest first
+// Joined meetups that are planned or live, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
     return meetupPhase(meetup, now) !== "finished" && meetup.answers[me] === "join";
@@ -119,7 +120,9 @@ export function meetupStartTime(date, time) {
 // True if the "New meetup" draft has a title, a place and a start time in the future
 export function isValidMeetupDraft(draft, now) {
   const start = meetupStartTime(draft.date, draft.time);
-  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now;
+  const grace = draft.graceMinutes ?? 0;
+  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
+    && Number.isInteger(grace) && grace >= 0 && grace <= 60;
 }
 
 export function leaveText(departureIso, now) {
@@ -145,7 +148,7 @@ export function mutualFriends(user, myFriends) {
 
 export function sortFriends(friends, sortBy) {
   function byRepCB(a, b) {
-    return b.rep - a.rep;
+    return (b.rep ?? -Infinity) - (a.rep ?? -Infinity);
   }
 
   function byLastInteractionCB(a, b) {

@@ -1,10 +1,22 @@
+import { MeetupRulesView } from "./MeetupRulesView";
 import { MeetupIconView } from "./MeetupIconView";
-import { goingPeople } from "../utilities";
+import { goingPeople, formatTime } from "../utilities";
 
 export function MeetupResultsView(props) {
   function attendeeRowCB(person) {
     function lateClickACB() {
       props.onReportLate(person.uid);
+    }
+
+    // a check-in decides the result, so reports only matter for people without one
+    const arrivedAt = props.meetup.progress?.[person.uid]?.arrivedAt;
+    if (arrivedAt) {
+      return (
+        <div key={person.uid} className="between">
+          <div className="t2">{person.username}</div>
+          <span className="sub">Checked in {formatTime(arrivedAt)}</span>
+        </div>
+      );
     }
 
     return (
@@ -22,6 +34,7 @@ export function MeetupResultsView(props) {
       <a href="#/" className="sub">← Home</a>
       <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
       <div className="label">Results</div>
+      <MeetupRulesView meetup={props.meetup} />
       {props.error && <p role="alert">{props.error}</p>}
       <div className="card col">
         {goingPeople(props.meetup).map(attendeeRowCB)}

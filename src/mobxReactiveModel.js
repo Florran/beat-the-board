@@ -1,3 +1,4 @@
+import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
@@ -28,14 +29,11 @@ function tickACB() {
 setInterval(tickACB, 30 * 1000)
 
 
-// Makes the model available in the browser console as "myModel"
-// used only as debugging
-window.myModel = reactiveModel; // TODO: remove this before prod
-
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
 connectFriendsToPersistence(reactiveModel, reaction);
 connectMeetupsToPersistence(reactiveModel, reaction);
+connectReputationToPersistence(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
 
 // When SL answers with a new trip, save my delay on the next meetup
@@ -142,9 +140,6 @@ function homeStopTextChangedACB() {
   homeStopTimer = setTimeout(searchHomeStopsACB, 400);
 }
 reaction(homeStopSearchTextACB, homeStopTextChangedACB);
-
-// TODO: the trip (and the delay) is only fetched again when the next meetup changes.
-// It should also refresh every few minutes so the delay stays up to date.
 
 // When dark mode is switched, set the theme on the page so the CSS can change colors
 function darkModeACB() {

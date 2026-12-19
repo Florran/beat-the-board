@@ -24,6 +24,12 @@ export function NewMeetupView(props) {
   function timeInputACB(event) {
     props.onTimeChange(event.target.value);
   }
+  function graceInputACB(event) {
+    props.onGraceChange(event.target.value);
+  }
+  function slExcuseInputACB(event) {
+    props.onSlExcuseToggle(event.target.checked);
+  }
   function repInputACB(event) {
     props.onRepToggle(event.target.checked);
   }
@@ -60,7 +66,7 @@ export function NewMeetupView(props) {
       <label key={friend.uid} className="between">
         <span className="col">
           <span className="t2">{friend.username}</span>
-          <span className="sub">{friend.rep} rep</span>
+          <span className="sub">{friend.rep ?? "—"} rep</span>
         </span>
         <input type="checkbox" checked={props.invited.includes(friend.uid)} onChange={inviteToggleACB} />
       </label>
@@ -95,6 +101,7 @@ export function NewMeetupView(props) {
         <input className="input" type="date" min={props.today} value={props.date} onChange={dateInputACB} />
         <input className="input" type="time" value={props.time} onChange={timeInputACB} />
       </div>
+      {props.needsLaterStart && <div className="sub">Choose a start time later than now</div>}
 
       <label className="between card">
         <span className="col">
@@ -103,6 +110,23 @@ export function NewMeetupView(props) {
         </span>
         <input type="checkbox" role="switch" className="toggle" checked={props.repOn} onChange={repInputACB} />
       </label>
+
+      <div className="card col">
+        <label className="col">
+          <span className="t2">Grace period (minutes)</span>
+          <input className="input" type="number" min="0" max="60" step="1" aria-describedby="graceHint" value={props.graceMinutes} onChange={graceInputACB} />
+        </label>
+        <div id="graceHint" className="sub">Check in within this many minutes after the start to count as on time. Enter a whole number from 0 to 60.</div>
+        {props.repOn && (
+          <label className="between">
+            <span className="col">
+              <span className="t2">Excuse SL delays</span>
+              <span className="sub">When enabled, a recorded SL delay means a late arrival gets 0 rep instead of −1.</span>
+            </span>
+            <input type="checkbox" role="switch" className="toggle" checked={props.slExcuse} onChange={slExcuseInputACB} />
+          </label>
+        )}
+      </div>
 
       <div className="label">Invite</div>
       <div className="card col">

@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { nextMeetup, routeOptions, mapBounds, tripStartPoint, formatTime } from "../utilities";
+import { nextMeetup, routeOptions, mapBounds, tripStartPoint } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
@@ -50,7 +50,6 @@ const Route = observer(
         )}
         {props.model.sharingMeetupId() === meetup.id && (
           <SharingView
-            until={formatTime(meetup.startTime)}
             failed={!!props.model.myLocationError}
             onStop={stopSharingACB}
           />

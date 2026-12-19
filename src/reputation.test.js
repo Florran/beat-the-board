@@ -96,3 +96,22 @@ describe("totalReputation", function totalReputationTestsCB() {
     expect(totalReputation(meetups, NOW, ME)).toBe(0);
   });
 });
+
+describe("meetup rules", function meetupRulesCB() {
+  test("check-in at the grace boundary counts as on time despite a report", function boundaryCB() {
+    const meetup = makeMeetup({ graceMinutes: 5, progress: { [ME]: { arrivedAt: NOW - DAY + 300000 } }, reports: [report("Moa", ME)] });
+    expect(reputationChange(meetup, NOW, ME)).toBe(1);
+  });
+  test("check-in after the grace boundary is late without a report", function lateCheckInCB() {
+    const meetup = makeMeetup({ graceMinutes: 5, progress: { [ME]: { arrivedAt: NOW - DAY + 300001 } } });
+    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
+  });
+  test("SL excuse can be disabled", function disabledExcuseCB() {
+    const meetup = makeMeetup({ slExcuse: false, reports: [report("Moa", ME)], delays: { [ME]: 8 } });
+    expect(reputationChange(meetup, NOW, ME)).toBe(-1);
+  });
+  test("late check-in is excused by SL when enabled", function excusedCheckInCB() {
+    const meetup = makeMeetup({ slExcuse: true, progress: { [ME]: { arrivedAt: NOW - DAY + 600000 } }, delays: { [ME]: 8 } });
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
+  });
+});

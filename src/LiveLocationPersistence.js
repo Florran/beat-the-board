@@ -11,7 +11,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
     let unsubscribe = null;
     let shared = null;
     let written = null;
-    let queue = Promise.resolve();
+    let queue = Promise.resolve(); // one write at a time, so a late write can't bring back a removed position
 
     function errorACB(error) {
         console.error("Live location in Firestore failed:", error);
@@ -55,11 +55,11 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         written = null;
     }
 
-    registerLogoutCleanup(async function cleanupACB() {
+    async function logoutCleanupACB() {
         model.stopTrip();
         await queue.catch(errorACB);
         await clearShared();
-    });
+    }
 
     async function syncLiveACB() {
         const meetupId = model.user && model.ready ? model.sharingMeetupId() : null;
@@ -87,6 +87,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         written = nextWritten;
     }
 
+    registerLogoutCleanup(logoutCleanupACB);
     watchFunction(openMeetupACB, openMeetupChangedACB);
     watchFunction(myLiveACB, myLiveChangedACB);
 }
