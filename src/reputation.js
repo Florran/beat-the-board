@@ -4,9 +4,10 @@ import { meetupPhase, onTimeUntil, excusedUntil } from "./LiveMeetupModel";
 //
 // Cases:
 // 1. Not finished, rep is turned off, or nobody else joined  -> 0
-// 2. On time                                                 -> +1
-// 3. Late, but no more than the SL delay explains            -> 0
-// 4. Later than that, or never checked in                    -> -1
+// 2. Nobody checked in                                       -> 0
+// 3. On time                                                 -> +1
+// 4. Late, but no more than the SL delay explains            -> 0 (if SL delays are excused)
+// 5. Later than that, or not checked in when others did      -> -1
 // Older meetups have no check-in, there the reports decide who was late.
 export function reputationChange(meetup, now, uid) {
   function isReportedCB(report) {
@@ -14,6 +15,9 @@ export function reputationChange(meetup, now, uid) {
   }
   function otherJoinedCB(other) {
     return other !== uid && meetup.answers[other] === "join";
+  }
+  function hasArrivedCB(progress) {
+    return Boolean(progress.arrivedAt);
   }
 
   if (meetupPhase(meetup, now) !== "finished" || meetup.repOn === false) {
@@ -31,6 +35,11 @@ export function reputationChange(meetup, now, uid) {
   if (!meetup.liveEnabled) {
     if (!meetup.reports.some(isReportedCB)) return 1;
     return excused > onTime ? 0 : -1;
+  }
+
+  // everyone forgot the check-in, so nobody can tell who was late
+  if (!Object.values(meetup.progress || {}).some(hasArrivedCB)) {
+    return 0;
   }
 
   const arrivedAt = meetup.progress?.[uid]?.arrivedAt;

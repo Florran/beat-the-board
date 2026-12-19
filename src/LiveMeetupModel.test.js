@@ -36,7 +36,7 @@ describe("live meetups", function liveMeetupsCB() {
 test("check-in updates only the current participant and only the host can finish", function ownCheckInCB() {
   vi.useFakeTimers({ now: 2000 });
   const other = { eta: 3000, updatedAt: 1000, arrivedAt: null };
-  const state = { ...model, now: 2000, profile: { uid: "me" }, meetups: [{ ...meetup, id: "test", host: "other", progress: { other } }] };
+  const state = { ...model, now: 2000, profile: { uid: "me" }, meetups: [{ ...meetup, id: "test", host: "other", members: ["me", "other"], progress: { other } }] };
   state.checkIn("test");
   expect(state.meetups[0].progress.me.arrivedAt).toBeTypeOf("number");
   expect(state.meetups[0].progress.other).toEqual(other);
