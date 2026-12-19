@@ -1,5 +1,6 @@
 const MINUTE = 60 * 1000;
 const CHECK_IN_OPENS = 30 * MINUTE; // "I'm here" works from 30 minutes before the start
+const TRIP_OPENS = 2 * 60 * MINUTE; // a trip can be started from 2 hours before the start
 const AUTO_FINISH = 3 * 60 * MINUTE; // a meetup the host never finishes is over 3 hours after the start
 const MAX_EXCUSE = 60; // minutes, the same limit as in firestore.rules
 
@@ -49,6 +50,14 @@ export function canFinish(meetup, uid, now) {
 // True until the user checks in or the meetup finishes
 export function canShareProgress(meetup, uid, now) {
   return meetupPhase(meetup, now) !== "finished" && !hasArrived(meetup, uid);
+}
+
+export function isTooEarlyForTrip(meetup, now) {
+  return !!meetup.liveEnabled && now < meetup.startTime - TRIP_OPENS;
+}
+
+export function canStartTrip(meetup, uid, now) {
+  return !!meetup.liveEnabled && !isTooEarlyForTrip(meetup, now) && canShareProgress(meetup, uid, now);
 }
 
 // Identifies a journey, so the chosen one can be found again in a new SL answer

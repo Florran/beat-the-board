@@ -149,6 +149,31 @@ function applyThemeACB(darkMode) {
 }
 reaction(darkModeACB, applyThemeACB, { fireImmediately: true });
 
+// Copy my friend code when "Copy" is clicked
+function copyAttemptACB() {
+  return reactiveModel.copyAttempt;
+}
+function copyFriendCodeACB(attempt) {
+  // an answer that comes after a new click or on another page no longer matters
+  function showResult(copied) {
+    if (reactiveModel.copyAttempt === attempt && reactiveModel.currentPath === "/you") reactiveModel.setFriendCodeCopied(copied);
+  }
+  function copiedACB() {
+    showResult(true);
+  }
+  function copyFailedACB() {
+    showResult(false);
+  }
+
+  // the clipboard is missing on pages without https
+  if (!navigator.clipboard) {
+    copyFailedACB();
+    return;
+  }
+  navigator.clipboard.writeText(reactiveModel.profile.friendCode).then(copiedACB).catch(copyFailedACB);
+}
+reaction(copyAttemptACB, copyFriendCodeACB);
+
 // After logging out, the next login should start on Home and not on the page the last user was on
 function userACB() {
   return reactiveModel.user;

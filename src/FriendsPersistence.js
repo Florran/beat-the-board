@@ -1,6 +1,6 @@
 import { doc, setDoc, deleteDoc, collection, query, where, onSnapshot, writeBatch } from "firebase/firestore";
 import { db } from "./firestoreModel";
-import { isReadableUser } from "./remoteData";
+import { isReadableUser } from "./RemoteDataPersistence";
 
 const REQUESTS = "friendRequests";
 const FRIENDSHIPS = "friendships";

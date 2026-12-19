@@ -4,7 +4,6 @@ export function FriendRequestsView(props) {
     function requestCardCB(request) {
         function selectACB() {
             props.onSelect(request);
-            window.location.hash = "#/friend";
         }
 
         function acceptACB() {
@@ -17,7 +16,7 @@ export function FriendRequestsView(props) {
 
         return (
             <div key={request.uid} className="between">
-                <div className="row" onClick={selectACB}>
+                <a href="#/friend" className="row" onClick={selectACB}>
                     <div className="avatar">{request.username.slice(0, 2).toUpperCase()}</div>
                     <div>
                         <div className="t2">{request.username}</div>
@@ -26,7 +25,7 @@ export function FriendRequestsView(props) {
                             {request.mutual > 0 && " · " + request.mutual + (request.mutual === 1 ? " mutual friend" : " mutual friends")}
                         </div>
                     </div>
-                </div>
+                </a>
                 <div className="row">
                     <button className="pill sm on" onClick={acceptACB}>Accept</button>
                     <button className="pill sm" onClick={declineACB}><X size={14} /></button>

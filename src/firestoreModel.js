@@ -3,7 +3,7 @@ import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, get
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
-import { isReadableUser } from "./remoteData";
+import { isReadableUser } from "./RemoteDataPersistence";
 
 const COLLECTION = "btbUsers"; // private, only the owner can read it
 export const PROFILES = "profiles"; // public, every signed in user can read it
@@ -38,8 +38,8 @@ export function connectToPersistence(model, watchFunction) {
 
     // new users have no document, so use defaults
     const data = userSnapshot.data() || {};
-    const profile = profileSnapshot.data() || data.profile || makeProfile(model.user);
-    model.setProfile({ ...profile, uid: model.user.uid });
+    const profile = profileSnapshot.data() || data.profile;
+    model.setProfile({ ...makeProfile(model.user), ...profile, uid: model.user.uid });
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
     model.setHomeStop(data.homeStop || null);
@@ -47,7 +47,7 @@ export function connectToPersistence(model, watchFunction) {
     model.setReady(true); // last, so nothing is saved before everything is read
 
     // save new users right away so their friend code stays the same
-    if (!profileSnapshot.exists()) saveProfileACB();
+    if (!profileSnapshot.data()?.friendCode) saveProfileACB();
   }
 
   function profileACB() {

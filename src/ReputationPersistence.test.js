@@ -94,3 +94,13 @@ test("a late save error is not shown to the next user", async function lateError
   await new Promise(resolve => setTimeout(resolve));
   expect(state.syncErrors.reputation).toBeNull();
 });
+
+test("a late save does not clear the next user's error", async function lateSaveCB() {
+  const { state, watchers } = setup();
+  state.meetupsLoaded = true;
+  watchers[0].effect(watchers[0].read());
+  state.user = { uid: "other" };
+  state.setSyncError("reputation", "failed");
+  await new Promise(resolve => setTimeout(resolve));
+  expect(state.syncErrors.reputation).toBe("failed");
+});

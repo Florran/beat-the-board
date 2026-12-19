@@ -31,6 +31,7 @@ export function connectReputationToPersistence(model, watchFunction) {
       model.setSyncError("reputation", SAVE_ERROR);
     }
     function savedACB() {
+      if (model.user?.uid !== uid) return;
       model.clearSyncError("reputation");
     }
 

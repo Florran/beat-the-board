@@ -10,20 +10,7 @@ const You = observer(
         if (!props.model.profile) return null;
 
         function copyFriendCodeACB() {
-            // the clipboard is missing on pages without https
-            if (!navigator.clipboard) {
-                copyFailedACB();
-                return;
-            }
-            navigator.clipboard.writeText(props.model.profile.friendCode).then(copiedACB).catch(copyFailedACB);
-        }
-
-        function copiedACB() {
-            props.model.setFriendCodeCopied(true);
-        }
-
-        function copyFailedACB() {
-            props.model.setFriendCodeCopied(false);
+            props.model.copyFriendCode();
         }
 
         function toggleDarkModeACB() {

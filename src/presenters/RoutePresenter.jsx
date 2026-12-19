@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { canShareProgress, hasArrived } from "../LiveMeetupModel";
+import { canStartTrip, isTooEarlyForTrip, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, routeOptions, mapBounds, tripStartPoint } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
@@ -33,8 +33,8 @@ const Route = observer(
       props.model.stopTrip();
     }
     const trip = arrived ? null : props.model.chosenTrip();
-    const started = props.model.startedTripMeetupId === meetup.id;
-    const canStart = meetup.liveEnabled && !started && canShareProgress(meetup, props.model.profile.uid, props.model.now);
+    const started = !arrived && props.model.startedTripMeetupId === meetup.id;
+    const canStart = !started && canStartTrip(meetup, props.model.profile.uid, props.model.now);
     // a home stop saved before it had a coordinate shows where the trip starts instead
     const start = props.model.startCoord() || tripStartPoint(trip);
     const bounds = mapBounds(meetup, trip, start);
@@ -58,7 +58,7 @@ const Route = observer(
             onStop={stopSharingACB}
           />
         )}
-        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} canStart={canStart} onStartTrip={startTripACB} />}
+        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} canStart={canStart} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} onStartTrip={startTripACB} />}
         {!trip && (trips || arrived
           ? <NoTripView place={meetup.place} arrived={arrived} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}

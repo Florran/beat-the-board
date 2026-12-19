@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { meetupPhase, participantStatus, participants, canCheckIn, canFinish } from "./LiveMeetupModel";
+import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canStartTrip } from "./LiveMeetupModel";
 import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
@@ -67,6 +67,12 @@ describe("time limits", function timeLimitsCB() {
     expect(canCheckIn(makeMeetup({}), "me", START - 30 * MINUTE - 1)).toBe(false);
     expect(canCheckIn(makeMeetup({}), "me", START - 30 * MINUTE)).toBe(true);
     expect(canCheckIn(makeMeetup({ progress: { me: arrived } }), "me", START)).toBe(false);
+  });
+
+  test("a trip can be started from 2 hours before the start", function startTripCB() {
+    expect(canStartTrip(makeMeetup({}), "me", START - 120 * MINUTE - 1)).toBe(false);
+    expect(canStartTrip(makeMeetup({}), "me", START - 120 * MINUTE)).toBe(true);
+    expect(canStartTrip(makeMeetup({ progress: { me: arrived } }), "me", START)).toBe(false);
   });
 
   test("the host can finish after the grace period, or when everyone is here", function finishCB() {

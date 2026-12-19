@@ -1,7 +1,7 @@
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from "firebase/firestore";
 import { db, registerLogoutCleanup } from "./firestoreModel";
 import { distanceInMeters } from "./utilities";
-import { isCoord } from "./remoteData";
+import { isCoord } from "./RemoteDataPersistence";
 
 const MEETUPS = "meetups";
 const LIVE = "live"; // meetups/{meetupId}/live/{uid}, one document per member on the way
@@ -13,12 +13,8 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
     let unsubscribe = null;
     let shared = null;
     let written = null;
+    let session = {}; // replaced when the user changes, so old work can be recognized
     let queue = Promise.resolve(); // one write at a time, so a late write can't bring back a removed position
-
-    function errorACB(error) {
-        console.error("Live location in Firestore failed:", error);
-        model.setSyncError("positions", SHARE_ERROR);
-    }
 
     function listenErrorACB(error) {
         console.error("Could not read live positions from Firestore:", error);
@@ -55,8 +51,16 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
     }
 
     function myLiveChangedACB() {
-        queue = queue.catch(errorACB).then(syncLiveACB);
-        queue.catch(errorACB);
+        const mySession = session;
+
+        function syncCB() {
+            return syncLiveACB(mySession);
+        }
+        function syncErrorACB(error) {
+            console.error("Live location in Firestore failed:", error);
+            if (mySession === session) model.setSyncError("positions", SHARE_ERROR); // not for someone else who has logged in since
+        }
+        queue = queue.then(syncCB).catch(syncErrorACB);
     }
 
     function userACB() {
@@ -65,6 +69,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
     // A write that is still waiting for the network belongs to the old user and must not hold up the next one
     function userChangedACB() {
+        session = {};
         queue = Promise.resolve();
         shared = null;
         written = null;
@@ -82,17 +87,20 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
     async function logoutCleanupACB() {
         model.stopTrip();
-        await queue.catch(errorACB);
+        await queue;
         await clearShared();
     }
 
-    async function syncLiveACB() {
+    async function syncLiveACB(mySession) {
+        if (mySession !== session) return;
         const meetupId = model.user && model.ready ? model.sharingMeetupId() : null;
 
         // stopped sharing, or started a trip to another meetup
         if (shared && (shared.meetupId !== meetupId || shared.uid !== model.user?.uid || !model.myLocation)) {
             await clearShared();
         }
+        // a lot can change while waiting, then a newer sync is already in the queue
+        if (mySession !== session || meetupId !== model.sharingMeetupId()) return;
         if (!meetupId || !model.myLocation) return;
 
         // written when I have moved 100 m, when SL changes my arrival, and at least every 2 minutes

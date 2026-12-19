@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { myLocationText, myPlaceText } from "../utilities";
 import { HomeStopView } from "../views/HomeStopView";
 import { MyLocationView } from "../views/MyLocationView";
 
@@ -21,21 +22,22 @@ const TripStart = observer(
             props.model.retryMyLocation();
         }
 
+        const { useMyLocation, myLocation, myLocationError, homeStop } = props.model;
+
         return (
             <>
                 <HomeStopView
-                    stop={props.model.homeStop}
+                    stop={homeStop}
                     text={props.model.homeStopSearchText}
                     stops={props.model.homeStopSearchPromiseState.data}
                     onTextChange={homeStopTextACB}
                     onPick={pickHomeStopACB}
                 />
                 <MyLocationView
-                    on={props.model.useMyLocation}
-                    hasHomeStop={!!props.model.homeStop}
-                    location={props.model.myLocation}
-                    placeName={props.model.myPlacePromiseState.data}
-                    failed={!!props.model.myLocationError}
+                    on={useMyLocation}
+                    status={myLocationText(useMyLocation, !!myLocationError, myLocation, homeStop)}
+                    place={useMyLocation ? myPlaceText(myLocation, props.model.myPlacePromiseState.data) : null}
+                    failed={useMyLocation && !!myLocationError}
                     onRetry={retryMyLocationACB}
                     onToggle={useMyLocationACB}
                 />

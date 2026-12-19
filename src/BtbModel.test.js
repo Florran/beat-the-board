@@ -63,6 +63,7 @@ test("the saved SL delay is at most an hour and locked after the check-in or the
     now: START - 60000,
     profile: { uid: "me" },
     meetups: [meetup],
+    plannedMeetupId: "m",
     nextTripPromiseState: { data: [{ delay: 0 }] },
   };
   state.checkIn("m");
@@ -178,4 +179,26 @@ test("checking in ends the trip, so nothing more is shared", function checkInEnd
   expect(state.startedTripMeetupId).toBeNull();
   expect(state.liveTrip).toBeNull();
   expect(state.liveEtaError).toBeNull();
+});
+
+test("a late answer from SL does not give its delay to the following meetup", function followingMeetupCB() {
+  vi.useFakeTimers({ now: START });
+  const following = { id: "next", liveEnabled: true, startTime: START + 60000, answers: { me: "join" }, delays: {}, progress: {} };
+  const state = {
+    ...model, profile: { uid: "me" }, meetups: [following], plannedMeetupId: "first", nextTripPromiseState: { data: [{ delay: 17 }] },
+  };
+  state.saveNextTripDelay();
+  expect(state.meetups[0].delays.me).toBeUndefined();
+});
+
+test("the check-in sends an SL delay that could not be saved again", function delayAgainCB() {
+  vi.useFakeTimers({ now: START });
+  const meetup = { id: "m", liveEnabled: true, startTime: START + 60000, answers: { me: "join" }, delays: {}, progress: {} };
+  const state = {
+    ...model, profile: { uid: "me" }, meetups: [meetup], plannedMeetupId: "m", nextTripPromiseState: { data: [{ delay: 15 }] },
+  };
+  state.saveNextTripDelay();
+  state.meetups = [meetup]; // Firestore rejected the save
+  state.checkIn("m");
+  expect(state.meetups[0].delays.me).toBe(15);
 });

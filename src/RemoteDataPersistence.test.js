@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { isCoord, isReadableUser, isReadableMeetup, repairedMeetup } from "./remoteData";
+import { isCoord, isReadableUser, isReadableMeetup, repairedMeetup } from "./RemoteDataPersistence";
 
 const meetup = {
   title: "Fika", place: "KTH", host: "a", startTime: 1000, members: ["a", "b"],

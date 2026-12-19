@@ -22,12 +22,31 @@ test("the recent list only shows friends, latest first", function recentCB() {
   expect(visibleFriends(friends, me, "recent", "ann").map(uidCB)).toEqual(["a"]);
 });
 
-test("a picked suggestion is added by code when usernames are the same", function suggestionCB() {
+test("a picked suggestion gets the request, also when someone has copied the code", function suggestionCB() {
   const users = [
     { uid: "x", username: "Sam", friendCode: "SA-1111" },
-    { uid: "y", username: "Sam", friendCode: "SA-2222" },
+    { uid: "y", username: "Sam", friendCode: "SA-1111" },
   ];
   const state = { ...model, profile: { uid: "me", friendCode: "ME-1" }, foundUsers: users };
   state.sendFriendRequestTo(users[1]);
   expect(state.sentRequests.map(uidCB)).toEqual(["y"]);
+
+  state.setFriendSearchText("SA-1111");
+  state.sendFriendRequest();
+  expect(state.sentRequests).toHaveLength(1);
+  expect(state.addFriendMessage.text).toContain("Several users match");
+});
+
+test("a found user without a friend code can be added by name", function noCodeCB() {
+  const state = { ...model, profile: { uid: "me", friendCode: "ME-1" }, foundUsers: [{ uid: "x", username: "Sam" }], friendSearchText: "sam" };
+  state.sendFriendRequest();
+  expect(state.sentRequests.map(uidCB)).toEqual(["x"]);
+});
+
+test("a name that is someone else's code is not sent to the wrong user", function nameAsCodeCB() {
+  const foundUsers = [{ uid: "x", username: "Sam", friendCode: "SA-1" }, { uid: "y", username: "Eve", friendCode: "SAM" }];
+  const state = { ...model, profile: { uid: "me" }, foundUsers, friendSearchText: "sam" };
+  state.sendFriendRequest();
+  expect(state.sentRequests).toEqual([]);
+  expect(state.addFriendMessage.text).toContain("Several users match");
 });

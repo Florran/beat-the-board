@@ -1,4 +1,3 @@
-// Avatar and name of someone going to a meetup, children are shown below the name
 export function AttendeeView(props) {
   return (
     <div className="row">

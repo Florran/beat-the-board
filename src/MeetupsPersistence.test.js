@@ -12,7 +12,7 @@ vi.mock("firebase/firestore", () => ({
 }));
 
 const meetup = {
-  id: "m", title: "Fika", place: "KTH", startTime: 1, host: "other", members: ["me"], names: {},
+  id: "m", title: "Fika", place: "KTH", startTime: Date.now(), liveEnabled: true, host: "other", members: ["me"], names: {},
   answers: { me: "join" }, delays: {}, progress: {}, reports: [],
 };
 
@@ -30,9 +30,9 @@ function setup() {
   state.setReady(true);
 
   // what Firestore sends, also after it has rejected a write
-  function remoteACB() {
+  function remoteACB(changes) {
     const gotMeetupsACB = mocks.onSnapshot.mock.calls[0][2];
-    gotMeetupsACB({ docs: [{ id: "m", data: () => meetup }], metadata: {} });
+    gotMeetupsACB({ docs: [{ id: "m", data: () => ({ ...meetup, ...changes }) }], metadata: {} });
   }
   async function saveACB(changes) {
     remoteACB();
@@ -78,5 +78,23 @@ test("a save that fails after logout is not shown to the next user", async funct
   state.setReady(true);
   reject(new Error("denied"));
   await new Promise(resolve => setTimeout(resolve));
+  expect(state.syncErrors.meetups).toBeNull();
+});
+
+test("a check-in also clears an earlier ETA that could not be saved", async function checkInAfterEtaCB() {
+  const { state, save } = setup();
+  mocks.updateDoc.mockRejectedValueOnce(new Error("denied"));
+  await save({ progress: { me: { eta: 5, arrivedAt: null } }, delays: { me: 3 } });
+  expect(state.syncErrors.meetups).toContain("Could not save");
+  await save({ progress: { me: { arrivedAt: 1 } } });
+  expect(state.syncErrors.meetups).toBeNull();
+});
+
+test("a failed ETA no longer matters when the host has finished", async function finishedCB() {
+  const { state, remote, save } = setup();
+  mocks.updateDoc.mockRejectedValueOnce(new Error("denied"));
+  await save({ progress: { me: { eta: 5, arrivedAt: null } } });
+  expect(state.syncErrors.meetups).toContain("Could not save");
+  remote({ finishedAt: Date.now() });
   expect(state.syncErrors.meetups).toBeNull();
 });

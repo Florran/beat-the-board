@@ -1,4 +1,4 @@
-import { journeyKey, canShareProgress, canCheckIn, canFinish, hasArrived, excusableDelay } from "./LiveMeetupModel";
+import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, hasArrived, excusableDelay } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
@@ -36,6 +36,7 @@ export const model = {
   sentRequests: [],
   friendSearchText: "",
   addFriendMessage: null,
+  copyAttempt: 0, // goes up on every click on "Copy"
   friendCodeCopied: null, // true when copied, false when the browser refused
   friendToRemove: null,
   currentFriendUid: null,
@@ -56,6 +57,8 @@ export const model = {
   liveTripPromiseState: {}, // the latest answer from SL for the trip I am on
   liveEtaError: null,
   syncErrors: emptySyncErrors(),
+  plannedMeetupId: null, // the meetup the SL trips were planned for
+  tripDelay: null, // {meetupId, minutes}, my latest SL delay, also kept if Firestore could not save it
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   startedTripMeetupId: null, // the meetup the user has started traveling to, null when in planning
   // What the user has typed in the "New meetup" form so far
@@ -144,6 +147,8 @@ export const model = {
     this.joinCodeText = "";
     this.joinCode = null;
     this.joinMessage = null;
+    this.plannedMeetupId = null;
+    this.tripDelay = null;
     this.chosenTripIndex = 0;
     this.startedTripMeetupId = null;
     this.newMeetup = emptyMeetupDraft();
@@ -167,20 +172,18 @@ export const model = {
 
   setCurrentPath(path) {
     this.currentPath = path;
+    this.friendCodeCopied = null;
   },
 
   setCurrentMeetupId(id) {
     this.currentMeetupId = id;
   },
 
-  // Changing the form also ticks, since it compares the start time with now
   setNewMeetupTitle(title) {
-    this.tick();
     this.newMeetup = { ...this.newMeetup, title: title };
   },
 
   setNewMeetupPlace(place) {
-    this.tick();
     this.newMeetup = { ...this.newMeetup, place: place };
     this.placeSearchText = place;
   },
@@ -450,17 +453,19 @@ export const model = {
   },
 
   recordDelay(meetupId, uid, minutes) {
+    this.tripDelay = { meetupId, minutes };
     const meetup = this.findMeetup(meetupId);
     this.updateMeetup(meetupId, { delays: { ...meetup.delays, [uid]: minutes } });
   },
 
   // Saves my SL delay on the next meetup. Run by a reaction when a new trip arrives.
   saveNextTripDelay() {
+    this.tick();
     const trip = this.chosenTrip();
     const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
-    if (!trip || !next) return;
+    if (!trip || !next || next.id !== this.plannedMeetupId) return;
     // once I have started a trip, only that trip changes the delay that can excuse me
-    if (next.progress?.[this.profile.uid] || next.startTime <= Date.now()) return;
+    if (next.progress?.[this.profile.uid] || next.startTime <= this.now) return;
 
     this.recordDelay(next.id, this.profile.uid, excusableDelay(trip.delay));
   },
@@ -468,6 +473,7 @@ export const model = {
   // Plans the trip to the next meetup, from my position or my home stop (see tripStart)
   planNextTrip() {
     const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
+    this.plannedMeetupId = next ? next.id : null;
     // new users have no home stop yet, and no trip is needed once I am there
     if (!next || !next.coord || !this.tripStart() || hasArrived(next, this.profile.uid)) {
       resolvePromise(null, this.nextTripPromiseState);
@@ -512,7 +518,7 @@ export const model = {
     const meetup = this.findMeetup(meetupId);
     const trip = this.chosenTrip();
     const next = nextMeetup(this.meetups, this.now, this.profile.uid); // always one I joined that isn't finished
-    if (!meetup?.liveEnabled || next?.id !== meetupId || !trip || !canShareProgress(meetup, this.profile.uid, this.now)) return;
+    if (!meetup || next?.id !== meetupId || this.plannedMeetupId !== meetupId || !trip || !canStartTrip(meetup, this.profile.uid, this.now)) return;
 
     this.startedTripMeetupId = meetupId;
     this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), arriveBy: meetup.startTime };
@@ -530,10 +536,12 @@ export const model = {
     const eta = Date.parse(trip.arrival);
     if (!Number.isFinite(eta)) return;
 
+    const minutes = excusableDelay(trip.delay);
+    this.tripDelay = { meetupId: meetup.id, minutes };
     const progress = { eta, delay: trip.delay || 0, updatedAt: this.now, arrivedAt: null };
     this.updateMeetup(meetup.id, {
       progress: { ...meetup.progress, [session.uid]: progress },
-      delays: { ...meetup.delays, [session.uid]: excusableDelay(trip.delay) },
+      delays: { ...meetup.delays, [session.uid]: minutes },
     });
   },
 
@@ -571,8 +579,13 @@ export const model = {
     const uid = this.profile?.uid;
     if (!meetup?.liveEnabled || !canCheckIn(meetup, uid, this.now)) return;
 
-    const arrived = { eta: this.now, delay: meetup.delays[uid] || 0, updatedAt: this.now, arrivedAt: this.now };
-    this.updateMeetup(meetupId, { progress: { ...meetup.progress, [uid]: arrived } });
+    // the delay is sent again, in case an earlier save of it failed
+    const delay = this.tripDelay?.meetupId === meetupId ? this.tripDelay.minutes : meetup.delays[uid] || 0;
+    const arrived = { eta: this.now, delay, updatedAt: this.now, arrivedAt: this.now };
+    this.updateMeetup(meetupId, {
+      progress: { ...meetup.progress, [uid]: arrived },
+      delays: { ...meetup.delays, [uid]: delay },
+    });
     this.stopTrip();
   },
 
@@ -645,11 +658,8 @@ export const model = {
   sendFriendRequest() {
     const search = this.friendSearchText.trim().replace("@", "").toLowerCase();
 
-    function codeMatchesCB(user) {
-      return user.friendCode.toLowerCase() === search;
-    }
-    function nameMatchesCB(user) {
-      return user.username.toLowerCase() === search;
+    function matchesCB(user) {
+      return user.username.toLowerCase() === search || (user.friendCode || "").toLowerCase() === search;
     }
 
     if (!search) {
@@ -658,23 +668,27 @@ export const model = {
     }
 
     // only the code counts since others can have the same username
-    if (this.profile.friendCode.toLowerCase() === search) {
+    if ((this.profile.friendCode || "").toLowerCase() === search) {
       this.addFriendMessage = { type: "error", text: "That's your own code" };
       return;
     }
 
-    // the friend code is unique, a username is only enough if one user has it
-    const sameName = this.foundUsers.filter(nameMatchesCB);
-    const user = this.foundUsers.find(codeMatchesCB) || (sameName.length === 1 ? sameName[0] : null);
-    if (!user && sameName.length > 1) {
-      this.addFriendMessage = { type: "error", text: "Several users are called " + sameName[0].username + ", use their friend code" };
+    // names are not unique and anyone can copy a code, so several matches have to be told apart by the user
+    const matches = this.foundUsers.filter(matchesCB);
+    if (matches.length > 1) {
+      this.addFriendMessage = { type: "error", text: "Several users match, type the username and pick from the list" };
       return;
     }
+    const user = matches[0];
     if (!user) {
       this.addFriendMessage = { type: "error", text: "No user found with that name or code" };
       return;
     }
+    this.sendFriendRequestTo(user);
+  },
 
+  // Sends to exactly this user, also when it is picked from the suggestions
+  sendFriendRequestTo(user) {
     function sameUserCB(other) {
       return other.uid === user.uid;
     }
@@ -704,10 +718,10 @@ export const model = {
     this.addFriendMessage = { type: "success", text: "Request sent to " + user.username };
   },
 
-  // Usernames are not unique, so a user picked from the suggestions is added by code
-  sendFriendRequestTo(user) {
-    this.setFriendSearchText(user.friendCode);
-    this.sendFriendRequest();
+  // The reaction that copies runs during the click, which the browser requires
+  copyFriendCode() {
+    this.friendCodeCopied = null;
+    this.copyAttempt = this.copyAttempt + 1;
   },
 
   setFriendCodeCopied(copied) {

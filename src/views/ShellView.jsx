@@ -1,4 +1,3 @@
-// The frame around every page, with the navigation next to it
 export function ShellView(props) {
   return (
     <div className="shell">

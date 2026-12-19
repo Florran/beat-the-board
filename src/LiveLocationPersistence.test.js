@@ -71,3 +71,34 @@ test("a write that never finishes offline does not block the next user", async f
   expect(mocks.setDoc).toHaveBeenLastCalledWith("meetups/meetup/live/next", expect.anything());
   expect(mocks.deleteDoc).not.toHaveBeenCalled();
 });
+
+test("a write that fails after logout is not shown to the next user", async function lateErrorCB() {
+  const { model, sync, changeUser } = await setup();
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  let reject = null;
+  mocks.setDoc.mockReturnValueOnce(new Promise((_, rejectCB) => { reject = rejectCB; }));
+  model.myLocation = [60, 18];
+  sync();
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  model.user = { uid: "next" };
+  changeUser();
+  reject(new Error("denied"));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(model.setSyncError).not.toHaveBeenCalled();
+});
+
+test("the next user's position is not written to the old user's meetup", async function switchWhileDeletingCB() {
+  const { model, sync, changeUser } = await setup();
+  let resolve = null;
+  mocks.deleteDoc.mockReturnValueOnce(new Promise(resolveCB => { resolve = resolveCB; }));
+  model.sharing = "second";
+  sync();
+  await new Promise(resolveCB => setTimeout(resolveCB, 0));
+
+  model.user = { uid: "next" };
+  changeUser();
+  resolve();
+  await new Promise(resolveCB => setTimeout(resolveCB, 0));
+  expect(mocks.setDoc).toHaveBeenCalledOnce(); // only the first position of the old user
+});

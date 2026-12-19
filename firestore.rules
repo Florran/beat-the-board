@@ -71,12 +71,17 @@ service cloud.firestore {
       function isNow(time) {
         return time is number && math.abs(time - now()) < 2 * 60 * 1000;
       }
+      // a check-in made offline can arrive up to 10 minutes later, unless the host has finished
+      function isRecent(time) {
+        return time is number && time > now() - 10 * 60 * 1000 && time < now() + 2 * 60 * 1000;
+      }
       // a check-in gets the real time, from 30 minutes before the start, and can't be changed afterwards
       function validArrival() {
         let before = resource.data.progress.get(request.auth.uid, {}).get("arrivedAt", null);
         let after = request.resource.data.progress[request.auth.uid].arrivedAt;
         return after == before
-          || (before == null && isNow(after) && isAfter(resource.data.startTime - 30 * 60 * 1000));
+          || (before == null && isRecent(after) && isAfter(resource.data.startTime - 30 * 60 * 1000)
+            && after >= resource.data.startTime - 31 * 60 * 1000);
       }
 
       // the delay can excuse being late, so it is at most an hour
