@@ -1,4 +1,4 @@
-import { meetupPhase } from "./LiveMeetupModel";
+import { meetupPhase, hasArrived } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -63,10 +63,16 @@ export function upcomingMeetups(meetups, now, me) {
 // The one to travel to next. After checking in that is the following meetup, even if the first one isn't finished
 export function nextMeetup(meetups, now, me) {
   function isNotThereYetCB(meetup) {
-    return !meetup.progress?.[me]?.arrivedAt;
+    return !hasArrived(meetup, me);
   }
   const upcoming = upcomingMeetups(meetups, now, me);
   return upcoming.find(isNotThereYetCB) || upcoming[0];
+}
+
+// What the meetup's rules say about SL delays
+export function slRuleText(meetup) {
+  if (meetup.slExcuse === false) return "no exception";
+  return meetup.liveEnabled ? "excuse being equally late (0 rep)" : "excused (0 rep if late)";
 }
 
 // members that answered join
@@ -135,12 +141,16 @@ export function meetupStartTime(date, time) {
   return start.getTime();
 }
 
+// The grace period is a whole number of minutes, at most an hour
+export function isValidGrace(minutes) {
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
+}
+
 // True if the "New meetup" draft has a title, a place and a start time in the future
 export function isValidMeetupDraft(draft, now) {
   const start = meetupStartTime(draft.date, draft.time);
-  const grace = draft.graceMinutes ?? 0;
   return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
-    && Number.isInteger(grace) && grace >= 0 && grace <= 60;
+    && isValidGrace(draft.graceMinutes);
 }
 
 export function leaveText(departureIso, now) {

@@ -11,6 +11,6 @@ const icons = {
 };
 
 export function MeetupIconView(props) {
-    const Icon = icons[props.icon] || CalendarDays;
+    const Icon = Object.hasOwn(icons, props.icon) ? icons[props.icon] : CalendarDays;
     return <Icon size={props.size || 16} />;
 }

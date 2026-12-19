@@ -1,5 +1,6 @@
 import { doc, setDoc, deleteDoc, collection, query, where, onSnapshot, writeBatch } from "firebase/firestore";
 import { db } from "./firestoreModel";
+import { isReadableUser } from "./remoteData";
 
 const REQUESTS = "friendRequests";
 const FRIENDSHIPS = "friendships";
@@ -20,7 +21,7 @@ export function connectFriendsToPersistence(model, watchFunction) {
 
     // only what other users are allowed to see
     function publicInfo(user) {
-        return { uid: user.uid, username: user.username, friendCode: user.friendCode };
+        return { uid: user.uid, username: user.username, friendCode: user.friendCode || "" };
     }
 
     function saveErrorACB(error) {
@@ -75,7 +76,7 @@ export function connectFriendsToPersistence(model, watchFunction) {
             return !blockedUids.includes(user.uid);
         }
 
-        const senders = snapshot.docs.map(senderCB);
+        const senders = snapshot.docs.map(senderCB).filter(isReadableUser);
         remoteIncoming = senders.map(uidCB);
         model.setFriendRequests(senders.filter(notBlockedCB));
     }
@@ -97,13 +98,16 @@ export function connectFriendsToPersistence(model, watchFunction) {
         function toFriendshipCB(friendshipDoc) {
             const data = friendshipDoc.data();
             const otherUid = data.uids[0] === me ? data.uids[1] : data.uids[0];
-            return { uid: otherUid, id: friendshipDoc.id, user: data.users[otherUid], createdAt: data.createdAt };
+            return { uid: otherUid, id: friendshipDoc.id, user: data.users?.[otherUid], createdAt: data.createdAt };
+        }
+        function isReadableCB(friendship) {
+            return isReadableUser(friendship.user);
         }
         function toFriendCB(friendship) {
             return { ...friendship.user, uid: friendship.uid, rep: model.friendReputations[friendship.uid] ?? null, lastInteraction: friendship.createdAt };
         }
 
-        remoteFriendships = snapshot.docs.map(toFriendshipCB);
+        remoteFriendships = snapshot.docs.map(toFriendshipCB).filter(isReadableCB);
         model.setFriends(remoteFriendships.map(toFriendCB));
     }
 

@@ -1,12 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // names are shown to other users, so they have to be text
+    function hasTextName(user) {
+      return user.username is string && user.get("friendCode", "") is string;
+    }
+
     match /btbUsers/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
     match /profiles/{uid} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && hasTextName(request.resource.data);
     }
     match /friendRequests/{requestId} {
       allow read, delete: if request.auth != null
@@ -14,15 +21,24 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.auth.uid == request.resource.data.fromUid
         && request.auth.uid == request.resource.data.from.uid
+        && hasTextName(request.resource.data.from)
         && requestId == request.resource.data.fromUid + "_" + request.resource.data.toUid;
     }
     match /friendships/{friendshipId} {
       allow read, delete: if request.auth != null
         && request.auth.uid in resource.data.uids;
+      // only the one who got the request can accept it, and only for the two people in it
+      function accepts(friendRequest) {
+        return request.auth.uid == friendRequest.toUid
+          && request.resource.data.uids == [friendRequest.fromUid, friendRequest.toUid]
+          && request.resource.data.users.keys().hasOnly(request.resource.data.uids)
+          && hasTextName(request.resource.data.users[friendRequest.fromUid])
+          && hasTextName(request.resource.data.users[friendRequest.toUid]);
+      }
+      // the request has to be deleted at the same time, so a removed friend can't be added again with it
       allow create: if request.auth != null
-        && request.resource.data.uids.size() == 2
-        && request.auth.uid == request.resource.data.uids[1]
-        && exists(/databases/$(database)/documents/friendRequests/$(friendshipId));
+        && accepts(get(/databases/$(database)/documents/friendRequests/$(friendshipId)).data)
+        && !existsAfter(/databases/$(database)/documents/friendRequests/$(friendshipId));
     }
     match /meetups/{meetupId} {
       function onlyMine(field) {
@@ -45,6 +61,13 @@ service cloud.firestore {
       function now() {
         return request.time.toMillis();
       }
+      // clocks differ a little, so every time limit has a minute of slack
+      function isBefore(time) {
+        return now() < time + 60 * 1000;
+      }
+      function isAfter(time) {
+        return now() >= time - 60 * 1000;
+      }
       function isNow(time) {
         return time is number && math.abs(time - now()) < 2 * 60 * 1000;
       }
@@ -53,13 +76,16 @@ service cloud.firestore {
         let before = resource.data.progress.get(request.auth.uid, {}).get("arrivedAt", null);
         let after = request.resource.data.progress[request.auth.uid].arrivedAt;
         return after == before
-          || (before == null && isNow(after) && now() >= resource.data.startTime - 30 * 60 * 1000);
+          || (before == null && isNow(after) && isAfter(resource.data.startTime - 30 * 60 * 1000));
       }
 
-      // the delay can excuse being late, so it is locked after the check-in and when the meetup is over
-      function delayOpen() {
-        return !("finishedAt" in resource.data)
-          && now() < resource.data.startTime + 3 * 60 * 60 * 1000
+      // the delay can excuse being late, so it is at most an hour
+      // and locked after the check-in and when the meetup is over
+      function validDelay() {
+        let delay = request.resource.data.delays[request.auth.uid];
+        return delay is number && delay <= 60
+          && !("finishedAt" in resource.data)
+          && isBefore(resource.data.startTime + 3 * 60 * 60 * 1000)
           && resource.data.get("progress", {}).get(request.auth.uid, {}).get("arrivedAt", null) == null;
       }
 
@@ -69,6 +95,12 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.host == request.auth.uid
         && request.auth.uid in request.resource.data.members
+        && request.resource.data.members is list
+        && request.resource.data.title is string
+        && request.resource.data.place is string
+        && request.resource.data.startTime is number
+        && request.resource.data.startTime > 0
+        && request.resource.data.names[request.auth.uid] is string
         // a new meetup can't come with answers, reports or delays for other people
         && request.resource.data.answers.keys().hasOnly([request.auth.uid])
         && request.resource.data.reports == []
@@ -83,9 +115,10 @@ service cloud.firestore {
         && request.auth.uid in resource.data.members
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["answers", "delays", "reports"])
         && onlyMine("answers")
-        && (request.resource.data.answers == resource.data.answers || now() < resource.data.startTime)
+        && (request.resource.data.answers == resource.data.answers
+          || (isBefore(resource.data.startTime) && !("finishedAt" in resource.data)))
         && onlyMine("delays")
-        && (request.resource.data.delays == resource.data.delays || delayOpen())
+        && (request.resource.data.delays == resource.data.delays || validDelay())
         && onlyMyNewReport();
       // each participant only changes their own ETA and check-in, until the meetup ends by itself after 3 hours
       allow update: if request.auth != null
@@ -93,10 +126,10 @@ service cloud.firestore {
         && resource.data.answers[request.auth.uid] == "join"
         && resource.data.liveEnabled == true
         && !("finishedAt" in resource.data)
-        && now() < resource.data.startTime + 3 * 60 * 60 * 1000
+        && isBefore(resource.data.startTime + 3 * 60 * 60 * 1000)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["progress", "delays"])
         && onlyMine("progress") && onlyMine("delays")
-        && (request.resource.data.delays == resource.data.delays || delayOpen())
+        && (request.resource.data.delays == resource.data.delays || validDelay())
         && request.resource.data.progress[request.auth.uid].keys().hasOnly(["eta", "delay", "updatedAt", "arrivedAt"])
         && request.resource.data.progress[request.auth.uid].eta is number
         && request.resource.data.progress[request.auth.uid].delay is number
@@ -107,16 +140,17 @@ service cloud.firestore {
         && resource.data.liveEnabled == true
         && !("finishedAt" in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["finishedAt"])
-        && now() >= resource.data.startTime
+        && isAfter(resource.data.startTime)
         && isNow(request.resource.data.finishedAt);
       // joining with the code until the start, where you can only add yourself
       allow update: if request.auth != null
         && !(request.auth.uid in resource.data.members)
-        && now() < resource.data.startTime
+        && isBefore(resource.data.startTime)
         && !("finishedAt" in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names", "answers"])
         && request.resource.data.members == resource.data.members.concat([request.auth.uid])
         && onlyMine("names")
+        && request.resource.data.names[request.auth.uid] is string
         && onlyMine("answers");
     }
     match /meetups/{meetupId}/live/{uid} {
@@ -132,8 +166,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["coord", "eta", "updatedAt"])
         && request.resource.data.coord is list
         && request.resource.data.coord.size() == 2
-        && request.resource.data.coord[0] is number
-        && request.resource.data.coord[1] is number
+        && request.resource.data.coord[0] >= -90 && request.resource.data.coord[0] <= 90
+        && request.resource.data.coord[1] >= -180 && request.resource.data.coord[1] <= 180
         && (request.resource.data.eta == null || request.resource.data.eta is string)
         && request.resource.data.updatedAt is int
         && request.resource.data.updatedAt <= request.time.toMillis() + 60000;

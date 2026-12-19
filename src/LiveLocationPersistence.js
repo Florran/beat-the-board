@@ -1,6 +1,7 @@
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from "firebase/firestore";
 import { db, registerLogoutCleanup } from "./firestoreModel";
 import { distanceInMeters } from "./utilities";
+import { isCoord } from "./remoteData";
 
 const MEETUPS = "meetups";
 const LIVE = "live"; // meetups/{meetupId}/live/{uid}, one document per member on the way
@@ -16,12 +17,12 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
     function errorACB(error) {
         console.error("Live location in Firestore failed:", error);
-        model.setMeetupSyncError(SHARE_ERROR);
+        model.setSyncError("positions", SHARE_ERROR);
     }
 
     function listenErrorACB(error) {
         console.error("Could not read live positions from Firestore:", error);
-        model.setMeetupSyncError("Live positions are disconnected. Reload to reconnect.");
+        model.setSyncError("positionsListener", "Live positions are disconnected. Reload to reconnect.");
     }
 
     function openMeetupACB() {
@@ -32,6 +33,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (unsubscribe) unsubscribe();
         unsubscribe = null;
         model.setMeetupLive([]);
+        model.clearSyncError("positionsListener");
         if (!meetupId) return;
         unsubscribe = onSnapshot(collection(db, MEETUPS, meetupId, LIVE), liveACB, listenErrorACB);
     }
@@ -40,7 +42,10 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         function toEntryCB(liveDoc) {
             return { ...liveDoc.data(), uid: liveDoc.id };
         }
-        model.setMeetupLive(snapshot.docs.map(toEntryCB));
+        function hasCoordCB(entry) {
+            return isCoord(entry.coord);
+        }
+        model.setMeetupLive(snapshot.docs.map(toEntryCB).filter(hasCoordCB));
     }
 
     // Runs on every GPS position and every tick, but only writes when something is worth sending
@@ -72,7 +77,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (shared !== removed) return; // someone else logged in meanwhile
         shared = null;
         written = null;
-        model.clearMeetupSyncError(SHARE_ERROR);
+        model.clearSyncError("positions");
     }
 
     async function logoutCleanupACB() {
@@ -107,7 +112,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         });
         if (shared !== target) return; // someone else logged in meanwhile
         written = nextWritten;
-        model.clearMeetupSyncError(SHARE_ERROR);
+        model.clearSyncError("positions");
     }
 
     registerLogoutCleanup(logoutCleanupACB);

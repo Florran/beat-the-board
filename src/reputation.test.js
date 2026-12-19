@@ -138,6 +138,12 @@ describe("meetup rules", function meetupRulesCB() {
     expect(reputationChange(meetup, NOW, ME)).toBe(0);
   });
 
+  test("the host can't give me -1 by finishing before the grace period is over", function finishedInGraceCB() {
+    const start = NOW - DAY;
+    expect(reputationChange(makeLiveMeetup(null, { graceMinutes: 5, finishedAt: start }), NOW, ME)).toBe(0);
+    expect(reputationChange(makeLiveMeetup(null, { graceMinutes: 5, finishedAt: start + 5 * MINUTE + 1 }), NOW, ME)).toBe(-1);
+  });
+
   test("a meetup nobody else joined gives 0", function aloneCB() {
     expect(reputationChange(makeLiveMeetup(0, { answers: { [ME]: "join", Moa: "cant" } }), NOW, ME)).toBe(0);
   });

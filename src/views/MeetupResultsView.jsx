@@ -1,5 +1,6 @@
 import { MeetupRulesView } from "./MeetupRulesView";
 import { MeetupIconView } from "./MeetupIconView";
+import { ErrorsView } from "./ErrorsView";
 import { goingPeople, formatTime } from "../utilities";
 
 export function MeetupResultsView(props) {
@@ -8,9 +9,8 @@ export function MeetupResultsView(props) {
       props.onReportLate(person.uid);
     }
 
-    // the check-in decides the result, reports are only for older meetups without it
-    const arrivedAt = props.meetup.progress?.[person.uid]?.arrivedAt;
     if (props.meetup.liveEnabled) {
+      const arrivedAt = props.meetup.progress?.[person.uid]?.arrivedAt;
       return (
         <div key={person.uid} className="between">
           <div className="t2">{person.username}</div>
@@ -35,7 +35,7 @@ export function MeetupResultsView(props) {
       <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
       <div className="label">Results</div>
       <MeetupRulesView meetup={props.meetup} />
-      {props.error && <p role="alert">{props.error}</p>}
+      <ErrorsView errors={props.errors} />
       <div className="card col">
         {goingPeople(props.meetup).map(attendeeRowCB)}
       </div>

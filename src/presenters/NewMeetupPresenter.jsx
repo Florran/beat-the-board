@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { isValidMeetupDraft, meetupStartTime, toDateInput, addDays } from "../utilities";
+import { isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -39,7 +39,6 @@ const NewMeetup = observer(
       props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
-      props.model.tick(); // shows the hint right away if the start time passed while the form was open
       props.model.createMeetup();
     }
     function cancelACB() {
@@ -47,8 +46,7 @@ const NewMeetup = observer(
     }
 
     const draft = props.model.newMeetup;
-    // model.now re-renders the form as time passes, Date.now() is exact between its ticks
-    const now = Math.max(props.model.now, Date.now());
+    const now = props.model.now;
     // the form opens with the current time, so the hint waits until the time is what is missing
     const askForTime = draft.timeChosen || (draft.title.trim() !== "" && draft.place.trim() !== "");
 
@@ -63,6 +61,7 @@ const NewMeetup = observer(
         tomorrow={toDateInput(addDays(now, 1))}
         time={draft.time}
         graceMinutes={draft.graceMinutes}
+        graceValid={isValidGrace(draft.graceMinutes)}
         slExcuse={draft.slExcuse}
         repOn={draft.repOn}
         invited={draft.invited}

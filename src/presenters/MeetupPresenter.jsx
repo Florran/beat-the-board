@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { meetupPhase, participants, canCheckIn, canFinish } from "../LiveMeetupModel";
+import { meetupPhase, participants, canCheckIn, canFinish, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
 import { reportedBy } from "../reputation";
 import { PageView } from "../views/PageView";
@@ -28,6 +28,7 @@ const Meetup = observer(
     const me = props.model.profile.uid;
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
+    const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
     if (phase === "finished") {
       return (
@@ -36,15 +37,14 @@ const Meetup = observer(
           me={me}
           reported={reportedBy(meetup, me)}
           onReportLate={reportLateACB}
-          error={props.model.meetupSyncError}
+          errors={[meetups, meetupsListener, positions]}
         />
       );
     }
 
-    // only the next meetup has a trip from SL
+    // only the next meetup has a trip from SL, until I check in
     const next = nextMeetup(props.model.meetups, now, me);
-    const trips = props.model.nextTripPromiseState.data;
-    const trip = next && next.id === meetup.id && trips ? trips[props.model.chosenTripIndex] || trips[0] : null;
+    const trip = next && next.id === meetup.id && !hasArrived(meetup, me) ? props.model.chosenTrip() : null;
 
     // a home stop saved before it had a coordinate shows where the trip starts instead
     const start = props.model.startCoord() || tripStartPoint(trip);
@@ -66,13 +66,15 @@ const Meetup = observer(
           <MeetupLiveView
             phase={phase}
             people={participants(meetup, now)}
+            me={me}
+            host={meetup.host}
             canCheckIn={canCheckIn(meetup, me, now)}
-            waitingToCheckIn={phase === "planned" && meetup.answers[me] === "join" && !meetup.progress?.[me]?.arrivedAt}
+            waitingToCheckIn={phase === "planned" && meetup.answers[me] === "join" && !hasArrived(meetup, me)}
             canFinish={canFinish(meetup, me, now)}
             waitingToFinish={phase === "live" && meetup.host === me}
             onCheckIn={checkInACB}
             onFinish={finishACB}
-            error={props.model.meetupSyncError || props.model.liveEtaError}
+            errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaError]}
           />
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />

@@ -28,8 +28,8 @@ async function setup() {
     sharingMeetupId() { return this.sharing; },
     myEta() { return null; },
     stopTrip() { this.sharing = null; },
-    setMeetupSyncError: vi.fn(),
-    clearMeetupSyncError: vi.fn(),
+    setSyncError: vi.fn(),
+    clearSyncError: vi.fn(),
     setMeetupLive: vi.fn(),
   };
   const watchers = [];

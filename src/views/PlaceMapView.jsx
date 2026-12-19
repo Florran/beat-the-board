@@ -22,7 +22,8 @@ function MapTaps(props) {
   const map = useMapEvents({ click: mapClickACB });
 
   function mapClickACB(event) {
-    props.onCoordSelect([event.latlng.lat, event.latlng.lng]);
+    const position = event.latlng.wrap(); // the map repeats sideways, so the longitude can pass 180
+    props.onCoordSelect([position.lat, position.lng]);
   }
 
   // Leaflet only reads the center on the first render, so later positions are shown by moving the map

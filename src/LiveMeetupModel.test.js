@@ -1,10 +1,14 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import { meetupPhase, participantStatus, participants, canCheckIn, canFinish } from "./LiveMeetupModel";
 import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
 
 const meetup = { liveEnabled: true, startTime: 1000, answers: { me: "join" }, progress: {}, reports: [], delays: {} };
+
+afterEach(function realTimeCB() {
+  vi.useRealTimers();
+});
 
 describe("live meetups", function liveMeetupsCB() {
   test("stays active after the start until the host finishes", function staysActiveCB() {
@@ -30,6 +34,7 @@ describe("live meetups", function liveMeetupsCB() {
 });
 
 test("check-in updates only the current participant and only the host can finish", function ownCheckInCB() {
+  vi.useFakeTimers({ now: 2000 });
   const other = { eta: 3000, updatedAt: 1000, arrivedAt: null };
   const state = { ...model, now: 2000, profile: { uid: "me" }, meetups: [{ ...meetup, id: "test", host: "other", progress: { other } }] };
   state.checkIn("test");
@@ -98,6 +103,7 @@ describe("time limits", function timeLimitsCB() {
     expect(pendingInvites([invite], START - 1, "me")).toHaveLength(1);
     expect(pendingInvites([invite], START, "me")).toHaveLength(0);
 
+    vi.useFakeTimers({ now: START });
     const state = { ...model, now: START, profile: { uid: "me" }, meetups: [invite] };
     state.answerInvite("test", "join");
     expect(state.meetups[0].answers.me).toBeUndefined();

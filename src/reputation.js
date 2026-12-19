@@ -35,8 +35,8 @@ export function reputationChange(meetup, now, uid) {
 
   const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
   if (!arrivedAt) {
-    // the host finished while an SL delay still excused me, so I never got the chance to check in
-    return excused > onTime && meetup.finishedAt <= excused ? 0 : -1;
+    // the host finished while I still had time to get there, so I never got the chance to check in
+    return meetup.finishedAt <= excused ? 0 : -1;
   }
   if (arrivedAt <= onTime) return 1;
   return arrivedAt <= excused ? 0 : -1;

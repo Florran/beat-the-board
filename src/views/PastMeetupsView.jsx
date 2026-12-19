@@ -7,17 +7,16 @@ export function PastMeetupsView(props) {
 
     function cardClickACB() {
       props.onMeetupSelect(meetup.id);
-      window.location.hash = "#/meetup";
     }
 
     return (
-      <div key={meetup.id} className="card between" onClick={cardClickACB}>
+      <a key={meetup.id} href="#/meetup" className="card between" onClick={cardClickACB}>
         <div>
           <div className="t2"><MeetupIconView icon={meetup.icon} /> {meetup.title} @ {meetup.place}</div>
           <div className="sub">{formatDayTime(meetup.startTime)}</div>
         </div>
         <span className="pill sm">{sign}{meetup.reputation} rep</span>
-      </div>
+      </a>
     );
   }
 

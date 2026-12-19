@@ -114,9 +114,10 @@ export function NewMeetupView(props) {
       <div className="card col">
         <label className="col">
           <span className="t2">Grace period (minutes)</span>
-          <input className="input" type="number" min="0" max="60" step="1" aria-describedby="graceHint" value={props.graceMinutes} onChange={graceInputACB} />
+          <input className="input" type="number" min="0" max="60" step="1" aria-describedby="graceHint graceError" aria-invalid={!props.graceValid} value={props.graceMinutes} onChange={graceInputACB} />
         </label>
-        <div id="graceHint" className="sub">Check in within this many minutes after the start to count as on time, no check-in counts as late. Enter a whole number from 0 to 60.</div>
+        <div id="graceHint" className="sub">Check in within this many minutes after the start to count as on time, no check-in counts as late.</div>
+        {!props.graceValid && <div id="graceError" className="sub error" role="alert">Enter a whole number from 0 to 60</div>}
         {props.repOn && (
           <label className="between">
             <span className="col">
