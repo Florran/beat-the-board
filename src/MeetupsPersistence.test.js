@@ -3,11 +3,11 @@ import { observable, reaction } from "mobx";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
 import { model } from "./BtbModel";
 
-const mocks = vi.hoisted(() => ({ updateDoc: vi.fn(), onSnapshot: vi.fn() }));
+const mocks = vi.hoisted(() => ({ updateDoc: vi.fn(), getDoc: vi.fn(), onSnapshot: vi.fn() }));
 
 vi.mock("./firestoreModel", () => ({ db: {} }));
 vi.mock("firebase/firestore", () => ({
-  doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn(), updateDoc: mocks.updateDoc, arrayUnion: vi.fn(),
+  doc: vi.fn(), getDoc: mocks.getDoc, setDoc: vi.fn(), updateDoc: mocks.updateDoc, arrayUnion: vi.fn(),
   collection: vi.fn(), query: vi.fn(), where: vi.fn(), onSnapshot: mocks.onSnapshot,
 }));
 
@@ -113,4 +113,67 @@ test("a failed ETA no longer matters when the host has finished", async function
   expect(state.syncErrors.meetups).toContain("Could not save");
   remote({ finishedAt: Date.now() });
   expect(state.syncErrors.meetups).toBeNull();
+});
+
+test("a change counts as unsent until Firestore has it", function unsentCB() {
+  const { state } = setup();
+  const gotMeetupsACB = mocks.onSnapshot.mock.calls[0][2];
+  for (const hasPendingWrites of [true, false]) {
+    gotMeetupsACB({ docs: [{ id: "m", data: () => meetup, metadata: { hasPendingWrites } }], metadata: {} });
+    expect([...state.unsentMeetupIds]).toEqual(hasPendingWrites ? ["m"] : []);
+  }
+});
+
+test("the cancellation is saved by the host only", async function cancelledCB() {
+  const { state, remote } = setup();
+  remote();
+  state.updateMeetup("m", { cancelledAt: 5 });
+  expect(mocks.updateDoc).not.toHaveBeenCalled();
+
+  remote({ host: "me" });
+  state.updateMeetup("m", { cancelledAt: 5 });
+  expect(mocks.updateDoc.mock.calls[0][1]).toEqual({ cancelledAt: 5 });
+});
+
+test("a save that lost against a cancellation is not shown as an error", async function lostRaceCB() {
+  for (const cancelledFirst of [true, false]) {
+    mocks.onSnapshot.mockClear();
+    const { state, remote, save } = setup();
+    let reject = null;
+    mocks.updateDoc.mockReturnValueOnce(new Promise((_, rejectCB) => { reject = rejectCB; }));
+    await save({ answers: { me: "cant" } });
+    if (cancelledFirst) remote({ cancelledAt: 5 });
+    reject(new Error("denied"));
+    await new Promise(resolve => setTimeout(resolve));
+    if (!cancelledFirst) {
+      expect(state.syncErrors.meetups).toContain("Could not save");
+      remote({ cancelledAt: 5 });
+    }
+    expect(state.syncErrors.meetups).toBeNull();
+  }
+});
+
+test("joining again only changes my answer, and is confirmed once it is saved", async function rejoinCB() {
+  const { state } = setup();
+  state.setProfile({ uid: "me", username: "Melvin" });
+  const wait = () => new Promise(resolve => setTimeout(resolve));
+  const data = { ...meetup, startTime: Date.now() + 60000, answers: { me: "cant" } };
+  mocks.getDoc.mockResolvedValue({ exists: () => true, data: () => data });
+  let resolve = null;
+  mocks.updateDoc.mockReturnValueOnce(new Promise(resolveCB => { resolve = resolveCB; }));
+
+  state.setJoinCodeText("m");
+  state.joinMeetup();
+  await wait();
+  expect(mocks.updateDoc.mock.calls[0][1]).toEqual({ "answers.me": "join" });
+  expect(state.joinMessage).toBeNull();
+  resolve();
+  await wait();
+  expect(state.joinMessage.type).toBe("success");
+
+  data.cancelledAt = 5;
+  state.setJoinCodeText("m");
+  state.joinMeetup();
+  await wait();
+  expect(state.joinMessage.text).toBe("That meetup is cancelled");
 });

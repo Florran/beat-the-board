@@ -26,7 +26,7 @@ export function JoinMeetupView(props) {
                     <button className="pill sm on" onClick={joinACB} disabled={props.joining}>Join</button>
                 </div>
                 {props.message && (
-                    <div className={props.message.type === "error" ? "sub error" : "sub success"}>
+                    <div className={"sub " + props.message.type} role="status">
                         {props.message.text}
                     </div>
                 )}

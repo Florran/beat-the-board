@@ -1,12 +1,12 @@
 import { test, expect, vi } from "vitest";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
 
-const mocks = vi.hoisted(() => ({ setDoc: vi.fn(), deleteDoc: vi.fn(), cleanup: null }));
+const mocks = vi.hoisted(() => ({ setDoc: vi.fn(), deleteDoc: vi.fn(), onSnapshot: vi.fn(), cleanup: null }));
 
 vi.mock("firebase/firestore", () => ({
   doc: (db, ...path) => path.join("/"),
   collection: vi.fn(),
-  onSnapshot: vi.fn(),
+  onSnapshot: mocks.onSnapshot,
   setDoc: mocks.setDoc,
   deleteDoc: mocks.deleteDoc,
 }));
@@ -33,11 +33,15 @@ async function setup() {
     setMeetupLive: vi.fn(),
   };
   const watchers = [];
-  connectLiveLocationToPersistence(model, (read, changed) => watchers.push(changed));
+  const readers = [];
+  connectLiveLocationToPersistence(model, (read, changed) => {
+    readers.push(read);
+    watchers.push(changed);
+  });
   const syncACB = watchers.at(-1);
   syncACB();
   await new Promise(resolve => setTimeout(resolve, 0));
-  return { model, sync: syncACB, changeUser: watchers[0] };
+  return { model, sync: syncACB, changeUser: watchers[0], openMeetup: readers[1], openMeetupChanged: watchers[1] };
 }
 
 test("GPS loss deletes the last shared marker", async function gpsLossCB() {
@@ -101,4 +105,36 @@ test("the next user's position is not written to the old user's meetup", async f
   resolve();
   await new Promise(resolveCB => setTimeout(resolveCB, 0));
   expect(mocks.setDoc).toHaveBeenCalledOnce(); // only the first position of the old user
+});
+
+test("positions are only read by someone who is going to a meetup that isn't over", async function goingCB() {
+  const { model, openMeetup } = await setup();
+  const meetup = { id: "m", startTime: Date.now() + 60000, answers: { me: "join" } };
+  model.currentMeetupId = "m";
+  model.findMeetup = () => meetup;
+  expect(openMeetup()).toBe("m");
+  meetup.answers.me = "cant";
+  expect(openMeetup()).toBeNull();
+  meetup.answers.me = "join";
+  meetup.cancelledAt = 5;
+  expect(openMeetup()).toBeNull();
+});
+
+test("a refused listener tries again and shows an error from the second time", async function retryCB() {
+  const { model, openMeetupChanged } = await setup();
+  vi.useFakeTimers();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  openMeetupChanged("m");
+  mocks.onSnapshot.mock.calls[0][2](new Error("denied"));
+  expect(model.setSyncError).not.toHaveBeenCalled();
+
+  vi.advanceTimersByTime(5000);
+  expect(mocks.onSnapshot).toHaveBeenCalledTimes(2);
+  mocks.onSnapshot.mock.calls[1][2](new Error("denied"));
+  expect(model.setSyncError).toHaveBeenCalledOnce();
+
+  openMeetupChanged(null);
+  vi.advanceTimersByTime(60000);
+  expect(mocks.onSnapshot).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
 });

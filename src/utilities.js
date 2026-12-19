@@ -1,4 +1,4 @@
-import { meetupPhase, hasArrived } from "./LiveMeetupModel";
+import { isOver, hasArrived } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -25,15 +25,27 @@ export function lineColor(line) {
 // Meetups I am invited to but have not answered, until they start
 export function pendingInvites(meetups, now, me) {
   function isOpenInviteCB(meetup) {
-    return !meetup.answers[me] && meetup.startTime > now && !meetup.finishedAt;
+    return !meetup.answers[me] && meetup.startTime > now && !isOver(meetup, now);
   }
   return meetups.filter(isOpenInviteCB);
 }
 
-// Joined meetups that are finished, latest first
+function isCancelledAhead(meetup, now) {
+  return !!meetup.cancelledAt && meetup.startTime > now;
+}
+
+// Cancelled meetups I could have gone to, shown until they would have started so nobody goes there
+export function cancelledMeetups(meetups, now, me) {
+  function isNewsCB(meetup) {
+    return isCancelledAhead(meetup, now) && meetup.answers[me] !== "cant";
+  }
+  return meetups.filter(isNewsCB);
+}
+
+// Joined meetups that are finished, or cancelled and past their start, latest first
 export function pastMeetups(meetups, now, me) {
   function isPastCB(meetup) {
-    return meetupPhase(meetup, now) === "finished" && meetup.answers[me] === "join";
+    return isOver(meetup, now) && !isCancelledAhead(meetup, now) && meetup.answers[me] === "join";
   }
   function byLatestStartCB(a, b) {
     return b.startTime - a.startTime;
@@ -56,7 +68,7 @@ export function formatTime(iso) {
 // Joined meetups that are planned or live, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
-    return meetupPhase(meetup, now) !== "finished" && meetup.answers[me] === "join";
+    return !isOver(meetup, now) && meetup.answers[me] === "join";
   }
   function byStartCB(a, b) {
     return a.startTime - b.startTime;
@@ -325,13 +337,14 @@ function minutesLate(eta, startTime) {
 
 // Members who shared where they are in the last 10 minutes, older positions are left out
 export function sharedPositions(entries, meetup, me, now) {
-  function isFreshCB(entry) {
-    return now - entry.updatedAt < 10 * 60 * 1000;
+  // the position of someone who left on another device stays in Firestore for a while
+  function isShownCB(entry) {
+    return meetup.answers[entry.uid] === "join" && now - entry.updatedAt < 10 * 60 * 1000;
   }
   function withNameCB(entry) {
     const username = entry.uid === me ? "You" : meetup.names[entry.uid];
     const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
     return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
   }
-  return entries.filter(isFreshCB).map(withNameCB);
+  return entries.filter(isShownCB).map(withNameCB);
 }

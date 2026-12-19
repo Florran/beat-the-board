@@ -4,12 +4,19 @@ const TRIP_OPENS = 2 * 60 * MINUTE; // a trip can be started from 2 hours before
 const AUTO_FINISH = 3 * 60 * MINUTE; // a meetup the host never finishes is over 3 hours after the start
 const MAX_EXCUSE = 60; // minutes, the same limit as in firestore.rules
 
-// "planned", "live" or "finished". Meetups without liveEnabled are over when they start
+// "planned", "live", "finished" or "cancelled". Meetups without liveEnabled are over when they start
 export function meetupPhase(meetup, now) {
+  if (meetup.cancelledAt) return "cancelled";
   if (meetup.finishedAt) return "finished";
   if (!meetup.liveEnabled) return meetup.startTime <= now ? "finished" : "planned";
   if (now > meetup.startTime + AUTO_FINISH) return "finished";
   return meetup.startTime <= now ? "live" : "planned";
+}
+
+// Nothing more happens in a meetup that is finished or cancelled
+export function isOver(meetup, now) {
+  const phase = meetupPhase(meetup, now);
+  return phase === "finished" || phase === "cancelled";
 }
 
 // The last moment to check in and still be on time
@@ -47,9 +54,19 @@ export function canFinish(meetup, uid, now) {
     && (now > onTimeUntil(meetup) || !meetup.members.some(isMissingCB));
 }
 
-// True until the user checks in or the meetup finishes
+// The host can cancel until the start, after that the meetup is finished instead
+export function canCancel(meetup, uid, now) {
+  return meetup.host === uid && meetupPhase(meetup, now) === "planned";
+}
+
+// The others can leave until the start, so nobody leaves to avoid losing rep
+export function canLeave(meetup, uid, now) {
+  return meetup.host !== uid && meetup.answers[uid] === "join" && meetupPhase(meetup, now) === "planned";
+}
+
+// True until the user checks in or the meetup is over
 export function canShareProgress(meetup, uid, now) {
-  return meetupPhase(meetup, now) !== "finished" && !hasArrived(meetup, uid);
+  return !isOver(meetup, now) && !hasArrived(meetup, uid);
 }
 
 export function isTooEarlyForTrip(meetup, now) {

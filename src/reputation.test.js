@@ -186,6 +186,12 @@ describe("meetup rules", function meetupRulesCB() {
     expect(reputationChange(makeLiveMeetup(null, { graceMinutes: 5, finishedAt: start + 5 * MINUTE + 1 }), NOW, ME)).toBe(-1);
   });
 
+  test("someone who checked in and then left doesn't count as a check-in", function leftAfterCheckInCB() {
+    const meetup = makeLiveMeetup(null, { answers: { [ME]: "join", Erik: "join", Moa: "cant" } });
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
+    expect(reputationChange(meetup, NOW, "Erik")).toBe(0);
+  });
+
   test("a meetup nobody else joined gives 0", function aloneCB() {
     expect(reputationChange(makeLiveMeetup(0, { answers: { [ME]: "join", Moa: "cant" } }), NOW, ME)).toBe(0);
   });
