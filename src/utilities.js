@@ -1,4 +1,4 @@
-import { meetupPhase } from "./LiveMeetupModel";
+import { meetupPhase, hasArrived } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -63,10 +63,16 @@ export function upcomingMeetups(meetups, now, me) {
 // The one to travel to next. After checking in that is the following meetup, even if the first one isn't finished
 export function nextMeetup(meetups, now, me) {
   function isNotThereYetCB(meetup) {
-    return !meetup.progress?.[me]?.arrivedAt;
+    return !hasArrived(meetup, me);
   }
   const upcoming = upcomingMeetups(meetups, now, me);
   return upcoming.find(isNotThereYetCB) || upcoming[0];
+}
+
+// What the meetup's rules say about SL delays
+export function slRuleText(meetup) {
+  if (meetup.slExcuse === false) return "no exception";
+  return meetup.liveEnabled ? "excuse being equally late (0 rep)" : "excused (0 rep if late)";
 }
 
 // members that answered join
@@ -80,7 +86,7 @@ export function goingPeople(meetup) {
   return meetup.members.filter(hasJoinedCB).map(toPersonCB);
 }
 
-export function matchingUsers(users, text, excludedUids) {
+function matchingUsers(users, text, excludedUids) {
   const search = text.trim().replace("@", "").toLowerCase();
 
   function matchesCB(user) {
@@ -90,6 +96,16 @@ export function matchingUsers(users, text, excludedUids) {
   }
 
   return users.filter(matchesCB);
+}
+
+// At most 5 users to add, without those I already have a relation to
+export function friendSuggestions(users, text, friends, sentRequests, blockedUsers) {
+  function uidCB(user) {
+    return user.uid;
+  }
+
+  const excluded = [...friends, ...sentRequests, ...blockedUsers].map(uidCB);
+  return matchingUsers(users, text, excluded).slice(0, 5);
 }
 
 // Turns a timestamp into "YYYY-MM-DD" (local time), the format <input type="date"> uses
@@ -125,12 +141,16 @@ export function meetupStartTime(date, time) {
   return start.getTime();
 }
 
+// The grace period is a whole number of minutes, at most an hour
+export function isValidGrace(minutes) {
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
+}
+
 // True if the "New meetup" draft has a title, a place and a start time in the future
 export function isValidMeetupDraft(draft, now) {
   const start = meetupStartTime(draft.date, draft.time);
-  const grace = draft.graceMinutes ?? 0;
   return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
-    && Number.isInteger(grace) && grace >= 0 && grace <= 60;
+    && isValidGrace(draft.graceMinutes);
 }
 
 export function leaveText(departureIso, now) {
@@ -154,7 +174,7 @@ export function mutualFriends(user, myFriends) {
   return (user.friends || []).filter(isMutualCB);
 }
 
-export function sortFriends(friends, sortBy) {
+function sortFriends(friends, sortBy) {
   function byRepCB(a, b) {
     return (b.rep ?? -Infinity) - (a.rep ?? -Infinity);
   }
@@ -166,7 +186,7 @@ export function sortFriends(friends, sortBy) {
   return [...friends].sort(sortBy === "rep" ? byRepCB : byLastInteractionCB);
 }
 
-export function filterFriends(friends, text) {
+function filterFriends(friends, text) {
   const search = text.trim().toLowerCase();
 
   function matchesCB(friend) {
@@ -174,6 +194,32 @@ export function filterFriends(friends, text) {
   }
 
   return friends.filter(matchesCB);
+}
+
+// Where routes start, for the "Start from my location" card
+export function myLocationText(on, failed, location, homeStop) {
+  if (!on) return homeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
+  if (failed) return homeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
+  return location ? "Routes start from where you are" : "Finding your location...";
+}
+
+// The name of where I am, or the coordinate until SL has found one
+export function myPlaceText(location, placeName) {
+  if (!location) return null;
+  return placeName ? "Near " + placeName : location[0].toFixed(4) + ", " + location[1].toFixed(4);
+}
+
+// The friend list as shown on the You page. The leaderboard includes me and keeps
+// the real rank when searching, the recent list only shows friends
+export function visibleFriends(friends, me, sortBy, text) {
+  function withRankCB(friend, index) {
+    return { ...friend, rank: index + 1 };
+  }
+
+  if (sortBy === "rep") {
+    return filterFriends(sortFriends([...friends, me], "rep").map(withRankCB), text);
+  }
+  return filterFriends(sortFriends(friends, "recent"), text);
 }
 
 function changeCountCB(trip) {
@@ -235,13 +281,17 @@ export function makeJoinCode() {
 }
 
 // the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
-export function mapBounds(meetup, trip, start) {
+export function mapBounds(meetup, trip, start, people = []) {
   function legPathCB(leg) {
     return leg.path;
   }
+  function coordCB(person) {
+    return person.coord;
+  }
 
-  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB)];
-  return start ? [meetup.coord, start] : [meetup.coord];
+  const peopleCoords = people.map(coordCB);
+  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB), ...peopleCoords];
+  return start ? [meetup.coord, start, ...peopleCoords] : [meetup.coord, ...peopleCoords];
 }
 
 // A position rounded to about 100 m, so small GPS movements don't count as a new place
@@ -265,7 +315,20 @@ export function distanceInMeters(a, b) {
 }
 
 // How many minutes after the start someone arrives, negative when early. null when there is no arrival time
-export function minutesLate(eta, startTime) {
+function minutesLate(eta, startTime) {
   if (!eta) return null;
   return Math.round((new Date(eta).getTime() - startTime) / 60000);
+}
+
+// Members who shared where they are in the last 10 minutes, older positions are left out
+export function sharedPositions(entries, meetup, me, now) {
+  function isFreshCB(entry) {
+    return now - entry.updatedAt < 10 * 60 * 1000;
+  }
+  function withNameCB(entry) {
+    const username = entry.uid === me ? "You" : meetup.names[entry.uid];
+    const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
+    return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
+  }
+  return entries.filter(isFreshCB).map(withNameCB);
 }

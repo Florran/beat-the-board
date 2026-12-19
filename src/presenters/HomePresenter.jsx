@@ -1,12 +1,14 @@
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
 import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup } from "../utilities";
+import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
 import { totalReputation, reputationChange } from "../reputation";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
+import { ErrorsView } from "../views/ErrorsView";
 import { JoinMeetupView } from "../views/JoinMeetupView";
 
 const Home = observer(
@@ -49,6 +51,9 @@ const Home = observer(
     // the next meetup already has its own card
     const upcoming = upcomingMeetups(props.model.meetups, props.model.now, me).filter(isNotNextCB);
     const tripState = props.model.nextTripPromiseState;
+    const arrived = next && hasArrived(next, me);
+    const trip = arrived ? null : props.model.chosenTrip();
+    const { meetups, meetupsListener, reputation } = props.model.syncErrors;
 
     return (
       <>
@@ -57,9 +62,10 @@ const Home = observer(
           streak={props.model.profile.streak}
           rep={totalReputation(props.model.meetups, props.model.now, me)}
         />
+        <ErrorsView errors={[meetups, meetupsListener, reputation]} />
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
-        {next && (tripState.data || !tripState.promise || tripState.error
-          ? <NextMeetupView meetup={next} trip={tripState.data && tripState.data[0]} now={props.model.now} onMeetupSelect={meetupSelectACB} />
+        {next && (tripState.data || arrived || !tripState.promise || tripState.error
+          ? <NextMeetupView meetup={next} trip={trip} now={props.model.now} onMeetupSelect={meetupSelectACB} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {upcoming.length > 0 && (

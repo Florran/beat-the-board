@@ -19,7 +19,7 @@ export function MyLocationView(props) {
                 </span>
                 <input type="checkbox" role="switch" className="toggle" checked={props.on} onChange={toggleInputACB} />
             </label>
-            {props.on && props.failed && <button className="pill sm" onClick={retryClickACB}>Try again</button>}
+            {props.failed && <button className="pill sm" onClick={retryClickACB}>Try again</button>}
         </div>
     );
 }

@@ -75,7 +75,7 @@ test("an unchanged reputation is written once, but again after a failed write", 
   vi.spyOn(console, "error").mockImplementationOnce(() => {});
   run(true);
   await new Promise(resolve => setTimeout(resolve));
-  expect(state.meetupSyncError).toContain("reputation");
+  expect(state.syncErrors.reputation).toContain("reputation");
   run(false);
   run(true);
   expect(mocks.setDoc).toHaveBeenCalledTimes(2);
@@ -92,5 +92,15 @@ test("a late save error is not shown to the next user", async function lateError
   watchers[0].effect(watchers[0].read());
   state.user = { uid: "other" };
   await new Promise(resolve => setTimeout(resolve));
-  expect(state.meetupSyncError).toBeNull();
+  expect(state.syncErrors.reputation).toBeNull();
+});
+
+test("a late save does not clear the next user's error", async function lateSaveCB() {
+  const { state, watchers } = setup();
+  state.meetupsLoaded = true;
+  watchers[0].effect(watchers[0].read());
+  state.user = { uid: "other" };
+  state.setSyncError("reputation", "failed");
+  await new Promise(resolve => setTimeout(resolve));
+  expect(state.syncErrors.reputation).toBe("failed");
 });

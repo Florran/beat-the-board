@@ -3,13 +3,11 @@ import { Star } from "lucide-react";
 export function FriendRankingView(props) {
     function friendRowCB(friend) {
         function selectACB() {
-            if (friend.isMe) return;
             props.onSelect(friend);
-            window.location.hash = "#/friend";
         }
 
-        return (
-            <div key={friend.uid} className="between" onClick={selectACB}>
+        const row = (
+            <>
                 <div className="row">
                     {props.ranked && <span className="sub rank">{friend.rank}</span>}
                     <div className={friend.isMe ? "avatar me" : "avatar"}>
@@ -18,14 +16,17 @@ export function FriendRankingView(props) {
                     <div className="t2">{friend.isMe ? "You" : friend.username}</div>
                 </div>
                 <span className="pill sm repPill"><Star size={14} className="star" /> {friend.rep ?? "—"}</span>
-            </div>
+            </>
         );
+
+        if (friend.isMe) return <div key={friend.uid} className="between">{row}</div>;
+        return <a key={friend.uid} href="#/friend" className="between" onClick={selectACB}>{row}</a>;
     }
 
     return (
         <div className="col">
             <div className="col">{props.friends.map(friendRowCB)}</div>
-            {props.friends.length === 0 && <div className="sub">{props.emptyText}</div>}
+            {props.friends.length === 0 && <div className="sub">{props.searching ? "No friends found" : "No friends yet"}</div>}
         </div>
     );
 }

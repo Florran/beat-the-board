@@ -1,8 +1,9 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
-import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
+import { isReadableUser } from "./RemoteDataPersistence";
 
 const COLLECTION = "btbUsers"; // private, only the owner can read it
 export const PROFILES = "profiles"; // public, every signed in user can read it
@@ -10,7 +11,7 @@ export const PROFILES = "profiles"; // public, every signed in user can read it
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 
-export const auth = getAuth(app);
+const auth = getAuth(app);
 
 export function connectToPersistence(model, watchFunction) {
   // runs on page load and on every login/logout
@@ -37,8 +38,8 @@ export function connectToPersistence(model, watchFunction) {
 
     // new users have no document, so use defaults
     const data = userSnapshot.data() || {};
-    const profile = profileSnapshot.data() || data.profile || makeProfile(model.user);
-    model.setProfile({ ...profile, uid: model.user.uid });
+    const profile = profileSnapshot.data() || data.profile;
+    model.setProfile({ ...makeProfile(model.user), ...profile, uid: model.user.uid });
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
     model.setHomeStop(data.homeStop || null);
@@ -46,7 +47,7 @@ export function connectToPersistence(model, watchFunction) {
     model.setReady(true); // last, so nothing is saved before everything is read
 
     // save new users right away so their friend code stays the same
-    if (!profileSnapshot.exists()) saveProfileACB();
+    if (!profileSnapshot.data()?.friendCode) saveProfileACB();
   }
 
   function profileACB() {
@@ -94,6 +95,32 @@ export function connectToPersistence(model, watchFunction) {
       },
       { merge: true }
     ).catch(saveErrorACB);
+  }
+
+  function signInAttemptACB() {
+    return model.signInAttempt;
+  }
+
+  // The reaction runs during the click, which the browser requires to allow a popup
+  function signInACB() {
+    signInWithPopup(auth, new GoogleAuthProvider()).catch(signInErrorACB);
+  }
+
+  function signInErrorACB(error) {
+    model.setAuthError(error);
+  }
+
+  function signingOutACB() {
+    return model.signingOut;
+  }
+
+  function signOutErrorACB(error) {
+    console.error("Could not sign out:", error);
+    model.setSignOutError(error);
+  }
+
+  function signingOutChangedACB(signingOut) {
+    if (signingOut) logout().catch(signOutErrorACB);
   }
 
   let searchTimer = null;
@@ -144,7 +171,7 @@ export function connectToPersistence(model, watchFunction) {
       }
 
       const users = [...results[0].docs, ...results[1].docs].map(toProfileCB);
-      model.setFoundUsers(users.filter(notMeCB).filter(firstWithUidCB));
+      model.setFoundUsers(users.filter(isReadableUser).filter(notMeCB).filter(firstWithUidCB));
     }
   }
 
@@ -153,6 +180,8 @@ export function connectToPersistence(model, watchFunction) {
   }
 
   onAuthStateChanged(auth, authStateChangedACB);
+  watchFunction(signInAttemptACB, signInACB);
+  watchFunction(signingOutACB, signingOutChangedACB);
   watchFunction(checkACB, saveModelACB);
   watchFunction(profileACB, saveProfileACB);
   watchFunction(friendSearchTextACB, friendSearchChangedACB);

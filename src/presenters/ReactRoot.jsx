@@ -9,6 +9,7 @@ import { FriendProfile } from "./FriendProfilePresenter";
 import { Route } from "./RoutePresenter";
 import { GoogleAuth } from "./GoogleAuthPresenter";
 import { SuspenseView } from "../views/SuspenseView";
+import { ShellView } from "../views/ShellView";
 
 function createRouter(model) {
   return createHashRouter([
@@ -32,13 +33,10 @@ const ReactRoot = observer(
     }
 
     return (
-      <div className="shell">
-        <div className="shellMain">
-          {appCB()}
-        </div>
-        {props.model.ready && <Nav model={props.model} />}
-      </div>
-    )
+      <ShellView nav={props.model.ready && <Nav model={props.model} />}>
+        {appCB()}
+      </ShellView>
+    );
   }
 )
 

@@ -1,10 +1,14 @@
-import { describe, test, expect } from "vitest";
-import { meetupPhase, participantStatus, canCheckIn, canFinish } from "./LiveMeetupModel";
-import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup } from "./utilities";
+import { describe, test, expect, vi, afterEach } from "vitest";
+import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canStartTrip } from "./LiveMeetupModel";
+import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
 
 const meetup = { liveEnabled: true, startTime: 1000, answers: { me: "join" }, progress: {}, reports: [], delays: {} };
+
+afterEach(function realTimeCB() {
+  vi.useRealTimers();
+});
 
 describe("live meetups", function liveMeetupsCB() {
   test("stays active after the start until the host finishes", function staysActiveCB() {
@@ -30,6 +34,7 @@ describe("live meetups", function liveMeetupsCB() {
 });
 
 test("check-in updates only the current participant and only the host can finish", function ownCheckInCB() {
+  vi.useFakeTimers({ now: 2000 });
   const other = { eta: 3000, updatedAt: 1000, arrivedAt: null };
   const state = { ...model, now: 2000, profile: { uid: "me" }, meetups: [{ ...meetup, id: "test", host: "other", members: ["me", "other"], progress: { other } }] };
   state.checkIn("test");
@@ -62,6 +67,12 @@ describe("time limits", function timeLimitsCB() {
     expect(canCheckIn(makeMeetup({}), "me", START - 30 * MINUTE - 1)).toBe(false);
     expect(canCheckIn(makeMeetup({}), "me", START - 30 * MINUTE)).toBe(true);
     expect(canCheckIn(makeMeetup({ progress: { me: arrived } }), "me", START)).toBe(false);
+  });
+
+  test("a trip can be started from 2 hours before the start", function startTripCB() {
+    expect(canStartTrip(makeMeetup({}), "me", START - 120 * MINUTE - 1)).toBe(false);
+    expect(canStartTrip(makeMeetup({}), "me", START - 120 * MINUTE)).toBe(true);
+    expect(canStartTrip(makeMeetup({ progress: { me: arrived } }), "me", START)).toBe(false);
   });
 
   test("the host can finish after the grace period, or when everyone is here", function finishCB() {
@@ -98,8 +109,24 @@ describe("time limits", function timeLimitsCB() {
     expect(pendingInvites([invite], START - 1, "me")).toHaveLength(1);
     expect(pendingInvites([invite], START, "me")).toHaveLength(0);
 
+    vi.useFakeTimers({ now: START });
     const state = { ...model, now: START, profile: { uid: "me" }, meetups: [invite] };
     state.answerInvite("test", "join");
     expect(state.meetups[0].answers.me).toBeUndefined();
   });
+});
+
+test("only members who joined are listed as participants", function participantsCB() {
+  const invited = { ...meetup, members: ["me", "other"], names: { me: "Melvin", other: "Anna" } };
+  expect(participants(invited, 500)).toEqual([{ uid: "me", name: "Melvin", progress: undefined, status: "Not sharing ETA" }]);
+});
+
+test("positions older than 10 minutes are not shown", function oldPositionsCB() {
+  const minute = 60 * 1000;
+  const entries = [
+    { uid: "me", updatedAt: 10 * minute, eta: null },
+    { uid: "other", updatedAt: 11 * minute, eta: 5 * minute },
+  ];
+  const named = { startTime: 2 * minute, names: { other: "Anna" } };
+  expect(sharedPositions(entries, named, "me", 20 * minute)).toEqual([{ ...entries[1], username: "Anna", late: 3 }]);
 });

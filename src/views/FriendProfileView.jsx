@@ -7,7 +7,6 @@ export function FriendProfileView(props) {
 
     function declineACB() {
         props.onDecline();
-        window.location.hash = "#/you";
     }
 
     function removeACB() {
@@ -16,7 +15,6 @@ export function FriendProfileView(props) {
 
     function confirmRemoveACB() {
         props.onConfirmRemove();
-        window.location.hash = "#/you";
     }
 
     function cancelRemoveACB() {
@@ -29,7 +27,6 @@ export function FriendProfileView(props) {
 
     function confirmBlockACB() {
         props.onConfirmBlock();
-        window.location.hash = "#/you";
     }
 
     function cancelBlockACB() {
@@ -60,7 +57,7 @@ export function FriendProfileView(props) {
                     <div className="t2">{props.friend.username} wants to be your friend</div>
                     <div className="row">
                         <button className="pill sm on" onClick={acceptACB}>Accept</button>
-                        <button className="pill sm" onClick={declineACB}>Decline</button>
+                        <a href="#/you" className="pill sm" onClick={declineACB}>Decline</a>
                     </div>
                 </div>
             )}
@@ -68,7 +65,7 @@ export function FriendProfileView(props) {
                 <div className="card between">
                     <div className="t2">Remove {props.friend.username}?</div>
                     <div className="row">
-                        <button className="pill sm on" onClick={confirmRemoveACB}>Yes</button>
+                        <a href="#/you" className="pill sm on" onClick={confirmRemoveACB}>Yes</a>
                         <button className="pill sm" onClick={cancelRemoveACB}>No</button>
                     </div>
                 </div>
@@ -80,7 +77,7 @@ export function FriendProfileView(props) {
                     <div className="t2">Block {props.friend.username}?</div>
                     <div className="sub">They are removed and can't be found until you unblock them.</div>
                     <div className="row">
-                        <button className="pill sm on" onClick={confirmBlockACB}>Block</button>
+                        <a href="#/you" className="pill sm on" onClick={confirmBlockACB}>Block</a>
                         <button className="pill sm" onClick={cancelBlockACB}>Cancel</button>
                     </div>
                 </div>

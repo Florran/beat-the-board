@@ -44,8 +44,8 @@ export function reputationChange(meetup, now, uid) {
 
   const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
   if (!arrivedAt) {
-    // the host finished while an SL delay still excused me, so I never got the chance to check in
-    return excused > onTime && meetup.finishedAt <= excused ? 0 : -1;
+    // the host finished while I still had time to get there, so I never got the chance to check in
+    return meetup.finishedAt <= excused ? 0 : -1;
   }
   if (arrivedAt <= onTime) return 1;
   return arrivedAt <= excused ? 0 : -1;
@@ -65,4 +65,15 @@ export function totalReputation(meetups, now, uid) {
 
   const joined = meetups.filter(isJoinedCB);
   return joined.reduce(addReputationCB, 0);
+}
+
+// The people I have reported as late to a meetup
+export function reportedBy(meetup, uid) {
+  function isMyReportCB(report) {
+    return report.from === uid;
+  }
+  function aboutCB(report) {
+    return report.about;
+  }
+  return meetup.reports.filter(isMyReportCB).map(aboutCB);
 }

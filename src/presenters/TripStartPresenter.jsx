@@ -1,0 +1,49 @@
+import { observer } from "mobx-react-lite";
+import { myLocationText, myPlaceText } from "../utilities";
+import { HomeStopView } from "../views/HomeStopView";
+import { MyLocationView } from "../views/MyLocationView";
+
+// Where my trips start: the home stop or my GPS position
+const TripStart = observer(
+    function TripStartRenderer(props) {
+        function homeStopTextACB(text) {
+            props.model.setHomeStopSearchText(text);
+        }
+
+        function pickHomeStopACB(stop) {
+            props.model.chooseHomeStop(stop);
+        }
+
+        function useMyLocationACB(use) {
+            props.model.setUseMyLocation(use);
+        }
+
+        function retryMyLocationACB() {
+            props.model.retryMyLocation();
+        }
+
+        const { useMyLocation, myLocation, myLocationError, homeStop } = props.model;
+
+        return (
+            <>
+                <HomeStopView
+                    stop={homeStop}
+                    text={props.model.homeStopSearchText}
+                    stops={props.model.homeStopSearchPromiseState.data}
+                    onTextChange={homeStopTextACB}
+                    onPick={pickHomeStopACB}
+                />
+                <MyLocationView
+                    on={useMyLocation}
+                    status={myLocationText(useMyLocation, !!myLocationError, myLocation, homeStop)}
+                    place={useMyLocation ? myPlaceText(myLocation, props.model.myPlacePromiseState.data) : null}
+                    failed={useMyLocation && !!myLocationError}
+                    onRetry={retryMyLocationACB}
+                    onToggle={useMyLocationACB}
+                />
+            </>
+        );
+    }
+);
+
+export { TripStart };

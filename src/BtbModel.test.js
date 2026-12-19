@@ -1,9 +1,14 @@
-import { test, expect } from "vitest";
+import { test, expect, vi, afterEach } from "vitest";
 import { model } from "./BtbModel";
 import { isValidMeetupDraft, toDateInput } from "./utilities";
 import { participantStatus } from "./LiveMeetupModel";
 
 const DAY = 24 * 60 * 60 * 1000;
+const START = Date.parse("2026-01-01T10:00:00Z");
+
+afterEach(function realTimeCB() {
+  vi.useRealTimers();
+});
 
 const draft = {
   title: "Fika",
@@ -42,11 +47,12 @@ test("live status applies the same grace boundary", function liveGraceCB() {
   expect(participantStatus(meetup, "me", 1000000)).toBe("Late");
 });
 
-test("a new trip cannot change my SL delay after check-in", function lockedDelayCB() {
+test("the saved SL delay is at most an hour and locked after the check-in or the start", function lockedDelayCB() {
+  vi.useFakeTimers({ now: START - 60000 });
   const meetup = {
     id: "m",
     liveEnabled: true,
-    startTime: 1000,
+    startTime: START,
     answers: { me: "join" },
     delays: { me: 8 },
     progress: {},
@@ -54,9 +60,10 @@ test("a new trip cannot change my SL delay after check-in", function lockedDelay
   };
   const state = {
     ...model,
-    now: 2000,
+    now: START - 60000,
     profile: { uid: "me" },
     meetups: [meetup],
+    plannedMeetupId: "m",
     nextTripPromiseState: { data: [{ delay: 0 }] },
   };
   state.checkIn("m");
@@ -64,8 +71,51 @@ test("a new trip cannot change my SL delay after check-in", function lockedDelay
   expect(state.meetups[0].delays.me).toBe(8);
 
   state.meetups = [meetup];
+  state.nextTripPromiseState = { data: [{ delay: 75 }] };
   state.saveNextTripDelay();
-  expect(state.meetups[0].delays.me).toBe(0);
+  expect(state.meetups[0].delays.me).toBe(60); // an hour is the most that is excused
+
+  state.meetups = [meetup];
+  vi.setSystemTime(START);
+  state.saveNextTripDelay();
+  expect(state.meetups[0].delays.me).toBe(8);
+});
+
+test("answers and check-ins use the exact time, not the latest tick", function exactTimeCB() {
+  vi.useFakeTimers({ now: START });
+  const meetup = { id: "m", liveEnabled: true, startTime: START, answers: {}, delays: {}, progress: {} };
+  const state = { ...model, now: START - 20000, profile: { uid: "me" }, meetups: [meetup] };
+  state.answerInvite("m", "join");
+  expect(state.meetups[0].answers.me).toBeUndefined();
+  expect(state.now).toBe(START);
+
+  const threeHours = 3 * 60 * 60 * 1000;
+  state.meetups = [{ ...meetup, answers: { me: "join" } }];
+  vi.setSystemTime(START + threeHours + 1);
+  state.checkIn("m");
+  expect(state.meetups[0].progress.me).toBeUndefined();
+  vi.setSystemTime(START + threeHours);
+  state.checkIn("m");
+  expect(state.meetups[0].progress.me.arrivedAt).toBe(START + threeHours);
+});
+
+test("no trip is planned to a meetup I have checked in to", function arrivedCB() {
+  vi.useFakeTimers({ now: START });
+  const meetup = {
+    id: "m", liveEnabled: true, startTime: START, coord: [59, 18], answers: { me: "join" }, progress: { me: { arrivedAt: START } },
+  };
+  const state = {
+    ...model, now: START, profile: { uid: "me" }, meetups: [meetup], homeStop: { id: "stop" }, nextTripPromiseState: { data: [{}] },
+  };
+  state.planNextTrip();
+  expect(state.nextTripPromiseState.promise).toBeNull();
+});
+
+test("a friend removed while the form was open is not invited", function removedFriendCB() {
+  const friends = [{ uid: "a", username: "Anna" }];
+  const state = { ...model, profile: { uid: "me", username: "Melvin" }, friends, meetups: [], newMeetup: { ...draft, invited: ["a", "gone"] } };
+  state.createMeetup();
+  expect(state.meetups[0].members).toEqual(["me", "a"]);
 });
 
 test("the draft follows the clock until a time is chosen", function draftTimeCB() {
@@ -83,10 +133,11 @@ test("a new answer from SL updates my ETA, and a missing trip shows an error", f
     const stop = { name: "T-Centralen", plannedTime: "10:00" };
     return { arrival: arrival, delay: 4, legs: [{ kind: "ride", name: name, from: stop, to: stop }] };
   }
-  const meetup = { id: "m", liveEnabled: true, startTime: 5000, answers: { me: "join" }, delays: {}, progress: {} };
+  vi.useFakeTimers({ now: START });
+  const meetup = { id: "m", liveEnabled: true, startTime: START, answers: { me: "join" }, delays: {}, progress: {} };
   const state = {
     ...model,
-    now: 2000,
+    now: START,
     profile: { uid: "me" },
     meetups: [meetup],
     liveTrip: { meetupId: "m", uid: "me", trip: makeTrip("17", "2026-01-01T10:20:00Z") },
@@ -102,19 +153,21 @@ test("a new answer from SL updates my ETA, and a missing trip shows an error", f
   expect(state.liveEtaError).toContain("Could not refresh");
 });
 
-test("only the same error is cleared when something works again", function clearErrorCB() {
-  const state = { ...model, meetupSyncError: "disconnected" };
-  state.clearMeetupSyncError("could not save");
-  expect(state.meetupSyncError).toBe("disconnected");
-  state.clearMeetupSyncError("disconnected");
-  expect(state.meetupSyncError).toBeNull();
+test("errors from different sources don't clear each other", function clearErrorCB() {
+  const state = { ...model };
+  state.setSyncError("meetups", "disconnected");
+  state.setSyncError("reputation", "could not save");
+  state.clearSyncError("meetups");
+  expect(state.syncErrors.meetups).toBeNull();
+  expect(state.syncErrors.reputation).toBe("could not save");
 });
 
 test("checking in ends the trip, so nothing more is shared", function checkInEndsTripCB() {
-  const meetup = { id: "m", liveEnabled: true, startTime: 1000, answers: { me: "join" }, delays: {}, progress: {} };
+  vi.useFakeTimers({ now: START });
+  const meetup = { id: "m", liveEnabled: true, startTime: START, answers: { me: "join" }, delays: {}, progress: {} };
   const state = {
     ...model,
-    now: 2000,
+    now: START,
     profile: { uid: "me" },
     meetups: [meetup],
     startedTripMeetupId: "m",
@@ -126,4 +179,26 @@ test("checking in ends the trip, so nothing more is shared", function checkInEnd
   expect(state.startedTripMeetupId).toBeNull();
   expect(state.liveTrip).toBeNull();
   expect(state.liveEtaError).toBeNull();
+});
+
+test("a late answer from SL does not give its delay to the following meetup", function followingMeetupCB() {
+  vi.useFakeTimers({ now: START });
+  const following = { id: "next", liveEnabled: true, startTime: START + 60000, answers: { me: "join" }, delays: {}, progress: {} };
+  const state = {
+    ...model, profile: { uid: "me" }, meetups: [following], plannedMeetupId: "first", nextTripPromiseState: { data: [{ delay: 17 }] },
+  };
+  state.saveNextTripDelay();
+  expect(state.meetups[0].delays.me).toBeUndefined();
+});
+
+test("the check-in sends an SL delay that could not be saved again", function delayAgainCB() {
+  vi.useFakeTimers({ now: START });
+  const meetup = { id: "m", liveEnabled: true, startTime: START + 60000, answers: { me: "join" }, delays: {}, progress: {} };
+  const state = {
+    ...model, profile: { uid: "me" }, meetups: [meetup], plannedMeetupId: "m", nextTripPromiseState: { data: [{ delay: 15 }] },
+  };
+  state.saveNextTripDelay();
+  state.meetups = [meetup]; // Firestore rejected the save
+  state.checkIn("m");
+  expect(state.meetups[0].delays.me).toBe(15);
 });

@@ -28,10 +28,11 @@ export function connectReputationToPersistence(model, watchFunction) {
       console.error("Could not publish reputation:", error);
       if (lastSaved === value) lastSaved = null; // try again next time
       if (model.user?.uid !== uid) return; // someone else has logged in since
-      model.setMeetupSyncError(SAVE_ERROR);
+      model.setSyncError("reputation", SAVE_ERROR);
     }
     function savedACB() {
-      model.clearMeetupSyncError(SAVE_ERROR);
+      if (model.user?.uid !== uid) return;
+      model.clearSyncError("reputation");
     }
 
     setDoc(doc(db, PROFILES, uid), { rep }, { merge: true }).then(savedACB).catch(saveErrorACB);

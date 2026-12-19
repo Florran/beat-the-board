@@ -1,3 +1,5 @@
+import { AttendeeView } from "./AttendeeView";
+import { ErrorsView } from "./ErrorsView";
 import { formatTime } from "../utilities";
 
 export function MeetupLiveView(props) {
@@ -12,10 +14,9 @@ export function MeetupLiveView(props) {
     const progress = person.progress;
     return (
       <div className="between" key={person.uid}>
-        <div>
-          <strong>{person.name}</strong>
-          <div>{person.status}</div>
-        </div>
+        <AttendeeView name={person.name} isMe={person.uid === props.me} isHost={person.uid === props.host}>
+          <div className="sub">{person.status}</div>
+        </AttendeeView>
         {progress && (
           <div className="sub">
             {progress.arrivedAt ? "Checked in " : "ETA "}{formatTime(progress.arrivedAt || progress.eta)}
@@ -35,7 +36,7 @@ export function MeetupLiveView(props) {
       {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the start.</p>}
       {props.canFinish && <button className="btn" onClick={finishClickACB}>Finish meetup · show results</button>}
       {!props.canFinish && props.waitingToFinish && <p className="sub">You can finish when everyone is here or the grace period is over.</p>}
-      {props.error && <p role="alert">{props.error}</p>}
+      <ErrorsView errors={props.errors} />
     </section>
   );
 }

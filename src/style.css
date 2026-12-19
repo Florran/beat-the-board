@@ -242,6 +242,14 @@ body {
   padding: 14px 16px;
 }
 
+a.card,
+a.between,
+a.row,
+a.pill {
+  color: inherit;
+  text-decoration: none;
+}
+
 .t2 {
   font-size: 15px;
   font-weight: 700;
@@ -322,7 +330,11 @@ button {
 }
 
 .error {
-  color: #dc2626;
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .error {
+  color: #f87171;
 }
 
 .success {

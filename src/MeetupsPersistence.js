@@ -1,5 +1,7 @@
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "./firestoreModel";
+import { isReadableMeetup, repairedMeetup } from "./RemoteDataPersistence";
+import { canShareProgress } from "./LiveMeetupModel";
 
 const MEETUPS = "meetups";
 const SAVE_ERROR = "Could not save your meetup update. Check your connection and that your clock is right, then reload and try again.";
@@ -8,18 +10,44 @@ export function connectMeetupsToPersistence(model, watchFunction) {
     let unsubscribe = null;
     let remoteMeetups = []; // what Firestore last sent us
 
-    function saveErrorACB(error) {
-        console.error("Could not save meetup to Firestore:", error);
-        model.setMeetupSyncError(SAVE_ERROR);
+    let failedSaves = new Set(); // a new set for every login, so a late answer can't reach the next user
+
+    function forgetFailed(saves) {
+        function removeCB(save) {
+            failedSaves.delete(save);
+        }
+        if (failedSaves.size === 0) return;
+        saves.forEach(removeCB);
+        if (failedSaves.size === 0) model.clearSyncError("meetups");
     }
 
-    function savedACB() {
-        model.clearMeetupSyncError(SAVE_ERROR);
+    function etaSave(meetup) {
+        return meetup.id + " eta"; // the ETA and its delay belong together
+    }
+
+    // The error stays until everything that failed is saved, a new ETA must not hide a failed check-in.
+    // done is what no longer matters once this is saved
+    function watchSave(promise, saves, done = saves) {
+        const failed = failedSaves;
+
+        function addCB(save) {
+            failed.add(save);
+        }
+        function savedACB() {
+            if (failed === failedSaves) forgetFailed(done);
+        }
+        function saveErrorACB(error) {
+            console.error("Could not save meetup to Firestore:", error);
+            if (failed !== failedSaves) return;
+            saves.forEach(addCB);
+            model.setSyncError("meetups", SAVE_ERROR);
+        }
+        promise.then(savedACB).catch(saveErrorACB);
     }
 
     function listenErrorACB(error) {
         console.error("Could not read meetups from Firestore:", error);
-        model.setMeetupSyncError("Live updates are disconnected. Reload to reconnect.");
+        model.setSyncError("meetupsListener", "Live updates are disconnected. Reload to reconnect.");
     }
 
     // Start listening when a user is logged in and their data is read, stop when they log out
@@ -31,6 +59,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (unsubscribe) unsubscribe();
         unsubscribe = null;
         remoteMeetups = [];
+        failedSaves = new Set();
         if (!uid) return;
 
         const myMeetups = query(collection(db, MEETUPS), where("members", "array-contains", uid));
@@ -42,7 +71,12 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             return { ...meetupDoc.data(), id: meetupDoc.id };
         }
 
-        remoteMeetups = snapshot.docs.map(toMeetupCB);
+        remoteMeetups = snapshot.docs.map(toMeetupCB).filter(isReadableMeetup).map(repairedMeetup);
+        // no ETA can be saved any more when I have arrived or the meetup is over
+        function isOverCB(meetup) {
+            return !canShareProgress(meetup, model.user?.uid, Date.now());
+        }
+        forgetFailed(remoteMeetups.filter(isOverCB).map(etaSave));
         model.setPersistedMeetups(remoteMeetups, !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
     }
 
@@ -63,7 +97,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const meetupRef = doc(db, MEETUPS, meetup.id);
 
             if (!remote) {
-                setDoc(meetupRef, meetup).then(savedACB).catch(saveErrorACB);
+                watchSave(setDoc(meetupRef, meetup), [meetup.id + " created"]);
                 return;
             }
 
@@ -84,7 +118,15 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const newReports = meetup.reports.filter(isMyNewReportCB);
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 
-            if (Object.keys(changes).length > 0) updateDoc(meetupRef, changes).then(savedACB).catch(saveErrorACB);
+            function toSaveCB(field) {
+                if (field === "progress." + me && myProgress.arrivedAt) return checkIn;
+                return field === "progress." + me || field === "delays." + me ? eta : meetup.id + " " + field;
+            }
+            const checkIn = meetup.id + " check-in";
+            const eta = etaSave(meetup);
+            const saves = Object.keys(changes).map(toSaveCB);
+            const done = saves.includes(checkIn) ? [...saves, eta] : saves; // the check-in replaces the ETA and sends the delay again
+            if (saves.length > 0) watchSave(updateDoc(meetupRef, changes), saves, done);
         }
 
         model.meetups.forEach(syncMeetupCB);

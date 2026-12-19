@@ -5,9 +5,11 @@ export function LoggedInUserView(props) {
 
   return (
     <div className="col">
-      <button className="btn light" onClick={logoutACB}>Sign out</button>
+      <button className="btn light" disabled={props.signingOut} onClick={logoutACB}>
+        {props.signingOut ? "Signing out…" : "Sign out"}
+      </button>
       <div className="sub">Signed in as {props.email}</div>
-      {props.error && <p role="alert">Could not log out. Please try again.</p>}
+      {props.failed && <p className="sub error" role="alert">Could not sign out. Please try again.</p>}
     </div>
   );
 }
