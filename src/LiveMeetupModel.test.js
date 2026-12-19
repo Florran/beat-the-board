@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canCancel, canStartTrip } from "./LiveMeetupModel";
+import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canCancel, canStartTrip, tripDisruption } from "./LiveMeetupModel";
 import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions, cancelledMeetups } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
@@ -219,6 +219,94 @@ describe("cancelling and leaving", function exitCB() {
       const state = stateFor(uid, now);
       state.leaveMeetup("m");
       expect(state.meetups[0].answers[uid]).toBe("join");
+    }
+  });
+});
+
+describe("SL delays on the planned trip", function disruptionCB() {
+  const START = new Date(2026, 11, 20, 18, 45).getTime();
+  const MIN = 60 * 1000;
+  const live = { startTime: START, graceMinutes: 2, liveEnabled: true, answers: { me: "join", anna: "join" } };
+  function at(minutes) {
+    return new Date(START + minutes * MIN).toISOString();
+  }
+  function trip(arrivalMinutes, delay, lineDelay) {
+    return {
+      arrival: at(arrivalMinutes),
+      delay,
+      legs: [
+        { kind: "walk", delay: 0, minutes: 3, from: { time: at(-30) }, to: { time: at(-27) } },
+        { kind: "ride", name: "4", mode: "Buss", delay: 0, minutes: 12, from: { time: at(-27) }, to: { time: at(-15) } },
+        { kind: "transfer", delay: 0, minutes: 2, from: { time: at(-15) }, to: { time: at(-13) } },
+        { kind: "ride", name: "14", mode: "Tunnelbana", delay: lineDelay, minutes: 10, from: { time: at(-12) }, to: { time: at(arrivalMinutes - 2) } },
+        { kind: "walk", delay: 0, minutes: 2, from: { time: at(arrivalMinutes - 2) }, to: { time: at(arrivalMinutes) } },
+      ],
+    };
+  }
+
+  test("no delay, no card", function noDelayCB() {
+    expect(tripDisruption(trip(-2, 0, 0), live, "me")).toBe(null);
+  });
+
+  test("the headline is the delay of the arrival, the badge the most delayed line", function headlineCB() {
+    const disruption = tripDisruption(trip(1, 3, 8), live, "me");
+    expect(disruption.title).toBe("Arriving ~3 min late");
+    expect(disruption.line.name).toBe("14");
+    expect(disruption).toMatchObject({ outcome: "onTime", detail: "If you check in when you arrive: on time, within the grace period" });
+  });
+
+  test("a late departure that doesn't change the arrival", function lineOnlyCB() {
+    expect(tripDisruption(trip(-5, 0, 4), live, "me")).toMatchObject({ title: "Departs ~4 min late", outcome: null, detail: "Your arrival is not affected" });
+  });
+
+  test("a transfer at risk shows even without any delay, and no arrival time", function transferCB() {
+    const tight = trip(-5, 0, 0);
+    tight.legs[1] = { ...tight.legs[1], to: { time: at(-13.5) } };
+    expect(tripDisruption(tight, live, "me")).toMatchObject({ title: "Transfer at risk", arrival: null, outcome: null });
+    expect(tripDisruption(trip(-5, 0, 0), live, "me")).toBe(null);
+  });
+
+  test("each kind of late says why", function reasonsCB() {
+    expect(tripDisruption(trip(12, 4, 4), live, "me").detail).toBe("If you check in when you arrive: about 6 min later than SL's delay explains");
+    expect(tripDisruption(trip(8, 8, 8), { ...live, slExcuse: false }, "me").detail).toBe("If you check in when you arrive: late, and SL delays aren't excused in this meetup");
+    expect(tripDisruption(trip(95, 90, 90), live, "me").detail).toBe("If you check in when you arrive: late. SL excuses at most 60 min");
+  });
+
+  test("no verdict when rep doesn't depend on the arrival", function noVerdictCB() {
+    expect(tripDisruption(trip(20, 3, 3), { startTime: START }, "me")).toMatchObject({ outcome: null, detail: "If someone reports you late, SL excuses it" });
+    expect(tripDisruption(trip(20, 3, 3), { ...live, repOn: false }, "me")).toMatchObject({ outcome: null, detail: "No rep on this meetup" });
+    expect(tripDisruption(trip(20, 3, 3), { ...live, answers: { me: "join", anna: "cant" } }, "me")).toMatchObject({ outcome: null, detail: "No rep until someone else joins" });
+  });
+
+  test("a broken arrival time shows no card", function brokenCB() {
+    expect(tripDisruption({ ...trip(5, 5, 5), arrival: "soon" }, live, "me")).toBe(null);
+  });
+
+  test("the verdict matches the rep from planning the trip and checking in on arrival", function parityCB() {
+    const expected = { onTime: 1, excused: 0, late: -1 };
+    for (const slExcuse of [true, false]) {
+      for (let delay = 1; delay <= 70; delay += 3) {
+        for (let arrivalMinutes = -5; arrivalMinutes <= 80; arrivalMinutes += 1) {
+          const planned = trip(arrivalMinutes, delay, delay);
+          const state = {
+            ...model,
+            profile: { uid: "me" },
+            now: START - 60 * MIN,
+            tick: function keepTimeCB() {},
+            meetups: [{ ...live, id: "m", slExcuse, members: ["me", "anna"], reports: [], delays: {}, progress: {}, names: {} }],
+            nextTripPromiseState: { data: [planned] },
+            chosenTripIndex: 0,
+            plannedMeetupId: "m",
+            updateMeetup: function updateCB(id, changes) {
+              this.meetups = [{ ...this.meetups[0], ...changes }];
+            },
+          };
+          state.saveNextTripDelay();
+          const disruption = tripDisruption(planned, state.meetups[0], "me");
+          const arrived = { ...state.meetups[0], finishedAt: START + 4 * 60 * MIN, progress: { me: { arrivedAt: START + arrivalMinutes * MIN } } };
+          expect(reputationChange(arrived, START + 5 * 60 * MIN, "me")).toBe(expected[disruption.outcome]);
+        }
+      }
     }
   });
 });

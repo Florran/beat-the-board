@@ -111,3 +111,64 @@ export function participants(meetup, now) {
   }
   return meetup.members.filter(isGoingCB).map(toParticipantCB);
 }
+
+// True when a ride arrives too late to reach the next ride, counting the walks and transfers between them
+function missesTransfer(legs) {
+  let previousArrival = null;
+  let between = 0;
+  for (const leg of legs) {
+    if (leg.kind !== "ride") {
+      between += leg.minutes || 0;
+      continue;
+    }
+    const departure = new Date(leg.from.time).getTime();
+    if (previousArrival !== null && previousArrival + between * MINUTE > departure) return true;
+    previousArrival = new Date(leg.to.time).getTime();
+    between = 0;
+  }
+  return false;
+}
+export function tripDisruption(trip, meetup, uid) {
+  function isRideCB(leg) {
+    return leg.kind === "ride";
+  }
+  function mostDelayedCB(worst, leg) {
+    return leg.delay > worst.delay ? leg : worst;
+  }
+  function otherJoinedCB(other) {
+    return other !== uid && meetup.answers?.[other] === "join";
+  }
+
+  const rides = trip.legs.filter(isRideCB);
+  const mostDelayed = rides.length > 0 ? rides.reduce(mostDelayedCB) : null;
+  const line = mostDelayed && mostDelayed.delay > 0 ? mostDelayed : null;
+  const delay = Math.max(trip.delay || 0, 0);
+  const arrival = new Date(trip.arrival).getTime();
+
+  // SL doesn't plan a new trip when a delay breaks a transfer, so the arrival time can't be trusted
+  if (missesTransfer(trip.legs)) {
+    return { line, title: "Transfer at risk", arrival: null, outcome: null, detail: "A delay may make you miss a transfer. Check the trip below" };
+  }
+  if ((!line && delay === 0) || !Number.isFinite(arrival)) return null;
+
+  const title = delay > 0 ? "Arriving ~" + delay + " min late" : "Departs ~" + line.delay + " min late";
+  const result = { line, title, arrival, outcome: null, detail: "" };
+  if (delay === 0) return { ...result, detail: "Your arrival is not affected" };
+
+  const slExcuse = meetup.slExcuse !== false;
+  if (meetup.repOn === false) return { ...result, detail: "No rep on this meetup" };
+  if (!meetup.liveEnabled) {
+    return { ...result, detail: slExcuse ? "If someone reports you late, SL excuses it" : "SL delays aren't excused in this meetup" };
+  }
+  if (!Object.keys(meetup.answers || {}).some(otherJoinedCB)) return { ...result, detail: "No rep until someone else joins" };
+
+  const minutesLate = Math.ceil((arrival - onTimeUntil(meetup)) / MINUTE);
+  const excuse = slExcuse ? excusableDelay(delay) : 0;
+  if (minutesLate <= 0) {
+    return { ...result, outcome: "onTime", detail: "If you check in when you arrive: " + (arrival > meetup.startTime ? "on time, within the grace period" : "on time") };
+  }
+  if (minutesLate <= excuse) return { ...result, outcome: "excused", detail: "If you check in when you arrive: late, but excused by SL" };
+  if (!slExcuse) return { ...result, outcome: "late", detail: "If you check in when you arrive: late, and SL delays aren't excused in this meetup" };
+  if (delay > MAX_EXCUSE) return { ...result, outcome: "late", detail: "If you check in when you arrive: late. SL excuses at most " + MAX_EXCUSE + " min" };
+  return { ...result, outcome: "late", detail: "If you check in when you arrive: about " + (minutesLate - excuse) + " min later than SL's delay explains" };
+}
