@@ -1,9 +1,8 @@
-import { formatDayTime, formatTime, leaveText, lineColor, goingPeople } from "../utilities";
+import { formatDayTime, formatTime, leaveText, lineColor, goingPeople, mapBounds, tripStartPoint } from "../utilities";
+import { MapView } from "./MapView";
 import { MeetupIconView } from "./MeetupIconView";
 import { TriangleExclamationPoint } from "lucide-react";
 import { Fragment } from "react";
-
-
 
 export function NextMeetupView(props) {
   function openClickACB() {
@@ -15,7 +14,7 @@ export function NextMeetupView(props) {
   return (
     <div className="col">
       <div className="label">Next meetup</div>
-      <div className="hero">
+      <div className="hero nextMeetup">
         <div className="between">
           <div>
             <div className="t1"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
@@ -37,8 +36,16 @@ export function NextMeetupView(props) {
             </div>
             <div className="row">{props.trip.lines.map(lineBadgeCB)}</div>
             {props.trip.delay > 0 && <div className="sub"><TriangleExclamationPoint size={14} /> Delayed {props.trip.delay} min</div>}
-            <a className="sub" href="#/route">See route →</a>
+            <a className="sub routeLink" href="#/route">See route →</a>
           </div>
+        )}
+        {props.trip && props.meetup.coord && (
+          <MapView
+            place={props.meetup}
+            start={tripStartPoint(props.trip)}
+            legs={props.trip.legs}
+            bounds={mapBounds(props.meetup, props.trip)}
+          />
         )}
         <a className="btn light" href="#/meetup" onClick={openClickACB} >Open meetup →</a>
       </div>

@@ -37,8 +37,7 @@ export const model = {
   sentRequests: [],
   friendSearchText: "",
   addFriendMessage: null,
-  copyAttempt: 0, // goes up on every click on "Copy"
-  friendCodeCopied: null, // true when copied, false when the browser refused
+  copyAttempt: null, // the friend or meetup code and the clipboard result
   friendToRemove: null,
   currentFriendUid: null,
   friendToBlock: null,
@@ -145,7 +144,7 @@ export const model = {
     this.sentRequests = [];
     this.friendSearchText = "";
     this.addFriendMessage = null;
-    this.friendCodeCopied = null;
+    this.copyAttempt = null;
     this.friendToRemove = null;
     this.currentFriendUid = null;
     this.friendToBlock = null;
@@ -200,12 +199,14 @@ export const model = {
 
   setCurrentPath(path) {
     this.currentPath = path;
-    this.friendCodeCopied = null;
+    this.copyAttempt = null;
   },
 
   setCurrentMeetupId(id) {
-    // a message written for one meetup should not be sent to another
-    if (id !== this.currentMeetupId) this.feedText = "";
+    if (id !== this.currentMeetupId) {
+      this.copyAttempt = null;
+      this.feedText = "";
+    }
     this.currentMeetupId = id;
     this.meetupToExit = null;
   },
@@ -807,13 +808,12 @@ export const model = {
   },
 
   // The reaction that copies runs during the click, which the browser requires
-  copyFriendCode() {
-    this.friendCodeCopied = null;
-    this.copyAttempt = this.copyAttempt + 1;
+  copyCode(code) {
+    this.copyAttempt = { code, copied: null };
   },
 
-  setFriendCodeCopied(copied) {
-    this.friendCodeCopied = copied;
+  setCodeCopied(attempt, copied) {
+    if (this.copyAttempt === attempt) attempt.copied = copied;
   },
 
   cancelSentRequest(user) {

@@ -4,7 +4,7 @@ export function FriendCodeView(props) {
     }
 
     return (
-        <div className="col">
+        <div className="col friendCode">
             <div className="label">Your friend code</div>
             <div className="card between">
                 <div>

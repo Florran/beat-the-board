@@ -1,7 +1,6 @@
-import { MeetupRulesView } from "./MeetupRulesView";
-import { MeetupIconView } from "./MeetupIconView";
+import { AttendeeView } from "./AttendeeView";
 import { ErrorsView } from "./ErrorsView";
-import { formatDayTime, formatTime } from "../utilities";
+import { formatRepChange, formatTime } from "../utilities";
 
 export function MeetupResultsView(props) {
   function attendeeRowCB(person) {
@@ -9,13 +8,11 @@ export function MeetupResultsView(props) {
       props.onReportLate(person.uid);
     }
 
-    const sign = person.rep > 0 ? "+" : "";
     const showReport = !props.meetup.liveEnabled && person.uid !== props.me;
     return (
       <li key={person.uid} className="resultRow">
         {props.meetup.liveEnabled && <span className="rank t2">{person.place ?? "–"}</span>}
-        <div className="resultPerson">
-          <div className="t2">{person.username}{person.uid === props.me && <span className="sub"> (you)</span>}</div>
+        <AttendeeView name={person.username} isMe={person.uid === props.me} isHost={person.uid === props.meetup.host}>
           {props.meetup.liveEnabled && (
             <div className="sub">
               {person.arrivedAt
@@ -26,27 +23,23 @@ export function MeetupResultsView(props) {
             </div>
           )}
           {person.slExcused && <div className="sub">Excused by SL delay</div>}
-        </div>
+        </AttendeeView>
         {showReport && (props.reported.includes(person.uid)
           ? <span className="sub">Reported</span>
           : <button className="pill sm" onClick={lateClickACB}>Late</button>)}
-        <span className="pill sm repPill">{sign}{person.rep} rep</span>
+        {props.meetup.repOn !== false && <span className="pill sm repPill">{formatRepChange(person.rep)}</span>}
       </li>
     );
   }
 
   return (
-    <div className="col">
-      <a href="#/" className="sub">← Home</a>
-      <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
-      <div className="sub">Start · {formatDayTime(props.meetup.startTime)}</div>
-      <div className="label">Results</div>
-      <MeetupRulesView meetup={props.meetup} />
+    <section className="card col" aria-label="Results">
+      <div className="t1">Results</div>
       <ErrorsView errors={props.errors} />
-      <ol className="card resultList" aria-label={props.meetup.liveEnabled ? "Arrival order" : "Participants"}>
+      <ol className="col resultList" aria-label={props.meetup.liveEnabled ? "Arrival order" : "Participants"}>
         {props.results.map(attendeeRowCB)}
       </ol>
-    </div>
+    </section>
   );
 }
 

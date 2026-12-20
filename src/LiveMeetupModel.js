@@ -173,7 +173,7 @@ export function tripDisruption(trip, meetup, uid) {
   }
   if ((!line && delay === 0) || !Number.isFinite(arrival)) return null;
 
-  const title = delay > 0 ? "Arriving ~" + delay + " min late" : "Departs ~" + line.delay + " min late";
+  const title = delay > 0 ? "SL delay · ~" + delay + " min" : "Departure delayed ~" + line.delay + " min";
   const result = { line, title, arrival, outcome: null, detail: "" };
   if (delay === 0) return { ...result, detail: "Your arrival is not affected" };
 

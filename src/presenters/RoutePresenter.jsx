@@ -53,14 +53,22 @@ const Route = observer(
     // after the start the Sharing card and the meetup page follow the live ETA instead
     const disruption = trip && !started ? tripDisruption(trip, meetup, me) : null;
 
-    // the map is shown even without a trip, so you still see where you are and where you are going
+    // the map is shown even without a trip, so you still see where you are and where you are going.
+    // Next to the meetup on desktop the meetup's map already shows the trip
     return (
       <PageLayoutView>
         {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {trip && !started && <RouteDisruptionView disruption={disruption} />}
-        {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={trips.indexOf(trip)} onChoose={chooseTripACB} />}
-        {meetup.coord && (
+        {trip && !started && (
+          <RouteOptionsView
+            options={routeOptions(trips, meetup.startTime)}
+            startTime={meetup.startTime}
+            chosenIndex={trips.indexOf(trip)}
+            onChoose={chooseTripACB}
+          />
+        )}
+        {meetup.coord && !props.besideMeetup && (
           <MapView
             place={{ name: meetup.place, coord: meetup.coord }}
             start={start}

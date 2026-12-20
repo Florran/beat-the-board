@@ -65,6 +65,10 @@ export function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
+export function formatRepChange(change) {
+  return (change > 0 ? "+" : "") + change + " rep";
+}
+
 // Joined meetups that are planned or live, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {
@@ -87,8 +91,9 @@ export function nextMeetup(meetups, now, me) {
 
 // What the meetup's rules say about SL delays
 export function slRuleText(meetup) {
-  if (meetup.slExcuse === false) return "no exception";
-  return meetup.liveEnabled ? "excuse being equally late (0 rep)" : "excused (0 rep if late)";
+  if (meetup.slExcuse === false) return "SL delays don't excuse a late arrival.";
+  if (!meetup.liveEnabled) return "If SL delays you and you're late, you get 0 rep.";
+  return "A 5-minute SL delay covers up to 5 minutes of lateness for 0 rep. The limit is 60 minutes.";
 }
 
 // members that answered join
@@ -251,23 +256,26 @@ function changesText(count) {
   return count + " changes";
 }
 
-// One card per SL trip. SLs own suggestion always comes first and is never replaced
-export function routeOptions(trips) {
+// Keep SL's order so the option index still selects the same trip.
+export function routeOptions(trips, startTime) {
   const changes = trips.map(changeCountCB);
   const fewestIndex = changes.indexOf(Math.min(...changes));
 
-  function labelOf(trip, index) {
+  function labelOf(index) {
     if (index === 0) return "SL suggests";
     if (index === fewestIndex && changes[index] < changes[0]) return "Fewer changes";
-    return new Date(trip.departure) < new Date(trips[0].departure) ? "Earlier" : "Later";
+    return "";
   }
 
   function optionCB(trip, index) {
+    const minutes = Math.round((new Date(trip.arrival) - new Date(trip.departure)) / 60000);
     return {
       index: index,
+      departure: trip.departure,
       arrival: trip.arrival,
-      label: labelOf(trip, index),
-      detail: changesText(changes[index]),
+      minutesFromStart: minutesLate(trip.arrival, startTime),
+      label: labelOf(index),
+      detail: minutes + " min · " + changesText(changes[index]),
     };
   }
 
