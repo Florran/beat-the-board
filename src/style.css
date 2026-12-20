@@ -9,7 +9,6 @@
     /* TODO: look in to if the "logo" should change */
     --amber: #F5A524;   /* the brand square */
     --star: #FFE100;    /* reputation star icon */
-    --flame: #FCA103;   /* streak flame icon */
     --hero: radial-gradient(140% 120% at 0% 85%, #4A4A4D 0%, #1E1E20 38%, #050505 75%);
 
     /* SL line colors, close to SL's own */
@@ -160,12 +159,6 @@ body {
 }
 
 /* home header */
-.homeHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 17px;
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -604,8 +597,99 @@ a.btn {
   fill: var(--star);
 }
 
-.flame {
-  color: var(--flame);
+/* Home and You: each stop represents one rank. */
+.repCard {
+  --soft: #c3c9d2;
+  --fire: #ff9138;
+  container-type: inline-size;
+  background: radial-gradient(ellipse 105% 135% at 0% 100%, #505054, #242426 40%, #060606 88%);
+  padding: 18px;
+  gap: 0;
+}
+
+[data-theme="dark"] .repCard {
+  --soft: #364052;
+  --fire: #aa4000;
+  background: radial-gradient(ellipse 105% 135% at 0% 100%, #bdbdbb, #e1e1df 40%, #fafafa 88%);
+}
+
+.repIdentity, .repStreak .repTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.repIdentity svg { flex: none; }
+.repStreak { text-align: right; max-width: 40%; }
+.repStreak .repTitle { justify-content: flex-end; gap: 4px; }
+.repStreak .active { color: var(--fire); }
+
+.repCaption {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .065em;
+  text-transform: uppercase;
+  color: var(--soft);
+  margin-bottom: 3px;
+}
+
+.repTitle {
+  font-size: clamp(20px, 8cqw, 29px);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  line-height: 1.13;
+}
+
+.repTitle.long { font-size: clamp(17px, 6cqw, 23px); }
+
+.repStops {
+  display: flex;
+  margin: 20px 6px 14px;
+}
+
+.repStops span {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  background: color-mix(in srgb, currentColor 21%, transparent);
+}
+
+.repStops span:last-child { flex: none; width: 0; }
+.repStops .passed { background: currentColor; }
+.repStops .current {
+  /* Measure progress between the edges of the two dots. */
+  --fill: calc(6px + (100% - 9.5px) * var(--progress));
+  background: linear-gradient(to right, currentColor var(--fill), color-mix(in srgb, currentColor 21%, transparent) var(--fill));
+}
+
+.repStops span::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 7px;
+  height: 7px;
+  background: var(--soft);
+  border-radius: 50%;
+}
+
+.repStops .passed::before { background: currentColor; }
+.repStops .current::before {
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+}
+
+.repGoal, .repStats { font-size: 12px; }
+.repGoal { flex-wrap: wrap; }
+.repGoal strong { font-size: 15px; }
+.repGoal span, .repStats { color: var(--soft); }
+.repStats { margin-top: 9px; }
+
+@container (max-width: 290px) {
+  .repIdentity { gap: 6px; }
+  .repIdentity svg, .repStreak svg { width: 20px; }
+  .repCaption { font-size: 9px; }
 }
 
 .repPill {

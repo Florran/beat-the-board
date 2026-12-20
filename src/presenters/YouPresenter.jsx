@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { Reputation } from "./ReputationPresenter";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { DarkModeView } from "../views/DarkModeView";
 import { TripStart } from "./TripStartPresenter";
@@ -19,6 +20,7 @@ const You = observer(
 
         return (
             <>
+                <Reputation model={props.model} />
                 <FriendCodeView
                     code={props.model.profile.friendCode}
                     copied={props.model.friendCodeCopied}

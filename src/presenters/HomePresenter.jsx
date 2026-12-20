@@ -5,7 +5,8 @@ import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
-import { totalReputation, reputationChange, onTimeStreak } from "../reputation";
+import { Reputation } from "./ReputationPresenter";
+import { reputationChange } from "../reputation";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
@@ -63,11 +64,8 @@ const Home = observer(
 
     return (
       <>
-        <HomeHeaderView
-          username={props.model.profile.username}
-          streak={onTimeStreak(props.model.meetups, props.model.now, me)}
-          rep={totalReputation(props.model.meetups, props.model.now, me)}
-        />
+        <HomeHeaderView username={props.model.profile.username} />
+        <Reputation model={props.model} />
         <ErrorsView errors={[meetups, meetupsListener, reputation]} />
         {cancelled.length > 0 && (
           <CancelledMeetupsView
