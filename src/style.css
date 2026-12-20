@@ -851,3 +851,59 @@ a.btn {
   opacity: 0.4;
   cursor: default;
 }
+
+/* live arrivals: the status pills in "Who's coming" */
+:root {
+  --status-ok: #16A34A;
+  --status-info: var(--sl-blue);
+  --status-late: #DC2626;
+}
+
+[data-theme="dark"] {
+  --status-ok: #4ADE80;
+  --status-info: #60A5FA;
+  --status-late: #F87171;
+}
+
+h2.label {
+  margin: 0;
+}
+
+.arrivalRow > .row {
+  min-width: 0;
+}
+
+.arrivalRow .t2 {
+  overflow-wrap: anywhere;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.statusPill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.statusPill.ok .dot {
+  background: var(--status-ok);
+}
+
+.statusPill.info .dot {
+  background: var(--status-info);
+}
+
+.statusPill.late .dot {
+  background: var(--status-late);
+}
+
+.statusPill.late {
+  color: var(--status-late);
+}
