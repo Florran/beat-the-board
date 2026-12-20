@@ -67,7 +67,7 @@ const Friends = observer(
         const me = {
             uid: profile.uid,
             username: profile.username,
-            rep: totalReputation(props.model.meetups, props.model.now, profile.uid),
+            rep: props.model.historyReady ? totalReputation(props.model.meetups, props.model.now, profile.uid) : null,
             isMe: true,
         };
         const friendList = visibleFriends(friends, me, props.model.friendSort, props.model.friendFilterText);

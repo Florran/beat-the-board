@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, o
 import { db } from "./firestoreModel";
 import { isReadableMeetup, repairedMeetup } from "./RemoteDataPersistence";
 import { canShareProgress } from "./LiveMeetupModel";
+import { canReadFeed } from "./MeetupFeedModel";
 
 const MEETUPS = "meetups";
 const SAVE_ERROR = "Could not save your meetup update. Check your connection and that your clock is right, then reload and try again.";
@@ -10,6 +11,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
     let unsubscribe = null;
     let remoteMeetups = []; // what Firestore last sent us
 
+    let cancelledIds = []; // the cancelled meetups according to Firestore
     let failedSaves = new Set(); // a new set for every login, so a late answer can't reach the next user
 
     function forgetFailed(saves) {
@@ -19,6 +21,14 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (failedSaves.size === 0) return;
         saves.forEach(removeCB);
         if (failedSaves.size === 0) model.clearSyncError("meetups");
+    }
+
+    // a save that lost the race against a cancellation no longer matters
+    function forgetCancelled() {
+        function isCancelledCB(save) {
+            return cancelledIds.includes(save.split(" ")[0]); // a save starts with the meetup's id
+        }
+        forgetFailed([...failedSaves].filter(isCancelledCB));
     }
 
     function etaSave(meetup) {
@@ -41,6 +51,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             if (failed !== failedSaves) return;
             saves.forEach(addCB);
             model.setSyncError("meetups", SAVE_ERROR);
+            forgetCancelled();
         }
         promise.then(savedACB).catch(saveErrorACB);
     }
@@ -59,6 +70,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         if (unsubscribe) unsubscribe();
         unsubscribe = null;
         remoteMeetups = [];
+        cancelledIds = [];
         failedSaves = new Set();
         if (!uid) return;
 
@@ -70,13 +82,35 @@ export function connectMeetupsToPersistence(model, watchFunction) {
         function toMeetupCB(meetupDoc) {
             return { ...meetupDoc.data(), id: meetupDoc.id };
         }
+        function toIdCB(meetupDoc) {
+            return meetupDoc.id;
+        }
+        // once the server has let me in, later changes of the meetup don't matter until I leave
+        function isChatOpenCB(meetupDoc) {
+            return isReadableMeetup(meetupDoc.data()) && canReadFeed(meetupDoc.data(), model.user?.uid)
+                && (!meetupDoc.metadata.hasPendingWrites || model.openChatIds.includes(meetupDoc.id));
+        }
 
         remoteMeetups = snapshot.docs.map(toMeetupCB).filter(isReadableMeetup).map(repairedMeetup);
+        function isCancelledCB(meetupDoc) {
+            return meetupDoc.data().cancelledAt && !meetupDoc.metadata.hasPendingWrites;
+        }
+        function idCB(meetupDoc) {
+            return meetupDoc.id;
+        }
+        function isUnsentCB(meetupDoc) {
+            return meetupDoc.metadata.hasPendingWrites;
+        }
+        cancelledIds = snapshot.docs.filter(isCancelledCB).map(idCB);
+        model.setUnsentMeetupIds(snapshot.docs.filter(isUnsentCB).map(idCB));
+        forgetCancelled();
+
         // no ETA can be saved any more when I have arrived or the meetup is over
         function isOverCB(meetup) {
             return !canShareProgress(meetup, model.user?.uid, Date.now());
         }
         forgetFailed(remoteMeetups.filter(isOverCB).map(etaSave));
+        model.setOpenChatIds(snapshot.docs.filter(isChatOpenCB).map(toIdCB));
         model.setPersistedMeetups(remoteMeetups, !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
     }
 
@@ -113,6 +147,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             const myProgress = meetup.progress?.[me];
             if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remote.progress?.[me])) changes["progress." + me] = myProgress;
             if (meetup.host === me && meetup.finishedAt && !remote.finishedAt) changes.finishedAt = meetup.finishedAt;
+            if (meetup.host === me && meetup.cancelledAt && !remote.cancelledAt) changes.cancelledAt = meetup.cancelledAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
             if (meetup.delays[me] !== remote.delays[me]) changes["delays." + me] = meetup.delays[me];
             const newReports = meetup.reports.filter(isMyNewReportCB);
@@ -152,15 +187,18 @@ export function connectMeetupsToPersistence(model, watchFunction) {
                 model.finishJoin({ type: "error", text: "No meetup with that code" });
                 return;
             }
+            if (snapshot.data().cancelledAt) {
+                model.finishJoin({ type: "error", text: "That meetup is cancelled" });
+                return;
+            }
             if (snapshot.data().startTime < Date.now()) {
                 model.finishJoin({ type: "error", text: "That meetup has already started" });
                 return;
             }
-            return updateDoc(meetupRef, {
-                members: arrayUnion(me),
-                ["names." + me]: model.profile.username,
-                ["answers." + me]: "join",
-            }).then(joinedACB);
+            // someone who was invited or has left is still a member, then only the answer changes
+            const isMember = snapshot.data().members.includes(me);
+            const newMember = { members: arrayUnion(me), ["names." + me]: model.profile.username };
+            return updateDoc(meetupRef, { ...(isMember ? {} : newMember), ["answers." + me]: "join" }).then(joinedACB);
         }
 
         function joinErrorACB(error) {

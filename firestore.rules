@@ -75,6 +75,9 @@ service cloud.firestore {
       function isRecent(time) {
         return time is number && time > now() - 10 * 60 * 1000 && time < now() + 2 * 60 * 1000;
       }
+      function isOver() {
+        return "finishedAt" in resource.data || "cancelledAt" in resource.data;
+      }
       // a check-in gets the real time, from 30 minutes before the start, and can't be changed afterwards
       function validArrival() {
         let before = resource.data.progress.get(request.auth.uid, {}).get("arrivedAt", null);
@@ -89,7 +92,7 @@ service cloud.firestore {
       function validDelay() {
         let delay = request.resource.data.delays[request.auth.uid];
         return delay is number && delay <= 60
-          && !("finishedAt" in resource.data)
+          && !isOver()
           && isBefore(resource.data.startTime + 3 * 60 * 60 * 1000)
           && resource.data.get("progress", {}).get(request.auth.uid, {}).get("arrivedAt", null) == null;
       }
@@ -112,6 +115,7 @@ service cloud.firestore {
         && request.resource.data.delays == {}
         && request.resource.data.get("progress", {}) == {}
         && !("finishedAt" in request.resource.data)
+        && !("cancelledAt" in request.resource.data)
         && (!("graceMinutes" in request.resource.data)
           || (request.resource.data.graceMinutes is int && request.resource.data.graceMinutes >= 0 && request.resource.data.graceMinutes <= 60))
         && (!("slExcuse" in request.resource.data) || request.resource.data.slExcuse is bool);
@@ -121,7 +125,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["answers", "delays", "reports"])
         && onlyMine("answers")
         && (request.resource.data.answers == resource.data.answers
-          || (isBefore(resource.data.startTime) && !("finishedAt" in resource.data)))
+          || (isBefore(resource.data.startTime) && !isOver()))
         && onlyMine("delays")
         && (request.resource.data.delays == resource.data.delays || validDelay())
         && onlyMyNewReport();
@@ -130,7 +134,7 @@ service cloud.firestore {
         && request.auth.uid in resource.data.members
         && resource.data.answers[request.auth.uid] == "join"
         && resource.data.liveEnabled == true
-        && !("finishedAt" in resource.data)
+        && !isOver()
         && isBefore(resource.data.startTime + 3 * 60 * 60 * 1000)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["progress", "delays"])
         && onlyMine("progress") && onlyMine("delays")
@@ -143,15 +147,24 @@ service cloud.firestore {
       // the host finishes the meetup, not before it has started
       allow update: if request.auth != null && request.auth.uid == resource.data.host
         && resource.data.liveEnabled == true
-        && !("finishedAt" in resource.data)
+        && !isOver()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["finishedAt"])
         && isAfter(resource.data.startTime)
         && isNow(request.resource.data.finishedAt);
+      // the host cancels the meetup, not after it has started.
+      // The time can be old, since a cancellation made offline arrives later
+      allow update: if request.auth != null && request.auth.uid == resource.data.host
+        && !isOver()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["cancelledAt"])
+        && isBefore(resource.data.startTime)
+        && request.resource.data.cancelledAt is number
+        && request.resource.data.cancelledAt > 0
+        && request.resource.data.cancelledAt < now() + 2 * 60 * 1000;
       // joining with the code until the start, where you can only add yourself
       allow update: if request.auth != null
         && !(request.auth.uid in resource.data.members)
         && isBefore(resource.data.startTime)
-        && !("finishedAt" in resource.data)
+        && !isOver()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names", "answers"])
         && request.resource.data.members == resource.data.members.concat([request.auth.uid])
         && onlyMine("names")
@@ -159,15 +172,19 @@ service cloud.firestore {
         && onlyMine("answers");
     }
     match /meetups/{meetupId}/live/{uid} {
-      function isMember() {
+      // positions are only shared until the meetup is finished or cancelled
+      function isGoing() {
+        let meetup = get(/databases/$(database)/documents/meetups/$(meetupId)).data;
         return request.auth != null
-          && request.auth.uid in get(/databases/$(database)/documents/meetups/$(meetupId)).data.members;
+          && meetup.answers.get(request.auth.uid, "") == "join"
+          && !("finishedAt" in meetup) && !("cancelledAt" in meetup);
       }
-      // everyone in the meetup sees who is on the way, but only writes their own position
-      allow read: if isMember();
-      allow delete: if isMember() && request.auth.uid == uid;
+      // everyone who is going sees who is on the way, but only writes their own position
+      allow read: if isGoing();
+      // also after leaving the meetup, so the position doesn't stay behind
+      allow delete: if request.auth != null && request.auth.uid == uid;
       // a broken position would break the map for everyone, so only a real [lat, lon] and time are allowed
-      allow create, update: if isMember() && request.auth.uid == uid
+      allow create, update: if isGoing() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(["coord", "eta", "updatedAt"])
         && request.resource.data.coord is list
         && request.resource.data.coord.size() == 2
@@ -176,6 +193,27 @@ service cloud.firestore {
         && (request.resource.data.eta == null || request.resource.data.eta is string)
         && request.resource.data.updatedAt is int
         && request.resource.data.updatedAt <= request.time.toMillis() + 60000;
+    }
+    match /meetups/{meetupId}/feed/{postId} {
+      function meetup() {
+        return get(/databases/$(database)/documents/meetups/$(meetupId)).data;
+      }
+      // everyone who is invited, except those who said no or left
+      function isInChat() {
+        return request.auth != null && request.auth.uid in meetup().members
+          && meetup().answers.get(request.auth.uid, "") != "cant";
+      }
+      // they read the chat, and post only in their own name, up to a day after the start
+      allow read: if isInChat();
+      allow create: if isInChat()
+        && !("cancelledAt" in meetup())
+        && request.resource.data.keys().hasOnly(["from", "text", "createdAt"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.trim().size() > 0
+        && request.resource.data.text.size() <= 280
+        && request.resource.data.createdAt == request.time
+        && request.time.toMillis() < meetup().startTime + 24 * 60 * 60 * 1000;
     }
   }
 }

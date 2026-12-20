@@ -27,7 +27,7 @@ const HomeAside = observer(
     const me = {
       uid: profile.uid,
       username: profile.username,
-      rep: totalReputation(props.model.meetups, props.model.now, profile.uid),
+      rep: props.model.historyReady ? totalReputation(props.model.meetups, props.model.now, profile.uid) : null,
       isMe: true,
     };
 

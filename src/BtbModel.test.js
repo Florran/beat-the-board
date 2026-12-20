@@ -1,4 +1,4 @@
-import { test, expect, vi, afterEach } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import { model } from "./BtbModel";
 import { isValidMeetupDraft, toDateInput } from "./utilities";
 import { participantStatus } from "./LiveMeetupModel";
@@ -201,4 +201,96 @@ test("the check-in sends an SL delay that could not be saved again", function de
   state.meetups = [meetup]; // Firestore rejected the save
   state.checkIn("m");
   expect(state.meetups[0].delays.me).toBe(15);
+});
+
+describe("meetup chat", function meetupChatCB() {
+  function chatModel() {
+    const state = { ...model, profile: { uid: "me" }, currentMeetupId: "m", openChatIds: ["m"], syncErrors: { ...model.syncErrors } };
+    state.meetups = [{ id: "m", startTime: Date.now() + DAY, members: ["me", "anna"], answers: { me: "join" }, names: {} }];
+    return state;
+  }
+
+  test("a typed message is sent and the field is emptied", function typedCB() {
+    const state = chatModel();
+    state.setFeedText("  hej  ");
+    state.sendFeedPost();
+    expect(state.feedPostRequest).toMatchObject({ meetupId: "m", uid: "me", text: "hej" });
+    expect(state.feedText).toBe("");
+  });
+
+  test("a quick message keeps what is typed, and the same one twice is sent twice", function quickCB() {
+    const state = chatModel();
+    state.setFeedText("half written");
+    state.sendFeedPost("On my way");
+    const first = state.feedPostRequest;
+    state.sendFeedPost("On my way");
+    expect(state.feedPostRequest).not.toBe(first);
+    expect(state.feedText).toBe("half written");
+  });
+
+  test("nothing is sent when the text is empty or the chat is closed", function notSentCB() {
+    const state = chatModel();
+    state.sendFeedPost();
+    state.sendFeedPost("   ");
+    expect(state.feedPostRequest).toBe(null);
+    state.meetups = [{ ...state.meetups[0], startTime: Date.now() - 2 * DAY }];
+    state.sendFeedPost("late");
+    expect(state.feedPostRequest).toBe(null);
+  });
+
+  function textCB(request) {
+    return request.text;
+  }
+
+  test("every failed message is kept, also when I write or open something else", function failedCB() {
+    const state = chatModel();
+    state.sendFeedPost("one");
+    const one = state.feedPostRequest;
+    state.sendFeedPost("two");
+    const two = state.feedPostRequest;
+    state.setFeedText("three");
+    state.feedPostFailed(one);
+    state.setCurrentMeetupId("other");
+    state.feedPostFailed(two);
+    expect(state.failedFeedPosts.map(textCB)).toEqual(["one", "two"]);
+    expect(state.feedText).toBe("");
+  });
+
+  test("a failed message can be sent again or removed", function retryCB() {
+    const state = chatModel();
+    state.sendFeedPost("one");
+    state.feedPostFailed(state.feedPostRequest);
+    state.sendFeedPost("two");
+    state.feedPostFailed(state.feedPostRequest);
+
+    const [one, two] = state.failedFeedPosts;
+    state.retryFeedPost(one.id);
+    expect(state.feedPostRequest).toMatchObject({ meetupId: "m", uid: "me", text: "one" });
+    expect(state.failedFeedPosts).toEqual([two]);
+    state.removeFailedFeedPost(two.id);
+    expect(state.failedFeedPosts).toEqual([]);
+  });
+
+  test("a failed message stays when the chat has closed", function closedRetryCB() {
+    const state = chatModel();
+    state.sendFeedPost("one");
+    const request = state.feedPostRequest;
+    state.feedPostFailed(request);
+    state.meetups = [{ ...state.meetups[0], startTime: Date.now() - 2 * DAY }];
+    state.retryFeedPost(request.id);
+    expect(state.feedPostRequest).toBe(request);
+    expect(state.failedFeedPosts).toEqual([request]);
+  });
+
+  test("the text is cut at the limit and logging out clears the chat", function resetCB() {
+    const state = chatModel();
+    state.setFeedText("a".repeat(300));
+    expect(state.feedText).toHaveLength(280);
+    state.setMeetupFeed([{ id: "p" }], true);
+    state.resetUserData();
+    expect(state.openChatIds).toEqual([]);
+    expect(state.meetupFeed).toEqual([]);
+    expect(state.meetupFeedLoaded).toBe(false);
+    expect(state.feedText).toBe("");
+  });
 });

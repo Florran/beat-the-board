@@ -2,35 +2,49 @@ import { doc, setDoc, deleteDoc, collection, onSnapshot } from "firebase/firesto
 import { db, registerLogoutCleanup } from "./firestoreModel";
 import { distanceInMeters } from "./utilities";
 import { isCoord } from "./RemoteDataPersistence";
+import { isOver } from "./LiveMeetupModel";
 
 const MEETUPS = "meetups";
 const LIVE = "live"; // meetups/{meetupId}/live/{uid}, one document per member on the way
+const RETRY_AFTER = 5000; // ms
 const SHARE_ERROR = "Could not update shared location. Your last position may still be visible. Please retry.";
 
 // Members on the way to a meetup share where they are and when SL says they arrive.
 // A listener keeps the open meetup's positions live, and a reaction writes my own.
 export function connectLiveLocationToPersistence(model, watchFunction) {
     let unsubscribe = null;
+    let retryTimer = null;
     let shared = null;
     let written = null;
     let session = {}; // replaced when the user changes, so old work can be recognized
     let queue = Promise.resolve(); // one write at a time, so a late write can't bring back a removed position
 
-    function listenErrorACB(error) {
-        console.error("Could not read live positions from Firestore:", error);
-        model.setSyncError("positionsListener", "Live positions are disconnected. Reload to reconnect.");
-    }
-
+    // only those who are going may read the positions
     function openMeetupACB() {
-        return model.user && model.ready ? model.currentMeetupId : null;
+        const meetup = model.user && model.ready && model.findMeetup(model.currentMeetupId);
+        const isGoing = meetup && meetup.answers[model.user.uid] === "join" && !isOver(meetup, model.now);
+        return isGoing ? meetup.id : null;
     }
 
     function openMeetupChangedACB(meetupId) {
         if (unsubscribe) unsubscribe();
         unsubscribe = null;
+        clearTimeout(retryTimer);
         model.setMeetupLive([]);
         model.clearSyncError("positionsListener");
-        if (!meetupId) return;
+        if (meetupId) listen(meetupId, false);
+    }
+
+    // Firestore says no until my answer is saved, so the first error only leads to a new try
+    function listen(meetupId, isRetry) {
+        function listenErrorACB(error) {
+            console.error("Could not read live positions from Firestore:", error);
+            if (isRetry) model.setSyncError("positionsListener", "Live positions are disconnected. Trying to reconnect.");
+            retryTimer = setTimeout(retryACB, RETRY_AFTER);
+        }
+        function retryACB() {
+            listen(meetupId, true);
+        }
         unsubscribe = onSnapshot(collection(db, MEETUPS, meetupId, LIVE), liveACB, listenErrorACB);
     }
 
@@ -41,6 +55,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         function hasCoordCB(entry) {
             return isCoord(entry.coord);
         }
+        model.clearSyncError("positionsListener");
         model.setMeetupLive(snapshot.docs.map(toEntryCB).filter(hasCoordCB));
     }
 

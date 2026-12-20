@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { meetupPhase, participants, canCheckIn, canFinish, hasArrived } from "../LiveMeetupModel";
+import { meetupPhase, participants, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
 import { reportedBy } from "../reputation";
 import { PageLayoutView } from "../views/PageLayoutView";
@@ -10,6 +10,10 @@ import { MeetupLiveView } from "../views/MeetupLiveView";
 import { MeetupGoingView } from "../views/MeetupGoingView";
 import { MeetupResultsView } from "../views/MeetupResultsView";
 import { Route } from "./RoutePresenter";
+import { MeetupFeed } from "./MeetupFeedPresenter";
+import { MeetupCancelledView } from "../views/MeetupCancelledView";
+import { NotGoingView } from "../views/NotGoingView";
+import { ExitMeetupView } from "../views/ExitMeetupView";
 
 const Meetup = observer(
   function MeetupRenderer(props) {
@@ -28,21 +32,48 @@ const Meetup = observer(
     function copyJoinCodeACB() {
       props.model.copyCode(meetup.id);
     }
+    function askExitACB() {
+      props.model.setMeetupToExit(meetup.id);
+    }
+    function stayACB() {
+      props.model.setMeetupToExit(null);
+    }
+    function cancelMeetupACB() {
+      props.model.cancelMeetup(meetup.id);
+    }
+    function joinACB() {
+      props.model.answerInvite(meetup.id, "join");
+    }
+    function leaveACB() {
+      props.model.leaveMeetup(meetup.id);
+    }
 
     const me = props.model.profile.uid;
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
-    if (phase === "finished") {
+    if (phase === "cancelled" || phase === "finished") {
       return (
-        <MeetupResultsView
-          meetup={meetup}
-          me={me}
-          reported={reportedBy(meetup, me)}
-          onReportLate={reportLateACB}
-          errors={[meetups, meetupsListener, positions]}
-        />
+        <PageLayoutView>
+          {phase === "cancelled" ? (
+            <MeetupCancelledView
+              meetup={meetup}
+              isHost={meetup.host === me}
+              unsent={meetup.host === me && props.model.unsentMeetupIds.includes(meetup.id)}
+              errors={[meetups, meetupsListener, positions]}
+            />
+          ) : (
+            <MeetupResultsView
+              meetup={meetup}
+              me={me}
+              reported={reportedBy(meetup, me)}
+              onReportLate={reportLateACB}
+              errors={[meetups, meetupsListener, positions]}
+            />
+          )}
+          <MeetupFeed model={props.model} />
+        </PageLayoutView>
       );
     }
 
@@ -90,6 +121,19 @@ const Meetup = observer(
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />
         )}
+        {phase === "planned" && meetup.answers[me] !== "join" && <NotGoingView onJoin={joinACB} />}
+        {(canCancel(meetup, me, now) || canLeave(meetup, me, now)) && (
+          <ExitMeetupView
+            isHost={meetup.host === me}
+            joinCode={meetup.id}
+            confirming={props.model.meetupToExit === meetup.id}
+            onAsk={askExitACB}
+            onCancelMeetup={cancelMeetupACB}
+            onLeave={leaveACB}
+            onStay={stayACB}
+          />
+        )}
+        <MeetupFeed model={props.model} />
       </PageLayoutView>
     );
   }

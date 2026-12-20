@@ -1,7 +1,8 @@
-import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, hasArrived, excusableDelay } from "./LiveMeetupModel";
+import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, excusableDelay } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
+import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -18,7 +19,7 @@ function emptyMeetupDraft() {
 
 // What went wrong with Firestore, kept apart so that one error doesn't hide another
 function emptySyncErrors() {
-  return { meetups: null, meetupsListener: null, positions: null, positionsListener: null, reputation: null };
+  return { meetups: null, meetupsListener: null, positions: null, positionsListener: null, reputation: null, feedListener: null };
 }
 
 export const model = {
@@ -46,8 +47,13 @@ export const model = {
   friendFilterText: "",
   meetups: [],
   meetupsLoaded: false,
+  historyReady: false,
+  openChatIds: [], // meetups where the server knows that I may chat, a new one is missing until it is saved
   friendReputations: {},
   currentMeetupId: null,
+  meetupToExit: null, // the meetup I am asked to confirm cancelling or leaving
+  leftMeetupId: null, // the meetup I last left, Home tells how to join it again
+  unsentMeetupIds: [], // meetups with changes that Firestore has not got yet, e.g. when offline
   joinCodeText: "",
   joinCode: null, // the code the persistence should join, null when not joining
   joinMessage: null,
@@ -81,6 +87,12 @@ export const model = {
   nextTripPromiseState: {},
   placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
   placeSearchPromiseState: {},
+  meetupFeed: [], // the chat of the open meetup, from Firestore
+  meetupFeedLoaded: false,
+  feedText: "",
+  feedPostRequest: null, // a new { id, meetupId, uid, text } for every message the persistence should post
+  feedPostCount: 0, // gives every request its own id
+  failedFeedPosts: [], // the requests Firestore refused, until they are sent again or removed
 
   tick() {
     this.now = Date.now();
@@ -142,8 +154,13 @@ export const model = {
     this.friendFilterText = "";
     this.meetups = [];
     this.meetupsLoaded = false;
+    this.historyReady = false;
+    this.openChatIds = [];
     this.friendReputations = {};
     this.currentMeetupId = null;
+    this.meetupToExit = null;
+    this.leftMeetupId = null;
+    this.unsentMeetupIds = [];
     this.joinCodeText = "";
     this.joinCode = null;
     this.joinMessage = null;
@@ -165,6 +182,11 @@ export const model = {
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
+    this.meetupFeed = [];
+    this.meetupFeedLoaded = false;
+    this.feedText = "";
+    this.feedPostRequest = null;
+    this.failedFeedPosts = [];
   },
 
   toggleUpcomingExpanded() {
@@ -181,8 +203,12 @@ export const model = {
   },
 
   setCurrentMeetupId(id) {
-    if (id !== this.currentMeetupId) this.copyAttempt = null;
+    if (id !== this.currentMeetupId) {
+      this.copyAttempt = null;
+      this.feedText = "";
+    }
     this.currentMeetupId = id;
+    this.meetupToExit = null;
   },
 
   setNewMeetupTitle(title) {
@@ -385,7 +411,17 @@ export const model = {
 
   setPersistedMeetups(meetups, loaded) {
     this.meetupsLoaded = loaded;
+    // Pending writes after the first load should not hide the card.
+    if (loaded) this.historyReady = true;
     this.meetups = meetups;
+  },
+
+  setOpenChatIds(ids) {
+    this.openChatIds = ids;
+  },
+
+  isChatOpen(meetupId) {
+    return this.openChatIds.includes(meetupId);
   },
 
   setFriendReputation(uid, rep) {
@@ -415,6 +451,7 @@ export const model = {
   setJoinCodeText(text) {
     this.joinCodeText = text;
     this.joinMessage = null;
+    this.leftMeetupId = null;
   },
 
   joinMeetup() {
@@ -423,7 +460,13 @@ export const model = {
       this.joinMessage = { type: "error", text: "Type a join code" };
       return;
     }
-    if (this.findMeetup(code)) {
+    const meetup = this.findMeetup(code);
+    if (meetup?.cancelledAt) {
+      this.joinMessage = { type: "error", text: "That meetup is cancelled" };
+      return;
+    }
+    // someone who was invited or has left can still join
+    if (meetup?.answers[this.profile.uid] === "join") {
       this.joinMessage = { type: "error", text: "You are already in that meetup" };
       return;
     }
@@ -440,7 +483,7 @@ export const model = {
   answerInvite(meetupId, answer) {
     this.tick(); // the rules in Firestore use the exact time, now can be 30 seconds old
     const meetup = this.findMeetup(meetupId);
-    if (!meetup || meetup.finishedAt || meetup.startTime <= this.now) return;
+    if (!meetup || isOver(meetup, this.now) || meetup.startTime <= this.now) return;
     this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
   },
 
@@ -600,6 +643,46 @@ export const model = {
     const meetup = this.findMeetup(meetupId);
     if (!meetup || !canFinish(meetup, this.profile?.uid, this.now)) return;
     this.updateMeetup(meetupId, { finishedAt: this.now });
+  },
+
+  setMeetupToExit(meetupId) {
+    this.meetupToExit = meetupId;
+  },
+
+  cancelMeetup(meetupId) {
+    this.tick();
+    this.meetupToExit = null;
+    const meetup = this.findMeetup(meetupId);
+    if (!meetup || !canCancel(meetup, this.profile?.uid, this.now)) return;
+    this.updateMeetup(meetupId, { cancelledAt: this.now });
+  },
+
+  leaveMeetup(meetupId) {
+    this.tick();
+    this.meetupToExit = null;
+    const meetup = this.findMeetup(meetupId);
+    if (!meetup) return;
+    if (!canLeave(meetup, this.profile?.uid, this.now)) {
+      this.joinMessage = { type: "error", text: "It's too late to leave " + meetup.title };
+      return;
+    }
+    this.answerInvite(meetupId, "cant");
+    this.joinMessage = null;
+    this.leftMeetupId = meetupId;
+  },
+
+  // Shown as long as it is true, so not when I have joined again or Firestore refused my answer
+  leaveMessage() {
+    const meetup = this.findMeetup(this.leftMeetupId);
+    if (!meetup || meetup.answers[this.profile?.uid] !== "cant" || meetupPhase(meetup, this.now) !== "planned") return null;
+    if (this.unsentMeetupIds.includes(meetup.id)) {
+      return { type: "pending", text: "Leaving " + meetup.title + ". Not sent yet, keep the app open" };
+    }
+    return { type: "success", text: "You left " + meetup.title + ". Join again with the code " + meetup.id };
+  },
+
+  setUnsentMeetupIds(ids) {
+    this.unsentMeetupIds = ids;
   },
 
   // source is one of the keys in syncErrors
@@ -805,5 +888,63 @@ export const model = {
 
   setFriendFilterText(text) {
     this.friendFilterText = text;
+  },
+
+  setMeetupFeed(posts, loaded) {
+    this.meetupFeed = posts;
+    this.meetupFeedLoaded = loaded;
+  },
+
+  setFeedText(text) {
+    this.feedText = text.slice(0, FEED_MAX);
+  },
+
+  // Without a working listener a sent message would not be shown, so nothing is sent then
+  canSendFeedPost(meetup) {
+    return !!meetup && this.isChatOpen(meetup.id) && !this.syncErrors.feedListener
+      && canPostInFeed(meetup, this.profile?.uid, this.now);
+  },
+
+  // Without a text the typed message is sent. A quick message leaves what is typed alone
+  sendFeedPost(quickText) {
+    this.tick();
+    const typed = quickText === undefined;
+    const text = cleanFeedText(typed ? this.feedText : quickText);
+    const meetup = this.findMeetup(this.currentMeetupId);
+    const uid = this.profile?.uid;
+    if (!text || !this.canSendFeedPost(meetup)) return;
+
+    this.requestFeedPost(meetup.id, uid, text);
+    if (typed) this.feedText = "";
+  },
+
+  requestFeedPost(meetupId, uid, text) {
+    this.feedPostCount++;
+    this.feedPostRequest = { id: this.feedPostCount, meetupId, uid, text };
+  },
+
+  // Called by the persistence when Firestore said no, the message is kept so it isn't lost
+  feedPostFailed(request) {
+    this.failedFeedPosts = [...this.failedFeedPosts, request];
+  },
+
+  removeFailedFeedPost(id) {
+    function isOtherCB(request) {
+      return request.id !== id;
+    }
+    this.failedFeedPosts = this.failedFeedPosts.filter(isOtherCB);
+  },
+
+  retryFeedPost(id) {
+    function isRequestCB(request) {
+      return request.id === id;
+    }
+    this.tick();
+    const request = this.failedFeedPosts.find(isRequestCB);
+    const meetup = request && this.findMeetup(request.meetupId);
+    if (!this.canSendFeedPost(meetup)) return;
+
+    this.removeFailedFeedPost(id);
+    this.requestFeedPost(request.meetupId, request.uid, request.text);
   },
 };

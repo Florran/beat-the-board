@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { reputationChange, totalReputation, onTimeStreak } from "./reputation.js";
+import { reputationChange, totalReputation, onTimeStreak, titleProgress, punctualityStats } from "./reputation.js";
 
 // A fixed "now" so the tests give the same result every time they run
 const NOW = 1_000_000_000_000;
@@ -140,6 +140,54 @@ describe("onTimeStreak", function onTimeStreakTestsCB() {
   });
 });
 
+describe("titleProgress", function titleProgressTestsCB() {
+  test("a new user gets a fresh start", function newUserCB() {
+    expect(titleProgress(0)).toEqual({ title: "Fresh start", next: "Regular", repLeft: 5, progress: 0 });
+  });
+
+  test("negative reputation has its own titles and a way back up", function negativeCB() {
+    expect(titleProgress(-1)).toEqual({ title: "Running late", next: "Fresh start", repLeft: 1, progress: 0.8 });
+    expect(titleProgress(-5)).toMatchObject({ title: "Running late", progress: 0 });
+    expect(titleProgress(-6)).toMatchObject({ title: "Missed the train", next: "Running late", repLeft: 1 });
+    expect(titleProgress(-16)).toMatchObject({ title: "Ghost", next: "Missed the train", repLeft: 1 });
+  });
+
+  test("nobody falls below the lowest title", function lowestCB() {
+    expect(titleProgress(-70)).toEqual({ title: "Ghost", next: "Missed the train", repLeft: 55, progress: 0 });
+  });
+
+  test("a title is earned at its limit and the bar starts over", function limitCB() {
+    expect(titleProgress(4)).toMatchObject({ title: "Fresh start", repLeft: 1, progress: 0.8 });
+    expect(titleProgress(5)).toMatchObject({ title: "Regular", next: "Reliable", repLeft: 10, progress: 0 });
+  });
+
+  test("shows how far it is to Clockwork", function clockworkCB() {
+    expect(titleProgress(92)).toEqual({ title: "On the dot", next: "Clockwork", repLeft: 8, progress: 0.8 });
+  });
+
+  test("the bar stays full after the last title", function lastTitleCB() {
+    expect(titleProgress(120)).toEqual({ title: "Clockwork", next: null, repLeft: 0, progress: 1 });
+  });
+});
+
+describe("punctualityStats", function punctualityStatsTestsCB() {
+  test("has no percentage before the first counted meetup", function noMeetupsCB() {
+    expect(punctualityStats([], NOW, ME)).toEqual({ onTimePercent: null, minutesEarly: 0 });
+    expect(punctualityStats([makeLiveMeetup(-10, { repOn: false })], NOW, ME)).toEqual({ onTimePercent: null, minutesEarly: 0 });
+  });
+
+  test("counts on time, late and excused meetups", function percentCB() {
+    const excused = makeLiveMeetup(8, { delays: { [ME]: 8 } });
+    const meetups = [makeLiveMeetup(-10), makeLiveMeetup(0), makeLiveMeetup(20), excused];
+    expect(punctualityStats(meetups, NOW, ME).onTimePercent).toBe(67);
+  });
+
+  test("adds up minutes before the start, being late takes nothing away", function earlyCB() {
+    const meetups = [makeLiveMeetup(-10), makeLiveMeetup(-5.5), makeLiveMeetup(20), makeMeetup({})];
+    expect(punctualityStats(meetups, NOW, ME).minutesEarly).toBe(15);
+  });
+});
+
 describe("meetup rules", function meetupRulesCB() {
   test("check-in at the grace boundary counts as on time despite a report", function boundaryCB() {
     const meetup = makeLiveMeetup(5, { graceMinutes: 5, reports: [report("Moa", ME)] });
@@ -184,6 +232,12 @@ describe("meetup rules", function meetupRulesCB() {
     const start = NOW - DAY;
     expect(reputationChange(makeLiveMeetup(null, { graceMinutes: 5, finishedAt: start }), NOW, ME)).toBe(0);
     expect(reputationChange(makeLiveMeetup(null, { graceMinutes: 5, finishedAt: start + 5 * MINUTE + 1 }), NOW, ME)).toBe(-1);
+  });
+
+  test("someone who checked in and then left doesn't count as a check-in", function leftAfterCheckInCB() {
+    const meetup = makeLiveMeetup(null, { answers: { [ME]: "join", Erik: "join", Moa: "cant" } });
+    expect(reputationChange(meetup, NOW, ME)).toBe(0);
+    expect(reputationChange(meetup, NOW, "Erik")).toBe(0);
   });
 
   test("a meetup nobody else joined gives 0", function aloneCB() {

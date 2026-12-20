@@ -1,4 +1,4 @@
-import { meetupPhase, onTimeUntil, excusedUntil } from "./LiveMeetupModel";
+import { meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
 import { pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
@@ -17,8 +17,9 @@ export function reputationChange(meetup, now, uid) {
   function otherJoinedCB(other) {
     return other !== uid && meetup.answers[other] === "join";
   }
-  function hasArrivedCB(progress) {
-    return Boolean(progress.arrivedAt);
+  // someone who checked in and then left doesn't count
+  function isThereCB(member) {
+    return meetup.answers[member] === "join" && hasArrived(meetup, member);
   }
 
   if (meetupPhase(meetup, now) !== "finished" || meetup.repOn === false) {
@@ -39,7 +40,7 @@ export function reputationChange(meetup, now, uid) {
   }
 
   // everyone forgot the check-in, so nobody can tell who was late
-  if (!Object.values(meetup.progress || {}).some(hasArrivedCB)) {
+  if (!Object.keys(meetup.answers).some(isThereCB)) {
     return 0;
   }
 
@@ -84,6 +85,65 @@ export function onTimeStreak(meetups, now, uid) {
   const changes = pastMeetups(meetups, now, uid).map(changeCB).filter(isCountedCB);
   const latestLate = changes.findIndex(isLateCB);
   return latestLate === -1 ? changes.length : latestLate;
+}
+
+// The titles and the lowest reputation for each one, lowest first.
+// Below the first limit the user keeps the first title
+const TITLES = [
+  { name: "Ghost", rep: -50 },
+  { name: "Missed the train", rep: -15 },
+  { name: "Running late", rep: -5 },
+  { name: "Fresh start", rep: 0 },
+  { name: "Regular", rep: 5 },
+  { name: "Reliable", rep: 15 },
+  { name: "Punctual", rep: 30 },
+  { name: "On the dot", rep: 60 },
+  { name: "Clockwork", rep: 100 },
+];
+
+export const rankNames = TITLES.map(title => title.name);
+
+// The user's title, the next one and how far they have come towards it (0 to 1).
+// next is null after the last title
+export function titleProgress(rep) {
+  function isReachedCB(title) {
+    return rep >= title.rep;
+  }
+  function isAheadCB(title) {
+    return rep < title.rep && title !== TITLES[0];
+  }
+
+  const current = TITLES.findLast(isReachedCB) ?? TITLES[0];
+  const next = TITLES.find(isAheadCB);
+  if (!next) return { title: current.name, next: null, repLeft: 0, progress: 1 };
+
+  return {
+    title: current.name,
+    next: next.name,
+    repLeft: next.rep - rep,
+    progress: Math.max(0, (rep - current.rep) / (next.rep - current.rep)),
+  };
+}
+
+// Share of meetups on time, and minutes checked in before the start in total.
+// Only meetups that changed the reputation count, so onTimePercent is null before the first one
+export function punctualityStats(meetups, now, uid) {
+  function isCountedCB(meetup) {
+    return reputationChange(meetup, now, uid) !== 0;
+  }
+  function isOnTimeCB(meetup) {
+    return reputationChange(meetup, now, uid) > 0;
+  }
+  function addEarlyCB(sum, meetup) {
+    const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
+    return arrivedAt ? sum + Math.max(0, meetup.startTime - arrivedAt) : sum;
+  }
+
+  const counted = pastMeetups(meetups, now, uid).filter(isCountedCB);
+  return {
+    onTimePercent: counted.length > 0 ? Math.round((100 * counted.filter(isOnTimeCB).length) / counted.length) : null,
+    minutesEarly: Math.floor(counted.reduce(addEarlyCB, 0) / 60000),
+  };
 }
 
 // The people I have reported as late to a meetup

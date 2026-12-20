@@ -1,10 +1,12 @@
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup } from "../utilities";
+import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
 import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
+import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
-import { totalReputation, reputationChange, onTimeStreak } from "../reputation";
+import { Reputation } from "./ReputationPresenter";
+import { reputationChange } from "../reputation";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
@@ -44,6 +46,7 @@ const Home = observer(
 
     const me = props.model.profile.uid;
     const invites = pendingInvites(props.model.meetups, props.model.now, me);
+    const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me);
     const past = pastMeetups(props.model.meetups, props.model.now, me);
     function withReputationCB(meetup) {
       return { ...meetup, reputation: reputationChange(meetup, props.model.now, me) };
@@ -63,12 +66,17 @@ const Home = observer(
 
     return (
       <PageLayoutView aside={<HomeAside model={props.model} />}>
-        <HomeHeaderView
-          username={props.model.profile.username}
-          streak={onTimeStreak(props.model.meetups, props.model.now, me)}
-          rep={totalReputation(props.model.meetups, props.model.now, me)}
-        />
+        <HomeHeaderView username={props.model.profile.username} />
+        <Reputation model={props.model} />
         <ErrorsView errors={[meetups, meetupsListener, reputation]} />
+        {cancelled.length > 0 && (
+          <CancelledMeetupsView
+            meetups={cancelled}
+            me={me}
+            unsentIds={props.model.unsentMeetupIds}
+            onMeetupSelect={meetupSelectACB}
+          />
+        )}
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
         {next && (tripState.data || arrived || !tripState.promise || tripState.error
           ? <NextMeetupView meetup={next} trip={trip} now={props.model.now} onMeetupSelect={meetupSelectACB} />
@@ -85,7 +93,7 @@ const Home = observer(
         <JoinMeetupView
           text={props.model.joinCodeText}
           joining={!!props.model.joinCode}
-          message={props.model.joinMessage}
+          message={props.model.joinMessage || props.model.leaveMessage()}
           onTextChange={joinCodeTextACB}
           onJoin={joinMeetupACB}
         />

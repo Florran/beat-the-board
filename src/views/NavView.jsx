@@ -1,4 +1,4 @@
-import { House, UserRound, Star, Flame } from "lucide-react";
+import { House, UserRound } from "lucide-react";
 import { formatDayTime } from "../utilities";
 
 // Tabs at the bottom on mobile. On desktop it is a sidebar that also shows who you are and your meetups
@@ -27,10 +27,7 @@ export function NavView(props) {
       <div className="brand navBrand"><span className="brandMark"></span>BEAT THE BOARD</div>
       <div className="row navProfile">
         <div className="avatar me">{props.username.slice(0, 2).toUpperCase()}</div>
-        <div>
-          <div className="t2">{props.username}</div>
-          <div className="sub"><Star size={14} className="star" /> {props.rep} rep · <Flame size={14} className="flame" /> {props.streak}</div>
-        </div>
+        <div className="t2">{props.username}</div>
       </div>
       <a className={tabClass("/")} href="#/"><span className="tabIcon"><House size={18} /></span>Home</a>
       <a className={tabClass("/new") + " newTab"} href="#/new">

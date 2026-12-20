@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canStartTrip } from "./LiveMeetupModel";
-import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions } from "./utilities";
+import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canCancel, canStartTrip } from "./LiveMeetupModel";
+import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions, cancelledMeetups } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
 
@@ -121,12 +121,104 @@ test("only members who joined are listed as participants", function participants
   expect(participants(invited, 500)).toEqual([{ uid: "me", name: "Melvin", progress: undefined, status: "Not sharing ETA" }]);
 });
 
-test("positions older than 10 minutes are not shown", function oldPositionsCB() {
+test("positions older than 10 minutes or from someone who left are not shown", function oldPositionsCB() {
   const minute = 60 * 1000;
   const entries = [
     { uid: "me", updatedAt: 10 * minute, eta: null },
     { uid: "other", updatedAt: 11 * minute, eta: 5 * minute },
+    { uid: "gone", updatedAt: 20 * minute, eta: null },
   ];
-  const named = { startTime: 2 * minute, names: { other: "Anna" } };
+  const named = { startTime: 2 * minute, names: { other: "Anna", gone: "Erik" }, answers: { me: "join", other: "join", gone: "cant" } };
   expect(sharedPositions(entries, named, "me", 20 * minute)).toEqual([{ ...entries[1], username: "Anna", late: 3 }]);
+});
+
+describe("cancelling and leaving", function exitCB() {
+  const planned = { ...meetup, id: "m", host: "me", members: ["me", "you"], answers: { me: "join", you: "join" } };
+
+  function stateFor(uid, now) {
+    vi.useFakeTimers({ now });
+    return { ...model, profile: { uid }, meetups: [planned], meetupToExit: "m" };
+  }
+
+  test("only the host can cancel, and only before the start", function whoAndWhenCB() {
+    expect(canCancel(planned, "me", 999)).toBe(true);
+    expect(canCancel(planned, "you", 999)).toBe(false);
+    expect(canCancel(planned, "me", 1000)).toBe(false);
+
+    for (const state of [stateFor("you", 999), stateFor("me", 1000)]) {
+      state.cancelMeetup("m");
+      expect(state.meetups[0].cancelledAt).toBeUndefined();
+    }
+  });
+
+  test("a cancelled meetup is announced until its start and then past, gives no rep and can't be changed", function cancelledCB() {
+    const state = stateFor("me", 900);
+    state.cancelMeetup("m");
+    const [cancelled] = state.meetups;
+
+    expect(state.meetupToExit).toBeNull();
+    expect(meetupPhase(cancelled, 5000)).toBe("cancelled");
+    expect(upcomingMeetups([cancelled], 900, "me")).toHaveLength(0);
+    expect(cancelledMeetups([cancelled], 900, "you")).toHaveLength(1);
+    expect(cancelledMeetups([{ ...cancelled, answers: { you: "cant" } }], 900, "you")).toHaveLength(0);
+    expect(pastMeetups([cancelled], 900, "me")).toHaveLength(0);
+    expect(cancelledMeetups([cancelled], 1000, "me")).toHaveLength(0);
+    expect(pastMeetups([cancelled], 1000, "me")).toHaveLength(1);
+    expect(pendingInvites([{ ...cancelled, answers: {} }], 900, "me")).toHaveLength(0);
+    expect(canCheckIn(cancelled, "me", 900)).toBe(false);
+    expect(canFinish(cancelled, "me", 5000)).toBe(false);
+    expect(reputationChange(cancelled, 5000, "me")).toBe(0);
+
+    state.answerInvite("m", "cant");
+    expect(state.meetups[0].answers.me).toBe("join");
+  });
+
+  test("a guest can leave before the start and join again with the code", function leaveCB() {
+    const state = stateFor("you", 900);
+    state.leaveMeetup("m");
+    expect(state.meetups[0].answers).toEqual({ me: "join", you: "cant" });
+    expect(upcomingMeetups(state.meetups, 900, "you")).toHaveLength(0);
+    expect(reputationChange({ ...state.meetups[0], finishedAt: 2000 }, 5000, "me")).toBe(0);
+
+    state.meetups = [{ ...state.meetups[0], id: "M" }];
+    state.setJoinCodeText("m");
+    state.joinMeetup();
+    expect(state.joinCode).toBe("M"); // the persistence joins and says when it is saved
+  });
+
+  test("the message about leaving is only shown while it is true", function leaveMessageCB() {
+    const state = stateFor("you", 900);
+    state.leaveMeetup("m");
+    expect(state.leaveMessage()).toMatchObject({ type: "success", text: expect.stringContaining("You left") });
+    state.setUnsentMeetupIds(["m"]);
+    expect(state.leaveMessage()).toMatchObject({ type: "pending", text: expect.stringContaining("Not sent yet") });
+
+    const [left] = state.meetups;
+    state.meetups = [{ ...left, cancelledAt: 950 }];
+    expect(state.leaveMessage()).toBeNull();
+    state.meetups = [planned]; // Firestore refused the answer
+    expect(state.leaveMessage()).toBeNull();
+    state.meetups = [left];
+    state.answerInvite("m", "join");
+    expect(state.leaveMessage()).toBeNull();
+  });
+
+  test("the code of a cancelled or joined meetup gives an error", function wrongCodeCB() {
+    const state = stateFor("you", 900);
+    for (const [changes, text] of [[{}, "already in"], [{ cancelledAt: 800 }, "cancelled"]]) {
+      state.meetups = [{ ...planned, id: "M", ...changes }];
+      state.joinCodeText = "m";
+      state.joinMeetup();
+      expect(state.joinMessage.text).toContain(text);
+      expect(state.joinCode).toBeNull();
+    }
+  });
+
+  test("the host can't leave, and nobody can after the start", function cantLeaveCB() {
+    for (const [uid, now] of [["me", 900], ["you", 1000]]) {
+      const state = stateFor(uid, now);
+      state.leaveMeetup("m");
+      expect(state.meetups[0].answers[uid]).toBe("join");
+    }
+  });
 });

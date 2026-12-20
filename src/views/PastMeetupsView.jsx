@@ -22,7 +22,7 @@ export function PastMeetupsView(props) {
           <div className="t2"><MeetupIconView icon={meetup.icon} /> {meetup.title} @ {meetup.place}</div>
           <div className="sub">{formatDayTime(meetup.startTime)}</div>
         </div>
-        <span className="pill sm">{sign}{meetup.reputation} rep</span>
+        <span className="pill sm">{meetup.cancelledAt ? "Cancelled" : sign + meetup.reputation + " rep"}</span>
       </a>
     );
   }

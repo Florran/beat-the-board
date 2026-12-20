@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { Reputation } from "./ReputationPresenter";
 import { FriendCodeView } from "../views/FriendCodeView";
 import { DarkModeView } from "../views/DarkModeView";
 import { PageLayoutView } from "../views/PageLayoutView";
@@ -31,6 +32,7 @@ const You = observer(
 
         return (
             <PageLayoutView title="You" asideTitle="Settings" aside={settings} stackOnMobile>
+                <Reputation model={props.model} />
                 <FriendCodeView
                     code={props.model.profile.friendCode}
                     copied={props.model.copyAttempt?.copied}
