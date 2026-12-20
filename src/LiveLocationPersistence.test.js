@@ -11,7 +11,7 @@ vi.mock("firebase/firestore", () => ({
   deleteDoc: mocks.deleteDoc,
 }));
 
-vi.mock("./firestoreModel", () => ({
+vi.mock("./FirestorePersistence", () => ({
   db: {},
   registerLogoutCleanup: (cleanup) => { mocks.cleanup = cleanup; },
 }));

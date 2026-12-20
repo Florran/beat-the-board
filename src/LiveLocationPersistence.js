@@ -1,5 +1,5 @@
 import { doc, setDoc, deleteDoc, collection, onSnapshot } from "firebase/firestore";
-import { db, registerLogoutCleanup } from "./firestoreModel";
+import { db, registerLogoutCleanup } from "./FirestorePersistence";
 import { distanceInMeters } from "./utilities";
 import { isCoord } from "./RemoteDataPersistence";
 import { isOver } from "./LiveMeetupModel";

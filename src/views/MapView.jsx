@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip, useMap } from "react-leaflet"
-import { lineColor, roundedLocation } from "../utilities";
+import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip } from "react-leaflet"
+import { lineColor } from "../utilities";
+import { FitBoundsView } from "./FitBoundsView";
 
 export function MapView(props) {
   const url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -26,33 +26,11 @@ export function MapView(props) {
   return (
     <MapContainer className="map">
       <TileLayer url={url} attribution={attribution} />
-      <FitBounds bounds={props.bounds} />
+      <FitBoundsView bounds={props.bounds} />
       {props.legs.map(legToPolyLineCB)}
       <CircleMarker center={props.place.coord} className="mapDestination" />
       {props.start && <CircleMarker center={props.start} className="mapStart" />}
       {(props.people || []).map(personMarkerCB)}
     </MapContainer>
   )
-}
-
-// Fit when the points or the available space change. Hidden maps don't need tiles.
-function FitBounds(props) {
-  const map = useMap();
-  const boundsKey = props.bounds.map(roundedLocation).join("|"); // so GPS jitter doesn't move the map
-
-  function fitACB() {
-    function fitMapACB() {
-      if (!map.getContainer().clientWidth) return;
-      map.invalidateSize();
-      if (props.bounds.length > 1) map.fitBounds(props.bounds, { padding: [24, 28], animate: false });
-      else map.setView(props.bounds[0], 15, { animate: false });
-    }
-
-    const observer = new ResizeObserver(fitMapACB);
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
-  }
-  useEffect(fitACB, [map, boundsKey]);
-
-  return null;
 }

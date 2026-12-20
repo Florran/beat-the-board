@@ -6,7 +6,7 @@ import { InvitesView } from "../views/InvitesView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
 import { PastMeetupsView } from "../views/PastMeetupsView";
 import { Reputation } from "./ReputationPresenter";
-import { reputationChange } from "../reputation";
+import { reputationChange } from "../ReputationModel";
 import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";

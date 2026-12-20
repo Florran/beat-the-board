@@ -1,7 +1,8 @@
 import { observer } from "mobx-react-lite";
 import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendRankingView } from "../views/FriendRankingView";
-import { totalReputation } from "../reputation";
+import { AsideSectionView } from "../views/AsideSectionView";
+import { totalReputation } from "../ReputationModel";
 import { mutualFriends, visibleFriends } from "../utilities";
 
 const LEADERBOARD_SIZE = 5;
@@ -34,27 +35,23 @@ const HomeAside = observer(
     return (
       <>
         {friendRequests.length > 0 && (
-          <div className="col">
-            <div className="label">Friend requests ({friendRequests.length})</div>
+          <AsideSectionView title="Friend requests" count={friendRequests.length}>
             <FriendRequestsView
               requests={friendRequests.map(withMutualCB)}
               onAccept={acceptRequestACB}
               onDecline={declineRequestACB}
               onSelect={selectFriendACB}
             />
-          </div>
+          </AsideSectionView>
         )}
-        <div className="col">
-          <div className="label">Leaderboard</div>
-          <div className="card">
-            <FriendRankingView
-              friends={visibleFriends(friends, me, "rep", "").slice(0, LEADERBOARD_SIZE)}
-              ranked={true}
-              searching={false}
-              onSelect={selectFriendACB}
-            />
-          </div>
-        </div>
+        <AsideSectionView title="Leaderboard" card>
+          <FriendRankingView
+            friends={visibleFriends(friends, me, "rep", "").slice(0, LEADERBOARD_SIZE)}
+            ranked={true}
+            searching={false}
+            onSelect={selectFriendACB}
+          />
+        </AsideSectionView>
       </>
     );
   }

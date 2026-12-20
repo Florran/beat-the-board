@@ -5,7 +5,7 @@ import { model } from "./BtbModel";
 
 const mocks = vi.hoisted(() => ({ onSnapshot: vi.fn(), setDoc: vi.fn(), unsubscribe: vi.fn() }));
 
-vi.mock("./firestoreModel", () => ({ db: {} }));
+vi.mock("./FirestorePersistence", () => ({ db: {} }));
 vi.mock("firebase/firestore", () => ({
   collection: function collectionCB(db, ...path) { return path.join("/"); },
   doc: function docCB(feed) { return feed + "/new"; },

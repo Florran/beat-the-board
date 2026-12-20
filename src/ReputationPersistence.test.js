@@ -14,7 +14,7 @@ vi.mock("firebase/firestore", () => ({
   },
 }));
 
-vi.mock("./firestoreModel", () => ({ db: {}, PROFILES: "profiles" }));
+vi.mock("./FirestorePersistence", () => ({ db: {}, PROFILES: "profiles" }));
 
 function setup() {
   mocks.listeners.length = 0;

@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, onSnapshot } from "firebase/firestore";
-import { db } from "./firestoreModel";
+import { db } from "./FirestorePersistence";
 import { isReadableMeetup, repairedMeetup } from "./RemoteDataPersistence";
 import { canShareProgress } from "./LiveMeetupModel";
 import { canReadFeed } from "./MeetupFeedModel";
