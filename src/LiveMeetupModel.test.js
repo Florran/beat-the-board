@@ -267,7 +267,7 @@ describe("SL delays on the planned trip", function disruptionCB() {
   });
 
   test("each kind of late says why", function reasonsCB() {
-    expect(tripDisruption(trip(12, 4, 4), live, "me").detail).toBe("If you check in when you arrive: about 6 min later than SL's delay explains");
+    expect(tripDisruption(trip(12, 4, 4), { ...live, delays: { me: 4 } }, "me").detail).toBe("If you check in when you arrive: about 6 min later than SL's delay explains");
     expect(tripDisruption(trip(8, 8, 8), { ...live, slExcuse: false }, "me").detail).toBe("If you check in when you arrive: late, and SL delays aren't excused in this meetup");
     expect(tripDisruption(trip(95, 90, 90), live, "me").detail).toBe("If you check in when you arrive: late. SL excuses at most 60 min");
   });
@@ -276,6 +276,27 @@ describe("SL delays on the planned trip", function disruptionCB() {
     expect(tripDisruption(trip(20, 3, 3), { startTime: START }, "me")).toMatchObject({ outcome: null, detail: "If someone reports you late, SL excuses it" });
     expect(tripDisruption(trip(20, 3, 3), { ...live, repOn: false }, "me")).toMatchObject({ outcome: null, detail: "No rep on this meetup" });
     expect(tripDisruption(trip(20, 3, 3), { ...live, answers: { me: "join", anna: "cant" } }, "me")).toMatchObject({ outcome: null, detail: "No rep until someone else joins" });
+  });
+
+  test("the excuse is the delay saved on the meetup, which is what rep uses", function savedDelayCB() {
+    expect(tripDisruption(trip(8, 8, 8), { ...live, delays: { me: 0 } }, "me").outcome).toBe("late");
+    expect(tripDisruption(trip(8, 8, 8), { ...live, delays: { me: 8 } }, "me").outcome).toBe("excused");
+  });
+
+  test("a short walk between rides isn't rounded away", function shortWalkCB() {
+    const tight = trip(-5, 0, 0);
+    const second = 1000;
+    tight.legs[1] = { ...tight.legs[1], to: { time: at(-15), plannedTime: at(-15) } };
+    tight.legs[2] = { ...tight.legs[2], minutes: 1, from: { time: at(-15), plannedTime: at(-15) }, to: { time: new Date(START - 15 * MIN + 70 * second).toISOString(), plannedTime: new Date(START - 15 * MIN + 70 * second).toISOString() } };
+    tight.legs[3] = { ...tight.legs[3], from: { time: new Date(START - 15 * MIN + 65 * second).toISOString() } };
+    expect(tripDisruption(tight, live, "me")).toMatchObject({ title: "Transfer at risk" });
+  });
+
+  test("a late last ride shows even when SL has no estimate for the walk at the end", function lastWalkCB() {
+    const late = trip(-3, 0, 0);
+    late.legs[3] = { ...late.legs[3], to: { time: at(1), plannedTime: at(-5) } };
+    late.legs[4] = { ...late.legs[4], minutes: 2, from: { time: at(-5), plannedTime: at(-5) }, to: { time: at(-3), plannedTime: at(-3) } };
+    expect(tripDisruption(late, { ...live, delays: { me: 0 } }, "me")).toMatchObject({ title: "Arriving ~6 min late", outcome: "late" });
   });
 
   test("a broken arrival time shows no card", function brokenCB() {

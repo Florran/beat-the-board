@@ -112,22 +112,42 @@ export function participants(meetup, now) {
   return meetup.members.filter(isGoingCB).map(toParticipantCB);
 }
 
+// How long a leg is meant to take, from SL's planned times, so short walks aren't rounded to whole minutes
+function plannedDuration(leg) {
+  const planned = new Date(leg.to.plannedTime).getTime() - new Date(leg.from.plannedTime).getTime();
+  return Number.isFinite(planned) ? planned : (leg.minutes || 0) * MINUTE;
+}
+
 // True when a ride arrives too late to reach the next ride, counting the walks and transfers between them
 function missesTransfer(legs) {
   let previousArrival = null;
   let between = 0;
   for (const leg of legs) {
     if (leg.kind !== "ride") {
-      between += leg.minutes || 0;
+      between += plannedDuration(leg);
       continue;
     }
     const departure = new Date(leg.from.time).getTime();
-    if (previousArrival !== null && previousArrival + between * MINUTE > departure) return true;
+    if (previousArrival !== null && previousArrival + between > departure) return true;
     previousArrival = new Date(leg.to.time).getTime();
     between = 0;
   }
   return false;
 }
+
+// SL has no estimated time for a walk at the end, so a late last ride makes the whole trip arrive later
+function expectedArrival(trip) {
+  function isRideCB(leg) {
+    return leg.kind === "ride";
+  }
+  const arrival = new Date(trip.arrival).getTime();
+  const lastRide = trip.legs.findLastIndex(isRideCB);
+  if (lastRide === -1) return arrival;
+  let fromRide = new Date(trip.legs[lastRide].to.time).getTime();
+  for (const leg of trip.legs.slice(lastRide + 1)) fromRide += plannedDuration(leg);
+  return Number.isFinite(fromRide) ? Math.max(arrival, fromRide) : arrival;
+}
+
 export function tripDisruption(trip, meetup, uid) {
   function isRideCB(leg) {
     return leg.kind === "ride";
@@ -142,8 +162,10 @@ export function tripDisruption(trip, meetup, uid) {
   const rides = trip.legs.filter(isRideCB);
   const mostDelayed = rides.length > 0 ? rides.reduce(mostDelayedCB) : null;
   const line = mostDelayed && mostDelayed.delay > 0 ? mostDelayed : null;
-  const delay = Math.max(trip.delay || 0, 0);
-  const arrival = new Date(trip.arrival).getTime();
+  const arrival = expectedArrival(trip);
+  const plannedArrival = new Date(trip.legs.at(-1)?.to.plannedTime).getTime();
+  const lateRide = Number.isFinite(plannedArrival) ? Math.round((arrival - plannedArrival) / MINUTE) : 0;
+  const delay = Math.max(trip.delay || 0, lateRide, 0);
 
   // SL doesn't plan a new trip when a delay breaks a transfer, so the arrival time can't be trusted
   if (missesTransfer(trip.legs)) {
@@ -163,7 +185,8 @@ export function tripDisruption(trip, meetup, uid) {
   if (!Object.keys(meetup.answers || {}).some(otherJoinedCB)) return { ...result, detail: "No rep until someone else joins" };
 
   const minutesLate = Math.ceil((arrival - onTimeUntil(meetup)) / MINUTE);
-  const excuse = slExcuse ? excusableDelay(delay) : 0;
+  // the delay saved on the meetup is the one rep uses, and it doesn't change after a trip has been started
+  const excuse = slExcuse ? excusableDelay(meetup.delays?.[uid]) : 0;
   if (minutesLate <= 0) {
     return { ...result, outcome: "onTime", detail: "If you check in when you arrive: " + (arrival > meetup.startTime ? "on time, within the grace period" : "on time") };
   }
