@@ -49,6 +49,8 @@ describe("arrival status", function statusCB() {
 
   test("without rep, late is shown but not in red", function noRepCB() {
     expect(arrivalStatus(meetupWith({ me: sharing(ON_TIME + 3 * MIN) }, { repOn: false }), "me", NOW)).toMatchObject({ key: "late", tone: "neutral" });
+    const delayed = meetupWith({ me: sharing(ON_TIME, { delay: 5 }) }, { repOn: false, slExcuse: false });
+    expect(arrivalStatus(delayed, "me", NOW).detail).toBe("SL +5 min");
   });
 
   test("a saved delay over 60 min only excuses 60", function capCB() {
@@ -64,6 +66,7 @@ describe("arrival status", function statusCB() {
 
   test("a passed ETA waits for the check-in, and no ETA means not sharing", function waitingCB() {
     expect(arrivalStatus(meetupWith({ erik: sharing(NOW - 1) }), "erik", NOW).key).toBe("awaiting");
+    expect(arrivalStatus(meetupWith({ erik: sharing(NOW - 1, { updatedAt: NOW - 2 * MIN - 1 }) }), "erik", NOW).key).toBe("stale");
     expect(arrivalStatus(meetupWith({}), "erik", NOW)).toMatchObject({ key: "notSharing", time: "" });
   });
 
@@ -72,6 +75,15 @@ describe("arrival status", function statusCB() {
     expect(arrivalStatus(meetupWith({}), "erik", ON_TIME + 1)).toMatchObject({ key: "missed", tone: "late", label: "not checked in" });
     expect(arrivalStatus(meetupWith({}), "me", ON_TIME + 5 * MIN).key).toBe("notSharing");
     expect(arrivalStatus(meetupWith({}), "me", ON_TIME + 5 * MIN + 1).key).toBe("missed");
+  });
+
+  test("someone still on the way keeps their ETA after the deadline", function lateTravellerCB() {
+    const now = ON_TIME + 3 * MIN;
+    const eta = ON_TIME + 10 * MIN;
+    const fresh = meetupWith({ erik: sharing(eta, { updatedAt: now }) });
+    expect(arrivalStatus(fresh, "erik", now)).toMatchObject({ key: "late", tone: "late", label: "about 10 min late", time: "ETA 18:12" });
+    expect(arrivalStatus(meetupWith({ erik: sharing(eta) }), "erik", now)).toMatchObject({ key: "stale", time: "ETA 18:12" });
+    expect(arrivalStatus(fresh, "erik", eta + 1)).toMatchObject({ key: "missed", label: "not checked in", time: "ETA 18:12" });
   });
 
   test("old meetups without saved delays or grace still work", function oldMeetupCB() {

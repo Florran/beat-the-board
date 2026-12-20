@@ -869,7 +869,13 @@ h2.label {
   margin: 0;
 }
 
+.arrivalRow {
+  flex-wrap: wrap;
+}
+
+/* the pill moves below the name when there isn't room for both */
 .arrivalRow > .row {
+  flex: 1 1 140px;
   min-width: 0;
 }
 

@@ -13,7 +13,9 @@ function minutesLate(meetup, time) {
 function delayText(meetup, uid, progress, excuseOn) {
   const saved = excusableDelay(meetup.delays?.[uid]);
   if (excuseOn && saved > 0) return "SL excuses " + saved + " min";
-  if (progress?.delay > 0) return "SL +" + progress.delay + " min" + (excuseOn ? "" : ", not excused here");
+  // without rep there is nothing to excuse
+  const notExcused = meetup.slExcuse === false && meetup.repOn !== false;
+  if (progress?.delay > 0) return "SL +" + progress.delay + " min" + (notExcused ? ", not excused here" : "");
   return "";
 }
 
@@ -33,11 +35,11 @@ export function arrivalStatus(meetup, uid, now) {
     if (progress.arrivedAt <= excused) return { key: "arrivedExcused", tone: "info", label: "arrived · excused by SL", time, detail };
     return { key: "arrivedLate", tone: lateTone, label: "arrived " + minutesLate(meetup, progress.arrivedAt) + " min late", time, detail };
   }
-  // past the last moment that still counts, so the rep can't be saved any more
-  if (now > excused) return { key: "missed", tone: lateTone, label: "not checked in", time: "", detail };
-  if (!progress) return { key: "notSharing", tone: "neutral", label: "not sharing ETA", time: "", detail: "" };
+  const time = progress ? "ETA " + formatTime(progress.eta) : "";
+  // too late and nothing says they are still coming. Someone on the way keeps their ETA
+  if (now > excused && !(progress?.eta >= now)) return { key: "missed", tone: lateTone, label: "not checked in", time, detail };
+  if (!progress) return { key: "notSharing", tone: "neutral", label: "not sharing ETA", time, detail: "" };
 
-  const time = "ETA " + formatTime(progress.eta);
   if (now - progress.updatedAt > STALE_AFTER) {
     return { key: "stale", tone: "neutral", label: "ETA out of date", time, detail: "Updated " + formatTime(progress.updatedAt) };
   }

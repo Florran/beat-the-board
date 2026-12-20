@@ -85,33 +85,6 @@ export function journeyKey(trip) {
   return JSON.stringify(trip.legs.map(legKeyCB));
 }
 
-export function participantStatus(meetup, uid, now) {
-  const progress = meetup.progress?.[uid];
-  if (progress?.arrivedAt) return "Arrived";
-  if (!progress) return "Not sharing ETA";
-  if (now - progress.updatedAt > 120000) return "ETA out of date";
-  if (progress.eta < now) return "Awaiting check-in";
-  if (progress.eta > onTimeUntil(meetup)) return "Late";
-  if (progress.delay > 0) return "Delayed";
-  return "On the way";
-}
-
-// Everyone who joined, with their ETA and status
-export function participants(meetup, now) {
-  function isGoingCB(uid) {
-    return meetup.answers[uid] === "join";
-  }
-  function toParticipantCB(uid) {
-    return {
-      uid: uid,
-      name: meetup.names[uid],
-      progress: meetup.progress?.[uid],
-      status: participantStatus(meetup, uid, now),
-    };
-  }
-  return meetup.members.filter(isGoingCB).map(toParticipantCB);
-}
-
 // How long a leg is meant to take, from SL's planned times, so short walks aren't rounded to whole minutes
 function plannedDuration(leg) {
   const planned = new Date(leg.to.plannedTime).getTime() - new Date(leg.from.plannedTime).getTime();
