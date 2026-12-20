@@ -1,9 +1,10 @@
 import { observer } from "mobx-react-lite";
-import { canStartTrip, isTooEarlyForTrip, hasArrived } from "../LiveMeetupModel";
+import { canStartTrip, isTooEarlyForTrip, hasArrived, tripDisruption } from "../LiveMeetupModel";
 import { nextMeetup, cancelledMeetups, routeOptions, mapBounds, tripStartPoint } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
+import { RouteDisruptionView } from "../views/RouteDisruptionView";
 import { RouteOptionsView } from "../views/RouteOptionsView";
 import { RouteTimelineView } from "../views/RouteTimelineView";
 import { SharingView } from "../views/SharingView";
@@ -49,12 +50,15 @@ const Route = observer(
     // a home stop saved before it had a coordinate shows where the trip starts instead
     const start = props.model.startCoord() || tripStartPoint(trip);
     const bounds = mapBounds(meetup, trip, start);
+    // after the start the Sharing card and the meetup page follow the live ETA instead
+    const disruption = trip && !started ? tripDisruption(trip, meetup, me) : null;
 
     // the map is shown even without a trip, so you still see where you are and where you are going
     return (
       <PageLayoutView>
         {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
+        {trip && !started && <RouteDisruptionView disruption={disruption} />}
         {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={trips.indexOf(trip)} onChoose={chooseTripACB} />}
         {meetup.coord && (
           <MapView
