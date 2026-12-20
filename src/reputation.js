@@ -1,5 +1,5 @@
 import { meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
-import { pastMeetups } from "./utilities";
+import { goingPeople, pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
 //
@@ -11,6 +11,10 @@ import { pastMeetups } from "./utilities";
 // 5. Later than that, or not checked in when others did      -> -1
 // Older meetups have no check-in, there the reports decide who was late.
 export function reputationChange(meetup, now, uid) {
+  return reputationResult(meetup, now, uid).rep;
+}
+
+function reputationResult(meetup, now, uid) {
   function isReportedCB(report) {
     return report.about === uid;
   }
@@ -23,34 +27,63 @@ export function reputationChange(meetup, now, uid) {
   }
 
   if (meetupPhase(meetup, now) !== "finished" || meetup.repOn === false) {
-    return 0;
+    return { rep: 0 };
   }
 
   // a meetup alone gives nothing, otherwise rep could be collected without meeting anyone
   if (!Object.keys(meetup.answers).some(otherJoinedCB)) {
-    return 0;
+    return { rep: 0 };
   }
 
   const onTime = onTimeUntil(meetup);
   const excused = excusedUntil(meetup, uid);
 
   if (!meetup.liveEnabled) {
-    if (!meetup.reports.some(isReportedCB)) return 1;
-    return excused > onTime ? 0 : -1;
+    if (!meetup.reports.some(isReportedCB)) return { rep: 1 };
+    return excused > onTime ? { rep: 0, slExcused: true } : { rep: -1 };
   }
 
   // everyone forgot the check-in, so nobody can tell who was late
   if (!Object.keys(meetup.answers).some(isThereCB)) {
-    return 0;
+    return { rep: 0 };
   }
 
   const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
   if (!arrivedAt) {
     // the host finished while I still had time to get there, so I never got the chance to check in
-    return meetup.finishedAt <= excused ? 0 : -1;
+    return meetup.finishedAt <= excused ? { rep: 0, endedEarly: true } : { rep: -1 };
   }
-  if (arrivedAt <= onTime) return 1;
-  return arrivedAt <= excused ? 0 : -1;
+  if (arrivedAt <= onTime) return { rep: 1 };
+  return arrivedAt <= excused ? { rep: 0, slExcused: true } : { rep: -1 };
+}
+
+// Only check-ins earn a place. Equal timestamps share the same place.
+export function meetupResults(meetup, now) {
+  function resultCB(person) {
+    const arrivedAt = meetup.liveEnabled ? meetup.progress?.[person.uid]?.arrivedAt : null;
+    return {
+      ...person,
+      ...reputationResult(meetup, now, person.uid),
+      arrivedAt: arrivedAt || null,
+      withinGrace: arrivedAt > meetup.startTime && arrivedAt <= onTimeUntil(meetup),
+      place: null,
+    };
+  }
+
+  function byArrivalCB(a, b) {
+    if (!a.arrivedAt) return b.arrivedAt ? 1 : 0;
+    if (!b.arrivedAt) return -1;
+    return a.arrivedAt - b.arrivedAt;
+  }
+
+  const rows = goingPeople(meetup).map(resultCB).sort(byArrivalCB);
+  function assignPlaceCB(row, index) {
+    if (!row.arrivedAt) return;
+    const previous = rows[index - 1];
+    row.place = previous?.arrivedAt === row.arrivedAt ? previous.place : index + 1;
+  }
+  rows.forEach(assignPlaceCB);
+  return rows;
 }
 
 // totalReputation: the user's total reputation from all their meetups.
