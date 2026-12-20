@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { meetupResults, reputationChange, totalReputation, onTimeStreak, titleProgress, punctualityStats } from "./reputation.js";
+import { meetupResults, reputationChange, totalReputation, onTimeStreak, titleProgress, punctualityStats } from "./ReputationModel";
 
 // A fixed "now" so the tests give the same result every time they run
 const NOW = 1_000_000_000_000;

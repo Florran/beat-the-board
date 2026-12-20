@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { ReputationView } from "../views/ReputationView";
-import { totalReputation, onTimeStreak, punctualityStats, titleProgress, rankNames } from "../reputation";
+import { totalReputation, onTimeStreak, punctualityStats, titleProgress, rankNames } from "../ReputationModel";
 
 export const Reputation = observer(
   function ReputationRenderer(props) {

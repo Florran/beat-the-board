@@ -3,7 +3,7 @@ import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
 import { watchMyLocation } from "./locationService";
-import { connectToPersistence } from "./firestoreModel";
+import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";

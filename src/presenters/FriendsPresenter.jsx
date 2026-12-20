@@ -6,7 +6,7 @@ import { FriendRequestsView } from "../views/FriendRequestsView";
 import { FriendFilterView } from "../views/FriendFilterView";
 import { FriendRankingView } from "../views/FriendRankingView";
 import { BlockedUsersView } from "../views/BlockedUsersView";
-import { totalReputation } from "../reputation";
+import { totalReputation } from "../ReputationModel";
 import { friendSuggestions, mutualFriends, visibleFriends } from "../utilities";
 
 // Adding friends, requests, the friend list and blocked users

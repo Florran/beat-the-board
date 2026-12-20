@@ -1,5 +1,5 @@
 import { collection, doc, setDoc, query, orderBy, limitToLast, onSnapshot, serverTimestamp } from "firebase/firestore";
-import { db } from "./firestoreModel";
+import { db } from "./FirestorePersistence";
 import { remoteFeedPost } from "./MeetupFeedModel";
 
 const MEETUPS = "meetups";

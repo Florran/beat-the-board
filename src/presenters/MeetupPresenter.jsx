@@ -1,12 +1,15 @@
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
-import { meetupResults, reportedBy } from "../reputation";
+import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { NothingChosenView } from "../views/NothingChosenView";
 import { MapView } from "../views/MapView";
 import { MeetupHeaderView } from "../views/MeetupHeaderView";
+import { MeetupTripView } from "../views/MeetupTripView";
+import { MeetupResultView } from "../views/MeetupResultView";
+import { MeetupRulesView } from "../views/MeetupRulesView";
 import { MeetupLiveView } from "../views/MeetupLiveView";
 import { MeetupGoingView } from "../views/MeetupGoingView";
 import { MeetupResultsView } from "../views/MeetupResultsView";
@@ -51,6 +54,9 @@ const Meetup = observer(
     }
 
     const me = props.model.profile.uid;
+    function isMeCB(person) {
+      return person.uid === me;
+    }
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
     const arrivals = arrivalRows(meetup, me, now);
@@ -59,6 +65,7 @@ const Meetup = observer(
     const over = phase === "finished" || phase === "cancelled";
     const feed = canReadFeed(meetup, me) && <MeetupFeed model={props.model} />;
     const results = phase === "finished" && meetupResults(meetup, now);
+    const myResult = results && results.find(isMeCB);
 
     // Past meetups only show the venue, never today's start or live positions.
     const isNext = !over && nextMeetup(props.model.meetups, now, me)?.id === meetup.id;
@@ -73,12 +80,14 @@ const Meetup = observer(
           key={meetup.id}
           meetup={meetup}
           phase={phase}
-          result={results && results.find(person => person.uid === me)}
-          trip={trip}
           now={now}
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
-        />
+        >
+          {trip && <MeetupTripView trip={trip} now={now} />}
+          {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
+          {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
+        </MeetupHeaderView>
         {phase === "cancelled" && (
           <MeetupCancelledView
             meetup={meetup}

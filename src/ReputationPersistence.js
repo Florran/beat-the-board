@@ -1,6 +1,6 @@
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
-import { db, PROFILES } from "./firestoreModel";
-import { totalReputation } from "./reputation";
+import { db, PROFILES } from "./FirestorePersistence";
+import { totalReputation } from "./ReputationModel";
 
 const SAVE_ERROR = "Could not publish your reputation. Friends may see an older value.";
 

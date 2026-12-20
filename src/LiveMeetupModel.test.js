@@ -1,7 +1,7 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canStartTrip, tripDisruption } from "./LiveMeetupModel";
 import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions, cancelledMeetups } from "./utilities";
-import { reputationChange } from "./reputation";
+import { reputationChange } from "./ReputationModel";
 import { model } from "./BtbModel";
 
 const meetup = { liveEnabled: true, startTime: 1000, answers: { me: "join" }, progress: {}, reports: [], delays: {} };

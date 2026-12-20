@@ -1,6 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { arrivalStatus, arrivalRows, arrivalSummary } from "./LiveArrivalsModel";
-import { reputationChange } from "./reputation";
+import { reputationChange } from "./ReputationModel";
 
 const MIN = 60 * 1000;
 const START = new Date(2026, 11, 20, 18, 0).getTime();

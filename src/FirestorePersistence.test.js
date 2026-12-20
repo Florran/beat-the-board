@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 import { observable, reaction } from "mobx";
-import { connectToPersistence, logout, registerLogoutCleanup } from "./firestoreModel";
+import { connectToPersistence, logout, registerLogoutCleanup } from "./FirestorePersistence";
 import { model } from "./BtbModel";
 
 const mocks = vi.hoisted(() => ({ signOut: vi.fn(() => Promise.resolve()), signInWithPopup: vi.fn() }));
