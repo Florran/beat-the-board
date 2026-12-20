@@ -28,11 +28,10 @@ export function MeetupPlannedView(props) {
           </div>
         </header>
         {props.copied === false && <p className="sub error" role="alert">Couldn't copy. Select the code to copy it manually.</p>}
-        <MeetupRulesView meetup={meetup} />
       </div>
 
       {props.trip && (
-        <div className="hero">
+        <section className="hero" aria-label="Your trip">
           <div className="t1">Your trip</div>
           <div className="panel">
             <div className="between cap">
@@ -45,8 +44,9 @@ export function MeetupPlannedView(props) {
             </div>
           </div>
           <a className="btn light routeLink" href="#/route">See route →</a>
-        </div>
+        </section>
       )}
+      <MeetupRulesView meetup={meetup} />
     </div>
   );
 }

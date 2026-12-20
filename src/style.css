@@ -679,6 +679,7 @@ a.btn {
 
     .homeBrand,
     .meetupHeader .backLink,
+    .meetupHeader .hero .t1,
     .page .routeLink,
     .pageAside .backLink,
     .pageAside .routeHeader .pill {
@@ -709,13 +710,28 @@ a.btn {
       gap: 14px;
     }
 
-    .meetupInfo { flex: 2 1 340px; }
-    .meetupDetails { flex-grow: 1; }
-    .meetupHeader .hero { flex: 1 1 260px; }
-    .meetupHeader .panel {
-      flex-grow: 1;
+    .meetupInfo {
+      flex: 2 1 340px;
       justify-content: center;
     }
+
+    .meetupHeader > .card {
+      flex-basis: 100%;
+    }
+
+    .meetupHeader .hero {
+      flex: 1 1 260px;
+      justify-content: center;
+    }
+
+    .meetupHeader .panel {
+      padding: 0;
+      gap: 5px;
+      background: none;
+      color: inherit;
+    }
+
+    .meetupHeader .cap { color: inherit; opacity: 0.8; }
 
     .nextMeetup {
       padding: clamp(14px, 1.25vw, 28px);
@@ -918,7 +934,7 @@ a.btn {
     .avatar { width: 40px; height: 40px; }
     .btn, .tab.newTab { height: 54px; }
     .pill.sm { height: 34px; }
-    .navMeetup, .meetupGrid .card, .page .panel, .meetupHeader .hero { padding: 20px; }
+    .navMeetup, .meetupGrid .card, .nextMeetup .panel, .meetupHeader .hero { padding: 20px; }
     .nextMeetup .panel { gap: 18px; }
 }
 
