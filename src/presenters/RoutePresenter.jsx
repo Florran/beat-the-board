@@ -56,7 +56,14 @@ const Route = observer(
       <PageLayoutView>
         {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
-        {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={trips.indexOf(trip)} onChoose={chooseTripACB} />}
+        {trip && !started && (
+          <RouteOptionsView
+            options={routeOptions(trips, meetup.startTime)}
+            startTime={meetup.startTime}
+            chosenIndex={trips.indexOf(trip)}
+            onChoose={chooseTripACB}
+          />
+        )}
         {meetup.coord && !props.besideMeetup && (
           <MapView
             place={{ name: meetup.place, coord: meetup.coord }}

@@ -252,23 +252,26 @@ function changesText(count) {
   return count + " changes";
 }
 
-// One card per SL trip. SLs own suggestion always comes first and is never replaced
-export function routeOptions(trips) {
+// Keep SL's order so the option index still selects the same trip.
+export function routeOptions(trips, startTime) {
   const changes = trips.map(changeCountCB);
   const fewestIndex = changes.indexOf(Math.min(...changes));
 
-  function labelOf(trip, index) {
+  function labelOf(index) {
     if (index === 0) return "SL suggests";
     if (index === fewestIndex && changes[index] < changes[0]) return "Fewer changes";
-    return new Date(trip.departure) < new Date(trips[0].departure) ? "Earlier" : "Later";
+    return "";
   }
 
   function optionCB(trip, index) {
+    const minutes = Math.round((new Date(trip.arrival) - new Date(trip.departure)) / 60000);
     return {
       index: index,
+      departure: trip.departure,
       arrival: trip.arrival,
-      label: labelOf(trip, index),
-      detail: changesText(changes[index]),
+      minutesFromStart: minutesLate(trip.arrival, startTime),
+      label: labelOf(index),
+      detail: minutes + " min · " + changesText(changes[index]),
     };
   }
 

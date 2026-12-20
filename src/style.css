@@ -575,11 +575,11 @@ a.btn {
   border-radius: inherit;
 }
 
-.meetupRules summary::-webkit-details-marker { display: none; }
+.meetupRules summary::-webkit-details-marker, .routeOptions summary::-webkit-details-marker { display: none; }
 .meetupRules summary .row { gap: 5px; }
 .meetupRules summary .row:last-child { flex-shrink: 0; }
 .meetupRules summary .sub { display: inline-block; font-weight: 400; }
-.meetupRules[open] .lucide-chevron-down { transform: rotate(180deg); }
+.meetupRules[open] .lucide-chevron-down, .routeOptions[open] .lucide-chevron-down { transform: rotate(180deg); }
 
 .ruleDetails {
   display: grid;
@@ -675,21 +675,6 @@ a.btn {
     .pageAside .timeline {
       background: none;
       padding: 4px 0;
-    }
-
-    .pageAside .routeOptions {
-      grid-template-columns: 1fr;
-    }
-
-    .pageAside .routeOption {
-      flex-direction: row;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-    }
-
-    .pageAside .routeOption .sub {
-      margin-left: auto;
     }
 
     .homeBrand,
@@ -933,7 +918,6 @@ a.btn {
     .avatar { width: 40px; height: 40px; }
     .btn, .tab.newTab { height: 54px; }
     .pill.sm { height: 34px; }
-    .pageAside .routeOption { padding: 14px 16px; }
     .navMeetup, .meetupGrid .card, .page .panel, .meetupHeader .hero { padding: 20px; }
     .nextMeetup .panel { gap: 18px; }
 }
@@ -1053,31 +1037,55 @@ a.btn {
   justify-content: center;
 }
 
-/* Route page: the three trip options */
+/* Route options */
 .routeOptions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  padding: 0;
+  border: 1px solid var(--line);
+}
+
+.routeColumns {
+  padding: 8px 40px 8px 12px;
+  background: var(--chip);
+  font-weight: 600;
 }
 
 .routeOption {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
   padding: 12px;
-  text-align: left;
-  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
 }
 
-.routeOption.chosen {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
+.routeOptions summary {
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+button.routeOption {
+  width: 100%;
+  padding-right: 40px;
+  text-align: left;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+button.routeOption:last-child { border-radius: 0 0 16px 16px; }
+.routeOptions .routeOption:hover { background: var(--chip); }
+.routeOption strong { font-size: 1.1em; }
+.routeOption .sub { display: block; margin-top: 2px; }
+
+.routeArrival {
+  margin-left: auto;
+  text-align: right;
+  font-size: 0.95em;
 }
 
 /* Route page: the timeline */
 .timeline {
   display: flex;
   flex-direction: column;
+  isolation: isolate;
 }
 
 .timelineRow {
