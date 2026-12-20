@@ -11,7 +11,7 @@ const You = observer(
         if (!props.model.profile) return null;
 
         function copyFriendCodeACB() {
-            props.model.copyFriendCode();
+            props.model.copyCode(props.model.profile.friendCode);
         }
 
         function toggleDarkModeACB() {
@@ -33,7 +33,7 @@ const You = observer(
             <PageLayoutView title="You" asideTitle="Settings" aside={settings} stackOnMobile>
                 <FriendCodeView
                     code={props.model.profile.friendCode}
-                    copied={props.model.friendCodeCopied}
+                    copied={props.model.copyAttempt?.copied}
                     onCopy={copyFriendCodeACB}
                 />
                 <Friends model={props.model} />

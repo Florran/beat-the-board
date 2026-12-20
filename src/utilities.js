@@ -75,8 +75,9 @@ export function nextMeetup(meetups, now, me) {
 
 // What the meetup's rules say about SL delays
 export function slRuleText(meetup) {
-  if (meetup.slExcuse === false) return "no exception";
-  return meetup.liveEnabled ? "excuse being equally late (0 rep)" : "excused (0 rep if late)";
+  if (meetup.slExcuse === false) return "SL delays don't excuse a late arrival.";
+  if (!meetup.liveEnabled) return "If SL delays you and you're late, you get 0 rep.";
+  return "A 5-minute SL delay covers up to 5 minutes of lateness for 0 rep. The limit is 60 minutes.";
 }
 
 // members that answered join

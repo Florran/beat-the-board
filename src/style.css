@@ -533,6 +533,86 @@ a.btn {
   letter-spacing: -0.5px;
 }
 
+.meetupInfo {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  gap: 14px;
+}
+
+.meetupDetails {
+  display: grid;
+  gap: 8px;
+}
+
+.meetupTitle, .meetupHost {
+  flex-wrap: wrap;
+}
+
+.meetupTitle .row, .meetupRules summary {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.meetupPlace {
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.joinCode {
+  padding: 9px 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.joinCode span { color: var(--muted); }
+.joinCode strong { user-select: all; }
+.joinCode:hover { border-color: var(--muted); }
+
+.meetupRules {
+  padding: 0;
+  font-size: 13px;
+}
+
+.meetupRules summary {
+  cursor: pointer;
+  padding: 15px 13px;
+  border-radius: inherit;
+}
+
+.meetupRules summary::-webkit-details-marker { display: none; }
+.meetupRules summary .row { gap: 5px; }
+.meetupRules summary .row:last-child { flex-shrink: 0; }
+.meetupRules summary .sub { display: inline-block; font-weight: 400; }
+.meetupRules[open] .lucide-chevron-down { transform: rotate(180deg); }
+
+.ruleDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  margin: 0 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ruleDetails p { margin-top: 4px; }
+
+@container (min-width: 550px) {
+  .meetupDetails {
+    grid-template-columns: 1fr fit-content(40%);
+    align-content: center;
+    align-items: center;
+    gap: 6px 18px;
+  }
+
+  .meetupDetails > div { display: contents; }
+  .meetupTitle { justify-content: flex-start; gap: 6px 18px; }
+  .meetupPlace { margin-top: 0; }
+  .meetupHost .sub { text-align: right; }
+  .joinCode { grid-area: 1 / 2; justify-self: end; }
+}
+
 .row .input, .row .field {
   min-width: 0;
 }
@@ -633,7 +713,7 @@ a.btn {
       flex-wrap: wrap;
     }
 
-    .homeHeader h1, .meetupHeader > .between .t1 {
+    .homeHeader h1 {
       display: block;
       font-size: clamp(24px, 1.65vw, 34px);
       letter-spacing: -0.5px;
@@ -650,12 +730,12 @@ a.btn {
       gap: 14px;
     }
 
-    .meetupHeader > * {
-      flex: 1 1 280px;
-    }
-
-    .meetupHeader > .between {
-      flex-basis: 100%;
+    .meetupInfo { flex: 2 1 340px; }
+    .meetupDetails { flex-grow: 1; }
+    .meetupHeader .hero { flex: 1 1 260px; }
+    .meetupHeader .panel {
+      flex-grow: 1;
+      justify-content: center;
     }
 
     .nextMeetup {

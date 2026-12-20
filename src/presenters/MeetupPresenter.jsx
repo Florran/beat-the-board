@@ -25,6 +25,9 @@ const Meetup = observer(
     function finishACB() {
       props.model.finishMeetup(meetup.id);
     }
+    function copyJoinCodeACB() {
+      props.model.copyCode(meetup.id);
+    }
 
     const me = props.model.profile.uid;
     const now = props.model.now;
@@ -53,7 +56,14 @@ const Meetup = observer(
 
     return (
       <PageLayoutView aside={next && next.id === meetup.id && <Route model={props.model} besideMeetup />}>
-        <MeetupPlannedView meetup={meetup} trip={trip} now={now} />
+        <MeetupPlannedView
+          key={meetup.id}
+          meetup={meetup}
+          trip={trip}
+          now={now}
+          copied={props.model.copyAttempt?.copied}
+          onCopy={copyJoinCodeACB}
+        />
         {meetup.coord && (
           <MapView
             place={{ name: meetup.place, coord: meetup.coord }}
