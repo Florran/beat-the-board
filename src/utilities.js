@@ -65,6 +65,10 @@ export function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
+export function formatRepChange(change) {
+  return (change > 0 ? "+" : "") + change + " rep";
+}
+
 // Joined meetups that are planned or live, soonest first
 export function upcomingMeetups(meetups, now, me) {
   function isUpcomingJoinedCB(meetup) {

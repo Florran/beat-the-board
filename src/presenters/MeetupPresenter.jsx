@@ -1,7 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { meetupPhase, participants, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
-import { nextMeetup, mapBounds, tripStartPoint, sharedPositions, goingPeople } from "../utilities";
-import { reportedBy, reputationChange } from "../reputation";
+import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
+import { meetupResults, reportedBy } from "../reputation";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { NothingChosenView } from "../views/NothingChosenView";
@@ -88,7 +88,7 @@ const Meetup = observer(
         {results && (
           <MeetupResultsView
             meetup={meetup}
-            people={results}
+            results={results}
             me={me}
             reported={reportedBy(meetup, me)}
             onReportLate={reportLateACB}
@@ -138,22 +138,5 @@ const Meetup = observer(
     );
   }
 );
-
-function meetupResults(meetup, now) {
-  function resultCB(person) {
-    const change = reputationChange(meetup, now, person.uid);
-    return {
-      ...person,
-      arrivedAt: meetup.progress?.[person.uid]?.arrivedAt,
-      rep: meetup.repOn === false ? "No rep" : (change > 0 ? "+" : "") + change + " rep",
-    };
-  }
-
-  function arrivalOrderCB(a, b) {
-    return (a.arrivedAt ?? Infinity) - (b.arrivedAt ?? Infinity);
-  }
-
-  return goingPeople(meetup).map(resultCB).sort(arrivalOrderCB);
-}
 
 export { Meetup };

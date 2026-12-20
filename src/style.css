@@ -566,11 +566,6 @@ a.btn {
 
 .meetupResult .cap { color: inherit; opacity: 0.8; }
 .meetupResult .between > div + div { text-align: right; }
-.resultRow { overflow-wrap: anywhere; }
-.resultRow + .resultRow {
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
 
 .meetupRules {
   padding: 0;
@@ -950,6 +945,27 @@ a.btn {
   width: 18px;
   text-align: right;
   flex-shrink: 0;
+}
+
+.resultList {
+  list-style: none;
+}
+
+.resultRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.resultRow + .resultRow {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.resultRow > .row {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sectionHeader {

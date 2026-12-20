@@ -1,4 +1,4 @@
-import { formatDayTime } from "../utilities";
+import { formatDayTime, formatRepChange } from "../utilities";
 import { MeetupIconView } from "./MeetupIconView";
 
 // How many past meetups are shown before the list is expanded
@@ -10,8 +10,6 @@ export function PastMeetupsView(props) {
   }
 
   function meetupCardCB(meetup) {
-    const sign = meetup.reputation > 0 ? "+" : "";
-
     function cardClickACB() {
       props.onMeetupSelect(meetup.id);
     }
@@ -22,7 +20,7 @@ export function PastMeetupsView(props) {
           <div className="t2"><MeetupIconView icon={meetup.icon} /> {meetup.title} @ {meetup.place}</div>
           <div className="sub">{formatDayTime(meetup.startTime)}</div>
         </div>
-        <span className="pill sm">{meetup.cancelledAt ? "Cancelled" : sign + meetup.reputation + " rep"}</span>
+        <span className="pill sm">{meetup.cancelledAt ? "Cancelled" : formatRepChange(meetup.reputation)}</span>
       </a>
     );
   }

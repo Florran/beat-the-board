@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { CalendarDays, Check, Copy, MapPin } from "lucide-react";
 import { MeetupRulesView } from "./MeetupRulesView";
-import { formatDay, formatTime, leaveText, toDateInput } from "../utilities";
+import { formatDay, formatTime, formatRepChange, leaveText, toDateInput } from "../utilities";
 
 export function MeetupHeaderView(props) {
   const { meetup, result } = props;
@@ -61,7 +61,7 @@ export function MeetupHeaderView(props) {
           <div className="between">
             <div>
               <div className="cap">Your result</div>
-              <div className="num">{result.rep}</div>
+              <div className="num">{meetup.repOn === false ? "No rep" : formatRepChange(result.rep)}</div>
             </div>
             {meetup.liveEnabled && (
               <div>
