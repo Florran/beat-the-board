@@ -6,8 +6,8 @@ export function MeetupPlannedView(props) {
 
 
   return (
-    <div className="col">
-      <a href="#/" className="sub">← Home</a>
+    <div className="col meetupHeader">
+      <a href="#/" className="sub backLink">← Home</a>
       <div className="between">
         <div className="t1">{props.meetup.title} @ {props.meetup.place}</div>
         <span className="pill">{formatDayTime(props.meetup.startTime)}</span>
@@ -36,7 +36,7 @@ export function MeetupPlannedView(props) {
               <span className="num2">{formatTime(props.trip.arrival)}</span>
             </div>
           </div>
-          <a className="btn light" href="#/route">See route →</a>
+          <a className="btn light routeLink" href="#/route">See route →</a>
         </div>
       )}
     </div>

@@ -9,6 +9,7 @@ import { MeetupPlannedView } from "../views/MeetupPlannedView";
 import { MeetupLiveView } from "../views/MeetupLiveView";
 import { MeetupGoingView } from "../views/MeetupGoingView";
 import { MeetupResultsView } from "../views/MeetupResultsView";
+import { Route } from "./RoutePresenter";
 
 const Meetup = observer(
   function MeetupRenderer(props) {
@@ -51,7 +52,7 @@ const Meetup = observer(
     const live = sharedPositions(props.model.meetupLive, meetup, me, now);
 
     return (
-      <PageLayoutView>
+      <PageLayoutView aside={next && next.id === meetup.id && <Route model={props.model} besideMeetup />}>
         <MeetupPlannedView meetup={meetup} trip={trip} now={now} />
         {meetup.coord && (
           <MapView

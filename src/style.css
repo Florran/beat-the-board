@@ -53,9 +53,10 @@ body {
     line-height: 1.35;
 }
 
-.map { height: 260px; border-radius: 16px; }
+.map { height: 260px; border-radius: 16px; isolation: isolate; }
 
-.mapStart { stroke: var(--me); fill: var(--me); }
+.mapStart { stroke: white; fill: var(--me); fill-opacity: 1; }
+.mapDestination { stroke: white; fill: #0f172a; fill-opacity: 1; }
 .mapPerson {
   stroke: #fff;
   stroke-width: 2;
@@ -517,18 +518,218 @@ a.btn {
   display: none;
 }
 
+/* only in the desktop sidebar and the second column */
+.navBrand,
+.navProfile,
+.navMeetups,
+.homeHeader h1,
+.nextMeetup .map,
+.desktopOnly {
+  display: none;
+}
+
+.pageTitle {
+  font-size: clamp(20px, 1.65vw, 34px);
+  letter-spacing: -0.5px;
+}
+
+.row .input, .row .field {
+  min-width: 0;
+}
+
 @media (min-width: 1024px) {
-    .shell {
+    .shell:has(.tabbar) {
       display: grid;
-      grid-template-columns: 260px 1fr;
+      grid-template-columns: clamp(220px, 18%, 360px) minmax(0, 1fr);
       grid-template-areas: "nav main";
+      overflow-wrap: anywhere;
     }
 
     .shellMain {
       grid-area: main;
-      max-width: none;
-      margin: 0;
+      max-width: 760px;
       padding: 28px;
+    }
+
+    .shellMain:has(.page) {
+      max-width: none;
+      padding: 0;
+    }
+
+    .page {
+      display: grid;
+      gap: 0;
+      grid-template-columns: minmax(0, 1fr) clamp(320px, 34%, 560px);
+      min-height: 100dvh;
+    }
+
+    .page > .col {
+      padding: clamp(18px, 2vw, 40px);
+      gap: clamp(20px, 1.5vw, 32px);
+    }
+
+    .pageAside {
+      display: flex;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border-left: 1px solid var(--line);
+    }
+
+    .pageAside > * {
+      flex-shrink: 0;
+    }
+
+    .pageAside > .col, .meetupForm {
+      gap: 16px;
+    }
+
+    .pageAside .btn.light {
+      border: 1px solid var(--line);
+    }
+
+    .meetupForm .map {
+      height: clamp(270px, 100dvh - 500px, 760px);
+    }
+
+    .pageAside .card {
+      background: var(--bg);
+    }
+
+    .pageAside .timeline {
+      background: none;
+      padding: 4px 0;
+    }
+
+    .pageAside .routeOptions {
+      grid-template-columns: 1fr;
+    }
+
+    .pageAside .routeOption {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+    }
+
+    .pageAside .routeOption .sub {
+      margin-left: auto;
+    }
+
+    .homeBrand,
+    .meetupHeader .backLink,
+    .page .routeLink,
+    .pageAside .backLink,
+    .pageAside .routeHeader .pill {
+      display: none;
+    }
+
+    .homeHeader, .invite, .joinMeetup {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .homeHeader h1, .meetupHeader > .between .t1 {
+      display: block;
+      font-size: clamp(24px, 1.65vw, 34px);
+      letter-spacing: -0.5px;
+    }
+
+    .meetupGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(clamp(280px, 20vw, 400px), 1fr));
+      gap: clamp(10px, 1vw, 20px);
+    }
+
+    .meetupHeader {
+      flex-flow: row wrap;
+      gap: 14px;
+    }
+
+    .meetupHeader > * {
+      flex: 1 1 280px;
+    }
+
+    .meetupHeader > .between {
+      flex-basis: 100%;
+    }
+
+    .nextMeetup {
+      padding: clamp(14px, 1.25vw, 28px);
+      gap: clamp(14px, 1vw, 22px);
+    }
+
+    .nextMeetup .map {
+      display: block;
+      height: auto;
+      min-height: 166px;
+    }
+
+    .map .leaflet-tile-pane {
+      filter: saturate(0.5);
+    }
+
+    .nextMeetup .panel {
+      justify-content: center;
+    }
+
+    .nextMeetup .panel .sub {
+      color: var(--muted);
+    }
+
+    .page > .col > .map {
+      height: clamp(340px, 52dvh, 840px);
+    }
+
+    .joinMeetup {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+
+    .joinMeetup .card {
+      width: min(60%, 340px);
+      padding: 0;
+    }
+
+    .joinMeetup .pill {
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 12px;
+    }
+
+    .navBrand {
+      display: flex;
+      font-size: clamp(16px, 1.35vw, 24px);
+      margin-bottom: 12px;
+    }
+
+    .navProfile {
+      display: flex;
+      margin-bottom: 12px;
+    }
+
+    .navMeetups {
+      display: flex;
+      margin-top: 18px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .navMeetup {
+      border: 1px solid var(--line);
+    }
+
+    .navMeetup.open {
+      border-color: var(--ink);
+    }
+
+    .tab:hover, a.card:hover {
+      background: var(--chip);
     }
 
     .tabbar {
@@ -537,7 +738,7 @@ a.btn {
       height: 100dvh;
       max-width: none;
       margin: 0;
-      padding: 24px 18px;
+      padding: clamp(24px, 2vw, 40px) clamp(16px, 1.25vw, 26px);
       flex-direction: column;
       justify-content: flex-start;
       align-items: stretch;
@@ -550,9 +751,9 @@ a.btn {
       width: auto;
       flex-direction: row;
       gap: 10px;
-      padding: 10px 12px;
+      padding: clamp(10px, 0.8vw, 16px) 12px;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: clamp(14px, 0.85vw, 17px);
     }
 
     .tab.active {
@@ -563,8 +764,9 @@ a.btn {
       font-size: 14px;
     }
 
-    .newTab {
+    .tab.newTab {
       order: 1;
+      flex-shrink: 0;
       margin-top: auto;
       justify-content: center;
       height: 46px;
@@ -586,6 +788,80 @@ a.btn {
     .newLabel {
       display: inline;
     }
+}
+
+@media (min-width: 1280px) {
+    .page > .col:has(> .friendCode) {
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      align-content: start;
+    }
+
+    .page > .col:has(> .friendCode) > :not(.friendCode, .addFriend) {
+      grid-column: 1 / -1;
+    }
+
+    .friendCode .card {
+      flex: 1;
+      background: var(--hero);
+      color: var(--card);
+    }
+
+    .friendCode .t2 { font-size: 24px; }
+    .friendCode .sub:not(.error) { color: inherit; }
+    .friendCode .pill { color: var(--ink); }
+    .friendFilter { flex-direction: row; }
+    .friendFilter > .row:first-child { flex: 1; }
+
+    .nextMeetup:has(.map) {
+      display: grid;
+      grid-template-columns: max(310px, 38%) minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .nextMeetup .map {
+      grid-column: 2;
+      grid-row: 1 / -1;
+      min-height: clamp(260px, 16vw, 400px);
+    }
+
+    .nextMeetup > .between {
+      flex-wrap: wrap;
+    }
+}
+
+@media (min-width: 1600px) {
+    /* Fit the join form beside the greeting once both have room. */
+    .page > .col:has(> .homeHeader) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: start;
+    }
+
+    .page > .col:has(> .homeHeader) > :not(.homeHeader, .joinMeetup) {
+      grid-column: 1 / -1;
+    }
+
+    .homeHeader { justify-content: flex-start; }
+    .joinMeetup {
+      grid-area: 1 / 2;
+      padding: 0;
+      background: none;
+    }
+    .joinMeetup .card { width: 290px; background: none; }
+
+    .shell { font-size: 16px; }
+    .sub, .label, .pill, .cap { font-size: 14px; }
+    .t2 { font-size: 17px; }
+    .t1 { font-size: 20px; }
+    .page .num { font-size: clamp(36px, 2vw, 48px); }
+    .page .num2 { font-size: 26px; }
+    .avatar { width: 40px; height: 40px; }
+    .btn, .tab.newTab { height: 54px; }
+    .pill.sm { height: 34px; }
+    .pageAside .routeOption { padding: 14px 16px; }
+    .navMeetup, .meetupGrid .card, .page .panel, .meetupHeader .hero { padding: 20px; }
+    .nextMeetup .panel { gap: 18px; }
 }
 
 .rank {

@@ -18,7 +18,7 @@ export function FriendFilterView(props) {
     }
 
     return (
-        <div className="col">
+        <div className="col friendFilter">
             <div className="row">
                 <input
                     className="input"

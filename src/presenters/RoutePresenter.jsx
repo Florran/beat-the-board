@@ -39,12 +39,13 @@ const Route = observer(
     const start = props.model.startCoord() || tripStartPoint(trip);
     const bounds = mapBounds(meetup, trip, start);
 
-    // the map is shown even without a trip, so you still see where you are and where you are going
+    // the map is shown even without a trip, so you still see where you are and where you are going.
+    // Next to the meetup on desktop the meetup's map already shows the trip
     return (
       <PageLayoutView>
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {trip && !started && <RouteOptionsView options={routeOptions(trips)} chosenIndex={trips.indexOf(trip)} onChoose={chooseTripACB} />}
-        {meetup.coord && (
+        {meetup.coord && !props.besideMeetup && (
           <MapView
             place={{ name: meetup.place, coord: meetup.coord }}
             start={start}

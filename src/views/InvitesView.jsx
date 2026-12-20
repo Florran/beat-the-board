@@ -15,7 +15,7 @@ export function InvitesView(props) {
     function cantACB() { props.onAnswer(i.id, "cant") }
 
     return (
-      <div key={i.id} className="card col">
+      <div key={i.id} className="card col invite">
         <div className="row">
           <div className="avatar">{i.names[i.host].slice(0, 2).toUpperCase()}</div>
           <div>

@@ -9,9 +9,9 @@ export function RouteHeaderView(props) {
   const pillText = props.started ? "On your way" : leave && leave.label + " " + leave.value.toLowerCase();
 
   return (
-    <div className="between">
+    <div className="between routeHeader">
       <div>
-        <a href="#/meetup" className="sub" onClick={backClickACB}>← {props.meetup.title} @ {props.meetup.place}</a>
+        <a href="#/meetup" className="sub backLink" onClick={backClickACB}>← {props.meetup.title} @ {props.meetup.place}</a>
         <div className="t1">Your route</div>
       </div>
       {pillText && <span className="pill">{pillText}</span>}

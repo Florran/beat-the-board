@@ -10,6 +10,8 @@ import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
 import { ErrorsView } from "../views/ErrorsView";
 import { JoinMeetupView } from "../views/JoinMeetupView";
+import { PageLayoutView } from "../views/PageLayoutView";
+import { HomeAside } from "./HomeAsidePresenter";
 
 const Home = observer(
   function HomeRenderer(props) {
@@ -60,7 +62,7 @@ const Home = observer(
     const { meetups, meetupsListener, reputation } = props.model.syncErrors;
 
     return (
-      <>
+      <PageLayoutView aside={<HomeAside model={props.model} />}>
         <HomeHeaderView
           username={props.model.profile.username}
           streak={onTimeStreak(props.model.meetups, props.model.now, me)}
@@ -95,8 +97,7 @@ const Home = observer(
             onMeetupSelect={meetupSelectACB}
           />
         )}
-
-      </>
+      </PageLayoutView>
     )
   }
 );

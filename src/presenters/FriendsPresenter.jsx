@@ -84,15 +84,17 @@ const Friends = observer(
                     suggestions={suggestions}
                     onPick={pickSuggestionACB}
                 />
-                <SectionView
-                    name="pending"
-                    title="Pending"
-                    count={sentRequests.length}
-                    open={openSections.includes("pending")}
-                    onToggle={toggleSectionACB}
-                >
-                    <SentRequestsView sent={sentRequests} onCancel={cancelSentRequestACB} />
-                </SectionView>
+                {sentRequests.length > 0 && (
+                    <SectionView
+                        name="pending"
+                        title="Pending"
+                        count={sentRequests.length}
+                        open={openSections.includes("pending")}
+                        onToggle={toggleSectionACB}
+                    >
+                        <SentRequestsView sent={sentRequests} onCancel={cancelSentRequestACB} />
+                    </SectionView>
+                )}
                 {friendRequests.length > 0 && (
                     <SectionView
                         name="requests"

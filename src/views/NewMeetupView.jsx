@@ -1,5 +1,6 @@
 import { MapPin } from "lucide-react";
 import { PlaceMapView } from "./PlaceMapView";
+import { PageLayoutView } from "./PageLayoutView";
 
 // The "New meetup" form. Only uses props, all values live in the model.
 export function NewMeetupView(props) {
@@ -76,10 +77,12 @@ export function NewMeetupView(props) {
   const count = props.invited.length;
   const createText = count === 0 ? "Create" : "Create & send " + count + (count === 1 ? " invite" : " invites");
 
-  return (
-    <div className="col">
-      <a href="#/" className="sub" onClick={cancelClickACB}>Cancel</a>
-      <div className="t2">New meetup</div>
+  const details = (
+    <div className="col meetupForm">
+      <div className="between">
+        <h1 className="pageTitle">New meetup</h1>
+        <a href="#/" className="pill" onClick={cancelClickACB}>Cancel</a>
+      </div>
 
       <div className="label">What</div>
       <input className="input" placeholder="Fika" value={props.title} onChange={titleInputACB} />
@@ -102,7 +105,11 @@ export function NewMeetupView(props) {
         <input className="input" type="time" value={props.time} onChange={timeInputACB} />
       </div>
       {props.needsLaterStart && <div className="sub">Choose a start time later than now</div>}
+    </div>
+  );
 
+  const rulesAndInvites = (
+    <>
       <label className="between card">
         <span className="col">
           <span className="t2">Counts for rep</span>
@@ -137,6 +144,12 @@ export function NewMeetupView(props) {
       <button className="btn" disabled={!props.canCreate} onClick={createClickACB}>
         {createText}
       </button>
-    </div>
+    </>
+  );
+
+  return (
+    <PageLayoutView asideTitle="Rules" aside={rulesAndInvites} stackOnMobile>
+      {details}
+    </PageLayoutView>
   );
 }

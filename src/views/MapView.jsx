@@ -23,30 +23,34 @@ export function MapView(props) {
     );
   }
 
-  // bounds around a single point would zoom in all the way
-  const fit = props.bounds.length > 1 ? { bounds: props.bounds } : { center: props.bounds[0], zoom: 15 };
-
   return (
-    <MapContainer {...fit} className="map">
+    <MapContainer className="map">
       <TileLayer url={url} attribution={attribution} />
       <FitBounds bounds={props.bounds} />
-      <CircleMarker center={props.place.coord} />
-      {props.start && <CircleMarker center={props.start} className="mapStart" />}
       {props.legs.map(legToPolyLineCB)}
+      <CircleMarker center={props.place.coord} className="mapDestination" />
+      {props.start && <CircleMarker center={props.start} className="mapStart" />}
       {(props.people || []).map(personMarkerCB)}
     </MapContainer>
   )
 }
 
-// Leaflet only reads the position when the map is created, so new points are shown by moving the map.
-// Only when the points really change, so the map keeps its tiles and the user's zoom in between
+// Fit when the points or the available space change. Hidden maps don't need tiles.
 function FitBounds(props) {
   const map = useMap();
   const boundsKey = props.bounds.map(roundedLocation).join("|"); // so GPS jitter doesn't move the map
 
   function fitACB() {
-    if (props.bounds.length > 1) map.fitBounds(props.bounds);
-    else map.setView(props.bounds[0], 15);
+    function fitMapACB() {
+      if (!map.getContainer().clientWidth) return;
+      map.invalidateSize();
+      if (props.bounds.length > 1) map.fitBounds(props.bounds, { padding: [24, 28], animate: false });
+      else map.setView(props.bounds[0], 15, { animate: false });
+    }
+
+    const observer = new ResizeObserver(fitMapACB);
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
   }
   useEffect(fitACB, [map, boundsKey]);
 

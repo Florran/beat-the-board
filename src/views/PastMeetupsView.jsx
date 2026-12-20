@@ -32,7 +32,7 @@ export function PastMeetupsView(props) {
   return (
     <div className="col">
       <div className="label">Past</div>
-      {shown.map(meetupCardCB)}
+      <div className="col meetupGrid">{shown.map(meetupCardCB)}</div>
       {props.meetups.length > VISIBLE_COUNT && (
         <button className="pill showMore" onClick={toggleClickACB}>
           {props.expanded ? "Show less" : "Show all (" + props.meetups.length + ")"}

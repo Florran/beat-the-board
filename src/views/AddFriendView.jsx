@@ -31,7 +31,7 @@ export function AddFriendView(props) {
     }
 
     return (
-        <div className="col">
+        <div className="col addFriend">
             <div className="label">Add friend</div>
             <div className="card col">
                 <div className="sub">Type a friend's @username or their friend code, e.g. SM-6611</div>
