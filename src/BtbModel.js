@@ -48,6 +48,7 @@ export const model = {
   friendFilterText: "",
   meetups: [],
   meetupsLoaded: false,
+  historyReady: false,
   openChatIds: [], // meetups where the server knows that I may chat, a new one is missing until it is saved
   friendReputations: {},
   currentMeetupId: null,
@@ -154,6 +155,7 @@ export const model = {
     this.friendFilterText = "";
     this.meetups = [];
     this.meetupsLoaded = false;
+    this.historyReady = false;
     this.openChatIds = [];
     this.friendReputations = {};
     this.currentMeetupId = null;
@@ -408,6 +410,8 @@ export const model = {
 
   setPersistedMeetups(meetups, loaded) {
     this.meetupsLoaded = loaded;
+    // Pending writes after the first load should not hide the card.
+    if (loaded) this.historyReady = true;
     this.meetups = meetups;
   },
 
