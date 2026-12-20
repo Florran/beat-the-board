@@ -564,6 +564,14 @@ a.btn {
 .joinCode strong { user-select: all; }
 .joinCode:hover { border-color: var(--muted); }
 
+.meetupResult .cap { color: inherit; opacity: 0.8; }
+.meetupResult .between > div + div { text-align: right; }
+.resultRow { overflow-wrap: anywhere; }
+.resultRow + .resultRow {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
 .meetupRules {
   padding: 0;
   font-size: 13px;
@@ -604,7 +612,7 @@ a.btn {
   .meetupTitle { justify-content: flex-start; gap: 6px 18px; }
   .meetupPlace { margin-top: 0; }
   .meetupHost .sub { text-align: right; }
-  .joinCode { grid-area: 1 / 2; justify-self: end; }
+  .meetupHost > :last-child { grid-area: 1 / 2; justify-self: end; }
 }
 
 .row .input, .row .field {

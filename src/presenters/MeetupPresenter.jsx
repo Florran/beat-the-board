@@ -1,11 +1,12 @@
 import { observer } from "mobx-react-lite";
 import { meetupPhase, participants, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
-import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
-import { reportedBy } from "../reputation";
+import { nextMeetup, mapBounds, tripStartPoint, sharedPositions, goingPeople } from "../utilities";
+import { reportedBy, reputationChange } from "../reputation";
+import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { NothingChosenView } from "../views/NothingChosenView";
 import { MapView } from "../views/MapView";
-import { MeetupPlannedView } from "../views/MeetupPlannedView";
+import { MeetupHeaderView } from "../views/MeetupHeaderView";
 import { MeetupLiveView } from "../views/MeetupLiveView";
 import { MeetupGoingView } from "../views/MeetupGoingView";
 import { MeetupResultsView } from "../views/MeetupResultsView";
@@ -53,48 +54,47 @@ const Meetup = observer(
     const phase = meetupPhase(meetup, now);
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
-    if (phase === "cancelled" || phase === "finished") {
-      return (
-        <PageLayoutView>
-          {phase === "cancelled" ? (
-            <MeetupCancelledView
-              meetup={meetup}
-              isHost={meetup.host === me}
-              unsent={meetup.host === me && props.model.unsentMeetupIds.includes(meetup.id)}
-              errors={[meetups, meetupsListener, positions]}
-            />
-          ) : (
-            <MeetupResultsView
-              meetup={meetup}
-              me={me}
-              reported={reportedBy(meetup, me)}
-              onReportLate={reportLateACB}
-              errors={[meetups, meetupsListener, positions]}
-            />
-          )}
-          <MeetupFeed model={props.model} />
-        </PageLayoutView>
-      );
-    }
+    const over = phase === "finished" || phase === "cancelled";
+    const feed = canReadFeed(meetup, me) && <MeetupFeed model={props.model} />;
+    const results = phase === "finished" && meetupResults(meetup, now);
 
-    // only the next meetup has a trip from SL, until I check in
-    const next = nextMeetup(props.model.meetups, now, me);
-    const trip = next && next.id === meetup.id && !hasArrived(meetup, me) ? props.model.chosenTrip() : null;
-
-    // a home stop saved before it had a coordinate shows where the trip starts instead
-    const start = props.model.startCoord() || tripStartPoint(trip);
-    const live = sharedPositions(props.model.meetupLive, meetup, me, now);
+    // Past meetups only show the venue, never today's start or live positions.
+    const isNext = !over && nextMeetup(props.model.meetups, now, me)?.id === meetup.id;
+    const trip = isNext && !hasArrived(meetup, me) ? props.model.chosenTrip() : null;
+    const start = over ? null : props.model.startCoord() || tripStartPoint(trip);
+    const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
+    const aside = isNext ? <Route model={props.model} besideMeetup /> : feed;
 
     return (
-      <PageLayoutView aside={next && next.id === meetup.id && <Route model={props.model} besideMeetup />}>
-        <MeetupPlannedView
+      <PageLayoutView aside={aside} stackOnMobile={!isNext}>
+        <MeetupHeaderView
           key={meetup.id}
           meetup={meetup}
+          phase={phase}
+          result={results && results.find(person => person.uid === me)}
           trip={trip}
           now={now}
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
         />
+        {phase === "cancelled" && (
+          <MeetupCancelledView
+            meetup={meetup}
+            isHost={meetup.host === me}
+            unsent={meetup.host === me && props.model.unsentMeetupIds.includes(meetup.id)}
+            errors={[meetups, meetupsListener, positions]}
+          />
+        )}
+        {results && (
+          <MeetupResultsView
+            meetup={meetup}
+            people={results}
+            me={me}
+            reported={reportedBy(meetup, me)}
+            onReportLate={reportLateACB}
+            errors={[meetups, meetupsListener, positions]}
+          />
+        )}
         {meetup.coord && (
           <MapView
             place={{ name: meetup.place, coord: meetup.coord }}
@@ -104,7 +104,7 @@ const Meetup = observer(
             people={live}
           />
         )}
-        {meetup.liveEnabled ? (
+        {!over && (meetup.liveEnabled ? (
           <MeetupLiveView
             phase={phase}
             people={participants(meetup, now)}
@@ -120,7 +120,7 @@ const Meetup = observer(
           />
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />
-        )}
+        ))}
         {phase === "planned" && meetup.answers[me] !== "join" && <NotGoingView onJoin={joinACB} />}
         {(canCancel(meetup, me, now) || canLeave(meetup, me, now)) && (
           <ExitMeetupView
@@ -133,10 +133,27 @@ const Meetup = observer(
             onStay={stayACB}
           />
         )}
-        <MeetupFeed model={props.model} />
+        {isNext && feed}
       </PageLayoutView>
     );
   }
 );
+
+function meetupResults(meetup, now) {
+  function resultCB(person) {
+    const change = reputationChange(meetup, now, person.uid);
+    return {
+      ...person,
+      arrivedAt: meetup.progress?.[person.uid]?.arrivedAt,
+      rep: meetup.repOn === false ? "No rep" : (change > 0 ? "+" : "") + change + " rep",
+    };
+  }
+
+  function arrivalOrderCB(a, b) {
+    return (a.arrivedAt ?? Infinity) - (b.arrivedAt ?? Infinity);
+  }
+
+  return goingPeople(meetup).map(resultCB).sort(arrivalOrderCB);
+}
 
 export { Meetup };

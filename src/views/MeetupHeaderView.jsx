@@ -1,10 +1,16 @@
+import { useEffect } from "react";
 import { CalendarDays, Check, Copy, MapPin } from "lucide-react";
 import { MeetupRulesView } from "./MeetupRulesView";
 import { formatDay, formatTime, leaveText, toDateInput } from "../utilities";
 
-export function MeetupPlannedView(props) {
-  const { meetup } = props;
+export function MeetupHeaderView(props) {
+  const { meetup, result } = props;
   const day = toDateInput(meetup.startTime) === toDateInput(props.now) ? "Today" : formatDay(meetup.startTime);
+  const over = props.phase === "finished" || props.phase === "cancelled";
+
+  useEffect(function showHeaderACB() {
+    window.scrollTo(0, 0);
+  }, [over]);
 
   return (
     <div className="col meetupHeader">
@@ -20,14 +26,18 @@ export function MeetupPlannedView(props) {
           </div>
           <div className="between meetupHost">
             <span className="sub">Hosted by {meetup.names[meetup.host]}</span>
-            <button className="row joinCode" onClick={props.onCopy} aria-label={"Copy join code " + meetup.id}>
-              <span aria-live="polite">{props.copied ? "Copied" : "Join code"}</span>
-              <strong>{meetup.id}</strong>
-              {props.copied ? <Check size={16} /> : <Copy size={16} />}
-            </button>
+            {over ? (
+              <span className="pill">{props.phase === "finished" ? "Finished" : "Cancelled"}</span>
+            ) : (
+              <button className="row joinCode" onClick={props.onCopy} aria-label={"Copy join code " + meetup.id}>
+                <span aria-live="polite">{props.copied ? "Copied" : "Join code"}</span>
+                <strong>{meetup.id}</strong>
+                {props.copied ? <Check size={16} /> : <Copy size={16} />}
+              </button>
+            )}
           </div>
         </header>
-        {props.copied === false && <p className="sub error" role="alert">Couldn't copy. Select the code to copy it manually.</p>}
+        {!over && props.copied === false && <p className="sub error" role="alert">Couldn't copy. Select the code to copy it manually.</p>}
       </div>
 
       {props.trip && (
@@ -46,7 +56,23 @@ export function MeetupPlannedView(props) {
           <a className="btn light routeLink" href="#/route">See route →</a>
         </section>
       )}
-      <MeetupRulesView meetup={meetup} />
+      {result && (
+        <section className="hero meetupResult" aria-label="Your result">
+          <div className="between">
+            <div>
+              <div className="cap">Your result</div>
+              <div className="num">{result.rep}</div>
+            </div>
+            {meetup.liveEnabled && (
+              <div>
+                <div className="cap">Check-in</div>
+                <div className="num2">{result.arrivedAt ? formatTime(result.arrivedAt) : "None"}</div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+      {props.phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
     </div>
   );
 }

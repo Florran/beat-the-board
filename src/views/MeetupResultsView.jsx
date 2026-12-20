@@ -1,7 +1,6 @@
-import { MeetupRulesView } from "./MeetupRulesView";
-import { MeetupIconView } from "./MeetupIconView";
+import { AttendeeView } from "./AttendeeView";
 import { ErrorsView } from "./ErrorsView";
-import { goingPeople, formatTime } from "../utilities";
+import { formatTime } from "../utilities";
 
 export function MeetupResultsView(props) {
   function attendeeRowCB(person) {
@@ -9,36 +8,28 @@ export function MeetupResultsView(props) {
       props.onReportLate(person.uid);
     }
 
-    if (props.meetup.liveEnabled) {
-      const arrivedAt = props.meetup.progress?.[person.uid]?.arrivedAt;
-      return (
-        <div key={person.uid} className="between">
-          <div className="t2">{person.username}</div>
-          <span className="sub">{arrivedAt ? "Checked in " + formatTime(arrivedAt) : "Didn't check in"}</span>
-        </div>
-      );
-    }
-
     return (
-      <div key={person.uid} className="between">
-        <div className="t2">{person.username}</div>
-        {person.uid !== props.me && (props.reported.includes(person.uid)
-          ? <span className="sub">Reported</span>
-          : <button className="pill sm" onClick={lateClickACB}>Late</button>)}
+      <div key={person.uid} className="between resultRow">
+        <AttendeeView name={person.username} isMe={person.uid === props.me} isHost={person.uid === props.meetup.host}>
+          {props.meetup.liveEnabled && (
+            <div className="sub">{person.arrivedAt ? "Checked in " + formatTime(person.arrivedAt) : "Didn't check in"}</div>
+          )}
+        </AttendeeView>
+        <div className="row">
+          {!props.meetup.liveEnabled && person.uid !== props.me && (props.reported.includes(person.uid)
+            ? <span className="sub">Reported</span>
+            : <button className="pill sm" onClick={lateClickACB}>Late</button>)}
+          {props.meetup.repOn !== false && <span className="pill sm repPill">{person.rep}</span>}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="col">
-      <a href="#/" className="sub">← Home</a>
-      <div className="t2"><MeetupIconView icon={props.meetup.icon} /> {props.meetup.title} @ {props.meetup.place}</div>
-      <div className="label">Results</div>
-      <MeetupRulesView meetup={props.meetup} />
+    <section className="card col" aria-label="Results">
+      <div className="t1">Results</div>
       <ErrorsView errors={props.errors} />
-      <div className="card col">
-        {goingPeople(props.meetup).map(attendeeRowCB)}
-      </div>
-    </div>
+      {props.people.map(attendeeRowCB)}
+    </section>
   );
 }
