@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { meetupPhase, participants, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
+import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
 import { meetupResults, reportedBy } from "../reputation";
 import { canReadFeed } from "../MeetupFeedModel";
@@ -15,6 +15,7 @@ import { MeetupFeed } from "./MeetupFeedPresenter";
 import { MeetupCancelledView } from "../views/MeetupCancelledView";
 import { NotGoingView } from "../views/NotGoingView";
 import { ExitMeetupView } from "../views/ExitMeetupView";
+import { arrivalRows, arrivalSummary } from "../LiveArrivalsModel";
 
 const Meetup = observer(
   function MeetupRenderer(props) {
@@ -52,6 +53,7 @@ const Meetup = observer(
     const me = props.model.profile.uid;
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
+    const arrivals = arrivalRows(meetup, me, now);
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
     const over = phase === "finished" || phase === "cancelled";
@@ -107,9 +109,8 @@ const Meetup = observer(
         {!over && (meetup.liveEnabled ? (
           <MeetupLiveView
             phase={phase}
-            people={participants(meetup, now)}
-            me={me}
-            host={meetup.host}
+            people={arrivals}
+            summary={arrivalSummary(arrivals, phase)}
             canCheckIn={canCheckIn(meetup, me, now)}
             waitingToCheckIn={phase === "planned" && meetup.answers[me] === "join" && !hasArrived(meetup, me)}
             canFinish={canFinish(meetup, me, now)}

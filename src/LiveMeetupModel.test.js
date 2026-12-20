@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import { meetupPhase, participantStatus, participants, canCheckIn, canFinish, canCancel, canStartTrip, tripDisruption } from "./LiveMeetupModel";
+import { meetupPhase, canCheckIn, canFinish, canCancel, canStartTrip, tripDisruption } from "./LiveMeetupModel";
 import { upcomingMeetups, pastMeetups, pendingInvites, nextMeetup, sharedPositions, cancelledMeetups } from "./utilities";
 import { reputationChange } from "./reputation";
 import { model } from "./BtbModel";
@@ -22,14 +22,6 @@ describe("live meetups", function liveMeetupsCB() {
 
   test("keeps historical meetups in results", function historicalCB() {
     expect(meetupPhase({ ...meetup, liveEnabled: undefined }, 2000)).toBe("finished");
-  });
-
-  test("does not claim arrival from an elapsed ETA", function elapsedEtaCB() {
-    const shared = { ...meetup, progress: { me: { eta: 1500, updatedAt: 1000 } } };
-    expect(participantStatus(shared, "me", 2000)).toBe("Awaiting check-in");
-    expect(participantStatus(shared, "me", 200000)).toBe("ETA out of date");
-    shared.progress.me.arrivedAt = 2000;
-    expect(participantStatus(shared, "me", 200000)).toBe("Arrived");
   });
 });
 
@@ -114,11 +106,6 @@ describe("time limits", function timeLimitsCB() {
     state.answerInvite("test", "join");
     expect(state.meetups[0].answers.me).toBeUndefined();
   });
-});
-
-test("only members who joined are listed as participants", function participantsCB() {
-  const invited = { ...meetup, members: ["me", "other"], names: { me: "Melvin", other: "Anna" } };
-  expect(participants(invited, 500)).toEqual([{ uid: "me", name: "Melvin", progress: undefined, status: "Not sharing ETA" }]);
 });
 
 test("positions older than 10 minutes or from someone who left are not shown", function oldPositionsCB() {

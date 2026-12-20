@@ -1,7 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { model } from "./BtbModel";
 import { isValidMeetupDraft, toDateInput } from "./utilities";
-import { participantStatus } from "./LiveMeetupModel";
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = Date.parse("2026-01-01T10:00:00Z");
@@ -38,13 +37,6 @@ test("creation retains selected rules and resets draft defaults", function creat
   expect(state.meetups[0].slExcuse).toBe(false);
   expect(state.newMeetup.graceMinutes).toBe(0);
   expect(state.newMeetup.slExcuse).toBe(true);
-});
-
-test("live status applies the same grace boundary", function liveGraceCB() {
-  const meetup = { startTime: 1000000, graceMinutes: 5, progress: { me: { eta: 1300000, updatedAt: 1000000, delay: 0 } } };
-  expect(participantStatus(meetup, "me", 1000000)).toBe("On the way");
-  meetup.progress.me.eta++;
-  expect(participantStatus(meetup, "me", 1000000)).toBe("Late");
 });
 
 test("the saved SL delay is at most an hour and locked after the check-in or the start", function lockedDelayCB() {
