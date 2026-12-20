@@ -250,13 +250,13 @@ describe("SL delays on the planned trip", function disruptionCB() {
 
   test("the headline is the delay of the arrival, the badge the most delayed line", function headlineCB() {
     const disruption = tripDisruption(trip(1, 3, 8), live, "me");
-    expect(disruption.title).toBe("Arriving ~3 min late");
+    expect(disruption.title).toBe("SL delay · ~3 min");
     expect(disruption.line.name).toBe("14");
     expect(disruption).toMatchObject({ outcome: "onTime", detail: "If you check in when you arrive: on time, within the grace period" });
   });
 
   test("a late departure that doesn't change the arrival", function lineOnlyCB() {
-    expect(tripDisruption(trip(-5, 0, 4), live, "me")).toMatchObject({ title: "Departs ~4 min late", outcome: null, detail: "Your arrival is not affected" });
+    expect(tripDisruption(trip(-5, 0, 4), live, "me")).toMatchObject({ title: "Departure delayed ~4 min", outcome: null, detail: "Your arrival is not affected" });
   });
 
   test("a transfer at risk shows even without any delay, and no arrival time", function transferCB() {
@@ -296,7 +296,7 @@ describe("SL delays on the planned trip", function disruptionCB() {
     const late = trip(-3, 0, 0);
     late.legs[3] = { ...late.legs[3], to: { time: at(1), plannedTime: at(-5) } };
     late.legs[4] = { ...late.legs[4], minutes: 2, from: { time: at(-5), plannedTime: at(-5) }, to: { time: at(-3), plannedTime: at(-3) } };
-    expect(tripDisruption(late, { ...live, delays: { me: 0 } }, "me")).toMatchObject({ title: "Arriving ~6 min late", outcome: "late" });
+    expect(tripDisruption(late, { ...live, delays: { me: 0 } }, "me")).toMatchObject({ title: "SL delay · ~6 min", outcome: "late" });
   });
 
   test("a broken arrival time shows no card", function brokenCB() {
