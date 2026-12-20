@@ -1,7 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { meetupPhase, participants, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
-import { reportedBy } from "../reputation";
+import { meetupResults, reportedBy } from "../reputation";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { NothingChosenView } from "../views/NothingChosenView";
 import { MapView } from "../views/MapView";
@@ -64,6 +64,7 @@ const Meetup = observer(
         <MeetupResultsView
           meetup={meetup}
           me={me}
+          results={meetupResults(meetup, now)}
           reported={reportedBy(meetup, me)}
           onReportLate={reportLateACB}
           errors={[meetups, meetupsListener, positions]}

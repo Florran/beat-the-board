@@ -588,6 +588,28 @@ a.btn {
   flex-shrink: 0;
 }
 
+.resultList {
+  list-style: none;
+  padding-block: 4px;
+}
+
+.resultRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.resultRow + .resultRow {
+  border-top: 1px solid var(--line);
+}
+
+.resultPerson {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sectionHeader {
   cursor: pointer;
 }
@@ -803,6 +825,16 @@ a.btn {
 .feedList {
   max-height: 320px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-inline-end: 14px;
+}
+
+.feedItem .t2 {
+  overflow-wrap: anywhere;
+}
+
+.feedItem .sub {
+  flex-shrink: 0;
 }
 
 .feedItem p {

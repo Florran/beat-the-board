@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { reputationChange, totalReputation, onTimeStreak, titleProgress, punctualityStats } from "./reputation.js";
+import { meetupResults, reputationChange, totalReputation, onTimeStreak, titleProgress, punctualityStats } from "./reputation.js";
 
 // A fixed "now" so the tests give the same result every time they run
 const NOW = 1_000_000_000_000;
@@ -242,5 +242,50 @@ describe("meetup rules", function meetupRulesCB() {
 
   test("a meetup nobody else joined gives 0", function aloneCB() {
     expect(reputationChange(makeLiveMeetup(0, { answers: { [ME]: "join", Moa: "cant" } }), NOW, ME)).toBe(0);
+  });
+});
+
+describe("meetupResults", function resultsCB() {
+  const start = NOW - DAY;
+  const group = {
+    members: ["missing", ME, "Moa", "left", "guest"],
+    names: { missing: "Max", [ME]: "Sam", Moa: "Moa", left: "Lee", guest: "Sam" },
+    answers: { missing: "join", [ME]: "join", Moa: "join", left: "cant", guest: "join" },
+    graceMinutes: 2,
+    delays: { [ME]: 6 },
+    progress: {
+      left: { arrivedAt: start - 10 * MINUTE },
+      guest: { arrivedAt: start - MINUTE },
+      Moa: { arrivedAt: start + 2 * MINUTE },
+      [ME]: { arrivedAt: start + 8 * MINUTE },
+    },
+  };
+
+  test("ranks joined users by check-in, distinguishes grace and SL, and leaves no-shows unranked", function orderCB() {
+    const rows = meetupResults(makeLiveMeetup(null, group), NOW);
+    expect(rows).toMatchObject([
+      { uid: "guest", place: 1, rep: 1 },
+      { uid: "Moa", place: 2, rep: 1, withinGrace: true },
+      { uid: ME, place: 3, rep: 0, slExcused: true },
+      { uid: "missing", place: null, arrivedAt: null, rep: -1 },
+    ]);
+  });
+
+  test("ties share a place even when rep is off", function tieCB() {
+    const progress = { ...group.progress, Moa: group.progress.guest };
+    const rows = meetupResults(makeLiveMeetup(null, { ...group, progress, repOn: false }), NOW);
+    expect(rows.map(row => row.place)).toEqual([1, 1, 3, null]);
+    expect(rows.every(row => row.rep === 0 && !row.slExcused)).toBe(true);
+  });
+
+  test("no check-ins means no places and no SL credits", function emptyCB() {
+    const rows = meetupResults(makeLiveMeetup(null, { ...group, progress: {} }), NOW);
+    expect(rows.every(row => row.place === null && row.rep === 0 && !row.slExcused)).toBe(true);
+  });
+
+  test("older meetups keep report-based scores without inventing arrival times", function reportsCB() {
+    const rows = meetupResults(makeMeetup({ ...group, reports: [report(ME, "Moa")] }), NOW);
+    expect(rows.every(row => row.place === null && row.arrivedAt === null)).toBe(true);
+    expect(rows.find(row => row.uid === "Moa").rep).toBe(-1);
   });
 });
