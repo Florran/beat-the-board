@@ -73,7 +73,7 @@ const Route = observer(
         )}
         {meetup.coord && !props.besideMeetup && (
           <MapView
-            place={{ name: meetup.place, coord: meetup.coord }}
+            place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
             start={start}
             legs={trip ? trip.legs : []}
             bounds={bounds}

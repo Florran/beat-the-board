@@ -112,7 +112,7 @@ const Meetup = observer(
         )}
         {meetup.coord && (
           <MapView
-            place={{ name: meetup.place, coord: meetup.coord }}
+            place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
             start={start}
             legs={trip ? trip.legs : []}
             bounds={mapBounds(meetup, trip, start, live)}

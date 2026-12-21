@@ -26,7 +26,7 @@ export function MapView(props) {
   return (
     <MapContainer className="map">
       <TileLayer url={url} attribution={attribution} />
-      <FitBoundsView bounds={props.bounds} />
+      <FitBoundsView bounds={props.bounds} place={props.place} />
       {props.legs.map(legToPolyLineCB)}
       <CircleMarker center={props.place.coord} className="mapDestination" />
       {props.start && <CircleMarker center={props.start} className="mapStart" />}
