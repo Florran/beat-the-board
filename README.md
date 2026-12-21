@@ -17,14 +17,14 @@ npm install
 npm run dev
 ```
 
-You can also run the tests with `npm test` and check the code with `npm run lint`.
+You can also check the code with `npm run lint`.
 
 ## What works right now
 
 - The home page shows your next meetup with the SL trip (when to leave, when you'll arrive and which lines to take, in SL's line colors), invites you haven't answered yet, your upcoming meetups and your past meetups with the rep you got from each.
 - SL's Journey Planner gives us the trips, including real delays. While we wait for it, the app shows a loading animation.
 - You can create a new meetup from the + page, with a title, place and date.
-- Rep is calculated from your meetups. The rules are covered by unit tests.
+- Rep is calculated from your meetups.
 - On a past meetup you can see who was there and report anyone who was late.
 - The You page has your profile, your friend code, a ranking of your friends, and incoming and sent friend requests. You can add friends by username or code.
 - Each friend has a profile page where you can remove or block them. Blocked users can be unblocked from the You page.
@@ -56,7 +56,6 @@ src/
 ├── slService.js            talks to SL's Journey Planner
 ├── resolvePromise.js       keeps track of a promise and its result (from the labs)
 ├── reputation.js           calculates rep from meetups
-├── reputation.test.js      tests for the rep rules
 ├── utilities.js            small helpers, like finding the next meetup, formatting times or line colors
 ├── style.css               all the styling, mobile first with a desktop section at the end
 ├── presenters/
