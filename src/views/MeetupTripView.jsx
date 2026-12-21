@@ -16,7 +16,7 @@ export function MeetupTripView(props) {
           <span className="num2">{formatTime(props.trip.arrival)}</span>
         </div>
       </div>
-      <a className="btn light routeLink" href="#/route">See route →</a>
+      {props.hasRoute && <a className="btn light routeLink" href="#/route">See route →</a>}
     </section>
   );
 }

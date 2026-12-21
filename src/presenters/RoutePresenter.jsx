@@ -28,7 +28,8 @@ const Route = observer(
       <CancelledMeetupsView meetups={cancelled} me={me} unsentIds={props.model.unsentMeetupIds} onMeetupSelect={meetupSelectACB} />
     );
     const { positions, sharingPreference } = props.model.syncErrors;
-    const errors = !props.besideMeetup && <ErrorsView errors={[positions, sharingPreference, props.model.liveEtaError]} />;
+    const etaError = meetup ? props.model.liveEtaErrorFor(meetup.id) : null;
+    const errors = !props.besideMeetup && <ErrorsView errors={[positions, sharingPreference, etaError]} />;
     if (!meetup) return <PageLayoutView>{notice}{errors}<NothingChosenView page="route" /></PageLayoutView>;
 
     const tripState = props.model.nextTripPromiseState;
@@ -81,7 +82,7 @@ const Route = observer(
         )}
         {errors}
         {!props.besideMeetup && <Sharing model={props.model} meetupId={meetup.id} />}
-        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} hasEta={started && !!props.model.myEta() && !props.model.liveEtaError} canStart={canStart} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} onStartTrip={startTripACB} />}
+        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} hasEta={started && !!props.model.myEta() && !etaError} canStart={canStart} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} onStartTrip={startTripACB} />}
         {!trip && (trips || arrived
           ? <NoTripView place={meetup.place} arrived={arrived} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}

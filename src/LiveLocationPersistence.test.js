@@ -18,6 +18,16 @@ vi.mock("./FirestorePersistence", () => ({
   registerLogoutCleanup: (cleanup) => { mocks.cleanup = cleanup; },
 }));
 
+function makeStorage(values) {
+  return {
+    get length() { return values.size; },
+    key: index => [...values.keys()][index] ?? null,
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  };
+}
+
 async function setup() {
   vi.clearAllMocks();
   const model = {
@@ -184,11 +194,7 @@ test("Stop before GPS returns deletes the previous session's position and retrie
 test("a failed removal is retried after reload for the same account only", async () => {
   vi.clearAllMocks();
   const values = new Map();
-  vi.stubGlobal("window", { localStorage: {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: key => values.delete(key),
-  } });
+  vi.stubGlobal("window", { localStorage: makeStorage(values) });
   function login(uid) {
     const state = observable({
       ...btbModel, user: { uid }, profile: { uid }, now: 100, historyReady: true,
@@ -221,11 +227,7 @@ test("a failed removal is retried after reload for the same account only", async
 test("switching maps while offline keeps both removals across reload", async () => {
   vi.clearAllMocks();
   const values = new Map();
-  vi.stubGlobal("window", { localStorage: {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: key => values.delete(key),
-  } });
+  vi.stubGlobal("window", { localStorage: makeStorage(values) });
   try {
     const state = observable({
       ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, now: 100, ready: true,
@@ -275,11 +277,7 @@ test("late logout cleanup cannot remove the next account's marker", async () => 
 test("one rejected deletion does not block the rest or the new GPS write", async () => {
   vi.clearAllMocks();
   const values = new Map([["btb.removePosition.me", '["a","b"]']]);
-  vi.stubGlobal("window", { localStorage: {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: key => values.delete(key),
-  } });
+  vi.stubGlobal("window", { localStorage: makeStorage(values) });
   try {
     mocks.deleteDoc.mockRejectedValueOnce(new Error("denied"));
     const state = observable({
@@ -292,7 +290,7 @@ test("one rejected deletion does not block the rest or the new GPS write", async
     await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledWith("meetups/c/live/me", expect.anything()));
     expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/b/live/me");
     expect(state.syncErrors.positions).toContain("Retrying");
-    expect(values.get("btb.removePosition.me")).toBe('["a"]');
+    expect([...values.keys()]).toEqual(['btb.removePosition."me".a']);
     runInAction(() => { state.now++; });
     await vi.waitFor(() => expect(values.size).toBe(0));
     expect(state.syncErrors.positions).toBeNull();
@@ -332,6 +330,214 @@ test("leaving one of two open maps keeps the other tab's active GPS marker", asy
     expect(mocks.deleteDoc).not.toHaveBeenCalled();
     a.setCurrentPath("/");
     await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledOnce());
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a removal saved by another tab is kept and retried after reload", async () => {
+  const values = new Map([["btb.removePosition.me", "single"]]);
+  vi.stubGlobal("window", { localStorage: makeStorage(values) });
+  try {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const a = await setup();
+    await vi.waitFor(() => expect(values.size).toBe(0)); // the older format is still retried
+    expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/single/live/me");
+    const b = await setup();
+
+    // both tabs stop before any of the deletions finishes
+    mocks.deleteDoc.mockReturnValueOnce(new Promise(() => {})).mockReturnValueOnce(new Promise(() => {}));
+    a.sync({ meetupId: null, uid: "me" }, { meetupId: "a", uid: "me" });
+    b.sync({ meetupId: null, uid: "me" }, { meetupId: "b", uid: "me" });
+    expect([...values.keys()].sort()).toEqual(['btb.removePosition."me".a', 'btb.removePosition."me".b']);
+    await vi.waitFor(() => expect(mocks.deleteDoc.mock.calls.length).toBeGreaterThanOrEqual(2));
+
+    await setup();
+    await vi.waitFor(() => expect(values.size).toBe(0));
+    expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/a/live/me");
+    expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/b/live/me");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a tab that starts sharing during another tab's deletion publishes its marker again", async () => {
+  vi.clearAllMocks();
+  const held = new Set();
+  const locks = {
+    async request(name, options, callback) {
+      if (options.ifAvailable) return callback(held.size ? null : { name });
+      const lock = { name };
+      held.add(lock);
+      try { await callback(lock); } finally { held.delete(lock); }
+    },
+  };
+  const channels = [];
+  class FakeChannel {
+    constructor() { channels.push(this); }
+    addEventListener(type, listener) { this.listener = listener; }
+    postMessage(data) {
+      for (const channel of channels) if (channel !== this) channel.listener({ data });
+    }
+  }
+  vi.stubGlobal("window", { navigator: { locks }, BroadcastChannel: FakeChannel });
+  function openTab(path) {
+    const state = observable({
+      ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, now: 100, ready: true,
+      currentMeetupId: "m", historyReady: true, autoShareLocation: true, myLocation: [59, 18],
+      meetups: [{ id: "m", coord: [59, 18], startTime: 500, liveEnabled: true, answers: { me: "join" } }],
+    });
+    connectLiveLocationToPersistence(state, reaction);
+    state.setCurrentPath(path);
+    return state;
+  }
+  try {
+    const a = openTab("/meetup");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledOnce());
+    let finishDelete;
+    mocks.deleteDoc.mockReturnValueOnce(new Promise(resolve => { finishDelete = resolve; }));
+    a.setCurrentPath("/");
+    await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledOnce());
+
+    openTab("/meetup");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(2));
+    finishDelete();
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(3));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mocks.setDoc).toHaveBeenCalledTimes(3);
+    expect(mocks.deleteDoc).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+// Tabs of the same browser, with or without support for locks
+function stubTabs(withLocks) {
+  vi.clearAllMocks();
+  const values = new Map();
+  const held = new Set();
+  const locks = {
+    async request(name, options, callback) {
+      if (options.ifAvailable) return callback(held.size ? null : { name });
+      const lock = { name };
+      held.add(lock);
+      try { await callback(lock); } finally { held.delete(lock); }
+    },
+  };
+  const channels = [];
+  class FakeChannel {
+    constructor() { channels.push(this); }
+    addEventListener(type, listener) { this.listener = listener; }
+    postMessage(data) {
+      for (const channel of channels) if (channel !== this) channel.listener({ data });
+    }
+  }
+  vi.stubGlobal("window", { navigator: withLocks ? { locks } : {}, BroadcastChannel: FakeChannel, localStorage: makeStorage(values) });
+  return values;
+}
+
+function openTab(path) {
+  const state = observable({
+    ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, now: 100, ready: true,
+    currentMeetupId: "m", historyReady: true, autoShareLocation: true, myLocation: [59, 18],
+    meetups: [{ id: "m", coord: [59, 18], startTime: 500, liveEnabled: true, answers: { me: "join" } }],
+  });
+  connectLiveLocationToPersistence(state, reaction);
+  state.setCurrentPath(path);
+  return { state, cleanup: mocks.cleanup };
+}
+
+// Which was sent last to Firestore, the position or its removal
+function lastIsRemoval() {
+  return mocks.deleteDoc.mock.invocationCallOrder.at(-1) > mocks.setDoc.mock.invocationCallOrder.at(-1);
+}
+
+function settle() {
+  return new Promise(resolve => setTimeout(resolve, 20));
+}
+
+test.each([
+  ["with locks", true, "/meetup"], ["without locks", false, "/meetup"], ["from a tab that isn't sharing", true, "/"],
+])("signing out removes the marker that another tab shares, %s", async (name, withLocks, path) => {
+  const values = stubTabs(withLocks);
+  try {
+    const other = openTab("/meetup");
+    const { state, cleanup } = openTab(path);
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(path === "/meetup" ? 2 : 1));
+    await settle();
+    state.signOut();
+    await cleanup();
+    runInAction(() => { other.state.myLocation = [60, 18]; });
+    await settle();
+    expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/m/live/me");
+    expect(lastIsRemoval()).toBe(true);
+    expect(values.size).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("another tab shares again if signing out failed", async () => {
+  stubTabs(true);
+  const start = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  try {
+    const other = openTab("/meetup");
+    const { cleanup } = openTab("/");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledOnce());
+    await cleanup();
+    await settle();
+    expect(lastIsRemoval()).toBe(true);
+    clock.mockReturnValue(start + 31000);
+    runInAction(() => { other.state.now++; });
+    await vi.waitFor(() => expect(lastIsRemoval()).toBe(false));
+  } finally {
+    clock.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a marker removed while its write is on the way is written again", async () => {
+  stubTabs(true);
+  try {
+    const a = openTab("/meetup");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledOnce());
+    let finishDelete, finishWrite;
+    mocks.deleteDoc.mockReturnValueOnce(new Promise(resolve => { finishDelete = resolve; }));
+    a.state.setCurrentPath("/");
+    await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledOnce());
+    mocks.setDoc.mockReturnValueOnce(new Promise(resolve => { finishWrite = resolve; }));
+    openTab("/meetup");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(2));
+    finishDelete();
+    await settle();
+    finishWrite();
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(3));
+    await settle();
+    expect(mocks.setDoc).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("signing out waits until another tab has removed its marker", async () => {
+  stubTabs(true);
+  try {
+    openTab("/meetup");
+    const { state, cleanup } = openTab("/");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledOnce());
+    await settle();
+    let finishDelete;
+    mocks.deleteDoc.mockReturnValueOnce(new Promise(resolve => { finishDelete = resolve; }));
+    const doneCB = vi.fn();
+    state.signOut();
+    const done = cleanup().then(doneCB);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(mocks.deleteDoc).toHaveBeenCalled();
+    expect(doneCB).not.toHaveBeenCalled();
+    finishDelete();
+    await done;
+    expect(doneCB).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();
   }

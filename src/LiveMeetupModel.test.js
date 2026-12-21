@@ -39,11 +39,16 @@ test("check-in updates only the current participant and only the host can finish
   expect(state.meetups[0].finishedAt).toBeTypeOf("number");
 });
 
-test("a new next meetup stops the started trip, so its ETA is not shared any more", function stoppedTripCB() {
-  const state = { ...model, startedTripMeetupId: "test", liveTrip: { meetupId: "test" } };
-  state.resetRoute();
-  expect(state.startedTripMeetupId).toBeNull();
-  expect(state.liveTrip).toBeNull();
+test("a started trip has ended when I leave, arrive or the meetup is over", function endedTripCB() {
+  function hasEnded(changes) {
+    const state = { ...model, now: 500, profile: { uid: "me" }, startedTripMeetupId: "m", meetups: [{ ...meetup, id: "m", ...changes }] };
+    return state.hasEndedTrip();
+  }
+  expect(hasEnded({})).toBe(false);
+  expect(hasEnded({ answers: { me: "cant" } })).toBe(true);
+  expect(hasEnded({ progress: { me: { arrivedAt: 400 } } })).toBe(true);
+  expect(hasEnded({ cancelledAt: 400 })).toBe(true);
+  expect(hasEnded({ id: "other" })).toBe(true);
 });
 
 describe("time limits", function timeLimitsCB() {

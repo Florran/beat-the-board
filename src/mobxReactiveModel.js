@@ -1,7 +1,7 @@
 import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
-import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
+import { nextMeetup, roundedLocation } from "./utilities";
 import { connectLocationWatch, scheduleLocationSharing } from "./locationService";
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
@@ -49,36 +49,42 @@ function saveDelayACB() {
 reaction(nextTripDataACB, saveDelayACB);
 
 // When the next meetup or the home stop changes, plan a new trip.
+// A trip I have started goes on until I stop it or it ends.
 // A string is returned since a new array would never equal the last one and replan on every tick
 function tripInputsACB() {
   const next = reactiveModel.profile && nextMeetup(reactiveModel.meetups, reactiveModel.now, reactiveModel.profile.uid);
   return (next ? next.id : "") + "|" + (reactiveModel.homeStop ? reactiveModel.homeStop.id : "");
 }
 function planTripACB() {
-  reactiveModel.resetRoute(); // so chosenTripIndex does not point at a trip for a previous meetup
+  reactiveModel.chooseTrip(0); // the old choice belongs to trips from before the change
   reactiveModel.planNextTrip();
 }
 reaction(tripInputsACB, planTripACB);
+
+// The started trip isn't always to the next meetup, so its end is noticed separately
+function tripEndedACB() {
+  return reactiveModel.hasEndedTrip();
+}
+function stopEndedTripACB(ended) {
+  if (ended) reactiveModel.stopTrip();
+}
+reaction(tripEndedACB, stopEndedTripACB);
 
 scheduleLocationSharing(reactiveModel, reaction);
 
 connectLocationWatch(reactiveModel, reaction);
 
 // Plan the trip again when I have moved more than 100 m from where it was planned, or stop using my location.
-// Never when a trip starts, during it or when it ends, so the trip I am on stays the same
-let plannedFrom = null; // the position the trip was last planned from, null when it starts at the home stop
-function myLocationACB() {
-  if (reactiveModel.startedTripMeetupId) return "started";
-  return reactiveModel.useMyLocation ? reactiveModel.myLocation : null;
+// Never during the trip they are for, but when it ends the options have to start from where I start now
+function tripStartACB() {
+  return [reactiveModel.startedTripMeetupId, reactiveModel.useMyLocation, reactiveModel.myLocation];
 }
-function replanFromMyLocationACB(location, previous) {
-  if (location === "started" || previous === "started") return;
-  if (location && plannedFrom && distanceInMeters(location, plannedFrom) < 100) return;
-  plannedFrom = location;
+function replanFromStartACB() {
+  if (reactiveModel.isOnTripTo(reactiveModel.plannedMeetupId) || !reactiveModel.hasNewTripStart()) return;
   reactiveModel.chooseTrip(0); // the old choice belongs to trips from another start
   reactiveModel.planNextTrip();
 }
-reaction(myLocationACB, replanFromMyLocationACB);
+reaction(tripStartACB, replanFromStartACB);
 
 // Look up the name of where I am while the You page shows it, again after moving about 100 m
 function myPlaceACB() {

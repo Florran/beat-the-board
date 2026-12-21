@@ -8,6 +8,7 @@ import { isOver } from "./LiveMeetupModel";
 const MEETUPS = "meetups";
 const LIVE = "live"; // meetups/{meetupId}/live/{uid}, one document per member on the way
 const RETRY_AFTER = 5000; // ms
+const SIGN_OUT_PAUSE = 30000; // ms, longer than signing out can take
 const SHARE_ERROR = "Could not update shared location. Your last position may still be visible. Retrying automatically.";
 
 // Members on the way to a meetup share where they are and when SL says they arrive.
@@ -19,8 +20,10 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
     let pending = new Set();
     let restored = false;
     let removing = new Map();
-    const tabs = locationTabs(markerRemovedACB);
+    const tabs = locationTabs(markerRemovedACB, otherTabSigningOutACB);
     let written = null;
+    let removals = 0; // how many times another tab has removed the marker
+    let pausedUntil = 0; // another tab is signing out, sharing goes on after this if it failed
     let session = {}; // replaced when the user changes, so old work can be recognized
     let queue = Promise.resolve(); // one write at a time, so a late write can't bring back a removed position
 
@@ -64,15 +67,44 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         model.setMeetupLive(snapshot.docs.map(toEntryCB).filter(hasCoordCB));
     }
 
+    function mySharingId() {
+        return model.user && model.ready && Date.now() >= pausedUntil ? model.sharingMeetupId() : null;
+    }
+
     // Runs on every GPS position and every tick, but only writes when something is worth sending
     function myLiveACB() {
-        const meetupId = model.user && model.ready ? model.sharingMeetupId() : null;
+        const meetupId = mySharingId();
         return { meetupId, uid: model.user?.uid, ready: model.ready, coord: model.myLocation, eta: model.myEta(), now: model.now };
     }
 
     function markerRemovedACB() {
+        removals++;
         written = null;
         myLiveChangedACB(myLiveACB());
+    }
+
+    // The removal is sent after any write on its way, and is retried at the next login if it is too late
+    // Returns a promise for the removals, null without any
+    function otherTabSigningOutACB(uid) {
+        if (model.user?.uid !== uid) return null;
+        pausedUntil = Date.now() + SIGN_OUT_PAUSE;
+        tabs.follow(null);
+        retireMarker();
+        const mySession = session;
+        async function removeCB(meetupId) {
+            const target = { meetupId, uid };
+            try {
+                await deleteDoc(markerDoc(target));
+                if (mySession === session) forgetRemoval(target);
+            } catch (error) {
+                console.error("Could not remove the shared position:", error);
+            }
+        }
+        return pending.size ? Promise.all([...pending].map(removeCB)) : null;
+    }
+
+    function markerDoc(target) {
+        return doc(db, MEETUPS, target.meetupId, LIVE, target.uid);
     }
 
     function myLiveChangedACB(current, previous) {
@@ -112,46 +144,78 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         pending = new Set();
         restored = false;
         written = null;
+        pausedUntil = 0;
     }
 
     // Map switches can queue several removals before an offline write completes.
+    // Each one has its own key, so tabs can't overwrite each other's removals.
     // Remember meetup IDs only, never coordinates.
-    function storedRemovals(uid, action, id) {
-        const key = "btb.removePosition." + uid;
-        const result = new Set();
+    function removalPrefix(uid) {
+        return "btb.removePosition." + JSON.stringify(uid) + ".";
+    }
+
+    // Run the callback for each storage that works, until it returns true.
+    // In-memory retries still work if storage is unavailable.
+    function eachStorage(callback) {
         for (const storageName of ["localStorage", "sessionStorage"]) {
             try {
                 const storage = window[storageName];
-                if (!storage) continue;
-                const saved = storage.getItem(key);
-                const ids = new Set(saved?.startsWith("[") ? JSON.parse(saved) : saved ? [saved] : []);
-                if (action === "load") {
-                    for (const value of ids) {
-                        if (typeof value === "string" && value && !value.includes("/")) result.add(value);
-                    }
-                } else if (action === "save") {
-                    ids.add(id);
-                    storage.setItem(key, JSON.stringify([...ids]));
-                    break;
-                } else if (ids.delete(id)) {
-                    if (ids.size) storage.setItem(key, JSON.stringify([...ids]));
-                    else storage.removeItem(key);
-                }
+                if (storage && callback(storage)) return;
             } catch {
-                // In-memory retries still work if storage is unavailable.
+                // Try the next one.
             }
         }
+    }
+
+    function isMeetupIdCB(id) {
+        return typeof id === "string" && id !== "" && !id.includes("/");
+    }
+
+    // Older versions kept all removals of an account in one key, as one ID or a list
+    function oldRemovals(storage, uid) {
+        const saved = storage.getItem("btb.removePosition." + uid);
+        if (!saved) return [];
+        try {
+            return (saved.startsWith("[") ? JSON.parse(saved) : [saved]).filter(isMeetupIdCB);
+        } catch {
+            return [];
+        }
+    }
+
+    function loadRemovals(uid) {
+        const result = new Set();
+        const prefix = removalPrefix(uid);
+        function loadCB(storage) {
+            const old = oldRemovals(storage, uid);
+            for (const id of old) result.add(id);
+            for (let i = 0; i < storage.length; i++) {
+                const key = storage.key(i);
+                const id = key?.startsWith(prefix) ? key.slice(prefix.length) : null;
+                if (isMeetupIdCB(id)) result.add(id);
+            }
+            // the old key is only removed when every ID has been saved in the new way
+            for (const id of old) storage.setItem(prefix + id, "1");
+            storage.removeItem("btb.removePosition." + uid);
+        }
+        eachStorage(loadCB);
         return result;
     }
 
     function rememberRemoval(target) {
         pending.add(target.meetupId);
-        storedRemovals(target.uid, "save", target.meetupId);
+        function saveCB(storage) {
+            storage.setItem(removalPrefix(target.uid) + target.meetupId, "1");
+            return true;
+        }
+        eachStorage(saveCB);
     }
 
     function forgetRemoval(target) {
         pending.delete(target.meetupId);
-        storedRemovals(target.uid, "clear", target.meetupId);
+        function clearCB(storage) {
+            storage.removeItem(removalPrefix(target.uid) + target.meetupId);
+        }
+        eachStorage(clearCB);
         if (!pending.size) model.clearSyncError("positions");
     }
 
@@ -165,10 +229,11 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
     async function removeMarker(target, mySession) {
         const lastTab = await tabs.canRemove(target);
         if (mySession !== session) return;
-        if (lastTab || model.stoppedLocationIds?.includes(target.meetupId)) {
-            await deleteDoc(doc(db, MEETUPS, target.meetupId, LIVE, target.uid));
-            if (mySession !== session) return;
+        // signing out ends sharing in the other tabs too
+        if (lastTab || model.signingOut || model.stoppedLocationIds?.includes(target.meetupId)) {
+            await deleteDoc(markerDoc(target));
             tabs.removed(target);
+            if (mySession !== session) return;
         }
         forgetRemoval(target);
     }
@@ -189,10 +254,12 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         const mySession = session;
         model.stopTrip();
         tabs.follow(null);
+        const otherTabs = model.user && tabs.signingOut(model.user.uid);
         await queue;
         if (mySession !== session || !model.user) return;
         retireMarker();
         await Promise.all([...pending].map(id => removeOnce(id, mySession)));
+        await otherTabs;
     }
 
     // Allow unrelated meetups to sync even when a deletion is waiting for the network.
@@ -200,7 +267,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (!model.user || !model.ready || !pending.size) return;
         const attempts = [];
         for (const id of pending) {
-            if (id === model.sharingMeetupId() && model.myLocation) continue;
+            if (id === mySharingId() && model.myLocation) continue;
             const attempt = removeOnce(id, mySession);
             function failedACB() {
                 if (mySession === session) model.setSyncError("positions", SHARE_ERROR);
@@ -216,11 +283,11 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
     async function syncLiveACB(mySession) {
         if (mySession !== session) return;
-        const meetupId = model.user && model.ready ? model.sharingMeetupId() : null;
+        const meetupId = mySharingId();
 
         if (!restored && model.ready && model.user) {
             restored = true;
-            for (const id of storedRemovals(model.user.uid, "load")) pending.add(id);
+            for (const id of loadRemovals(model.user.uid)) pending.add(id);
             if (pending.size) model.setSyncError("positions", "Removing your last shared position…");
         }
 
@@ -232,7 +299,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (mySession !== session) return;
         if (removing.has(meetupId)) await removing.get(meetupId);
         // a lot can change while waiting, then a newer sync is already in the queue
-        if (mySession !== session || meetupId !== model.sharingMeetupId()) return;
+        if (mySession !== session || meetupId !== mySharingId()) return;
         if (!meetupId || !model.myLocation) return;
 
         // written when I have moved 100 m, when SL changes my arrival, and at least every 2 minutes
@@ -245,14 +312,16 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         const nextWritten = { coord: model.myLocation, eta: eta, at: Date.now() };
         const target = { meetupId: meetupId, uid: model.user.uid };
         shared = target;
-        await setDoc(doc(db, MEETUPS, meetupId, LIVE, model.user.uid), {
+        const removalsBefore = removals;
+        await setDoc(markerDoc(target), {
             coord: model.myLocation,
             eta: eta,
             updatedAt: Date.now(),
         });
         if (shared !== target) return; // someone else logged in meanwhile
-        written = nextWritten;
-        if (model.sharingMeetupId() === target.meetupId) forgetRemoval(target);
+        // the marker may have been removed after this write reached Firestore, then it is written again
+        written = removals === removalsBefore ? nextWritten : null;
+        if (mySharingId() === target.meetupId) forgetRemoval(target);
     }
 
     registerLogoutCleanup(logoutCleanupACB);

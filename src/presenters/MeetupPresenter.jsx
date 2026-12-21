@@ -70,8 +70,8 @@ const Meetup = observer(
 
     // Past meetups only show the venue, never today's start or live positions.
     const isNext = !over && nextMeetup(props.model.meetups, now, me)?.id === meetup.id;
-    const trip = isNext && !hasArrived(meetup, me) ? props.model.chosenTrip() : null;
-    const start = over ? null : props.model.startCoord() || tripStartPoint(trip);
+    const trip = over || hasArrived(meetup, me) ? null : props.model.tripTo(meetup.id);
+    const start = over ? null : props.model.startCoord(meetup.id) || tripStartPoint(trip);
     const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
     const arrivals = arrivalRows(meetup, me, now, live);
     const aside = isNext ? <Route model={props.model} besideMeetup /> : feed;
@@ -86,7 +86,7 @@ const Meetup = observer(
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
         >
-          {trip && <MeetupTripView trip={trip} now={now} />}
+          {trip && <MeetupTripView trip={trip} now={now} hasRoute={isNext} />}
           {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
           {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
         </MeetupHeaderView>
@@ -130,7 +130,7 @@ const Meetup = observer(
             waitingToFinish={phase === "live" && meetup.host === me}
             onCheckIn={checkInACB}
             onFinish={finishACB}
-            errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaError]}
+            errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaErrorFor(meetup.id)]}
           />
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />

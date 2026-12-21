@@ -51,6 +51,10 @@ export function connectSharingPreference(model, watchFunction) {
   function applyPreference(enabled, stopped, stopAll = false) {
     if (stopSaving) stopSaving();
     model.setAutoShareLocation(enabled, stopped, stopAll);
+    // the model can stop more meetups than another tab did
+    for (const id of model.stoppedLocationIds) {
+      if (!stopped.includes(id)) localStorage.setItem(stopPrefix() + id, "1");
+    }
     stopSaving = watchFunction(preferenceACB, saveACB);
   }
 

@@ -1,7 +1,7 @@
 import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, excusableDelay } from "./LiveMeetupModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
-import { nextMeetup, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
+import { nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
 
 // An empty "New meetup" form
@@ -63,6 +63,7 @@ export const model = {
   liveEtaError: null,
   syncErrors: emptySyncErrors(),
   plannedMeetupId: null, // the meetup the SL trips were planned for
+  plannedStart: null, // where the SL trips were planned from, see tripStart
   tripDelay: null, // {meetupId, minutes}, my latest SL delay, also kept if Firestore could not save it
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   autoShareLocation: false,
@@ -171,6 +172,7 @@ export const model = {
     this.joinCode = null;
     this.joinMessage = null;
     this.plannedMeetupId = null;
+    this.plannedStart = null;
     this.tripDelay = null;
     this.chosenTripIndex = 0;
     this.startedTripMeetupId = null;
@@ -306,9 +308,19 @@ export const model = {
     return null;
   },
 
-  // where I start, for showing on the map
-  startCoord() {
+  // True when the trips must be planned again, moving less than 100 m doesn't count
+  hasNewTripStart() {
+    const start = this.tripStart();
+    const planned = this.plannedStart;
+    if (!start || !planned) return start !== planned;
+    if (start.coord && planned.coord) return distanceInMeters(start.coord, planned.coord) >= 100;
+    return start.id !== planned.id;
+  },
+
+  // where I start on the way to a meetup, for showing on the map
+  startCoord(meetupId = this.plannedMeetupId) {
     if (this.useMyLocation && this.myLocation) return this.myLocation;
+    if (this.isOnTripTo(meetupId)) return this.liveTrip.startCoord;
     return this.homeStop && this.homeStop.coord;
   },
 
@@ -533,6 +545,7 @@ export const model = {
   planNextTrip() {
     const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
     this.plannedMeetupId = next ? next.id : null;
+    this.plannedStart = this.tripStart();
     // new users have no home stop yet, and no trip is needed once I am there
     if (!next || !next.coord || !this.tripStart() || hasArrived(next, this.profile.uid)) {
       resolvePromise(null, this.nextTripPromiseState);
@@ -543,9 +556,15 @@ export const model = {
   },
 
   setAutoShareLocation(enabled, stoppedIds = this.stoppedLocationIds, stopAll = false) {
+    const before = this.stoppedLocationIds;
     if (stopAll || stoppedIds.includes(this.startedTripMeetupId)) this.stopSharing();
+    // stopping my trip can also stop the meetup that would have taken over
+    function isNewCB(id) {
+      return !before.includes(id) && !stoppedIds.includes(id);
+    }
+    const added = stopAll ? [] : this.stoppedLocationIds.filter(isNewCB);
     this.autoShareLocation = enabled;
-    this.stoppedLocationIds = stoppedIds;
+    this.stoppedLocationIds = [...stoppedIds, ...added];
   },
 
   // Opening a joined meetup's map shares with that meetup while the map is open.
@@ -562,21 +581,30 @@ export const model = {
     if (!meetup || meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now)) return null;
     if (manual) return meetup.id;
     if (!this.historyReady || this.stoppedLocationIds.includes(meetup.id)) return null;
-    if (mapOpen && this.pausedMapId === meetup.id) return null;
-    if (mapOpen && meetup.coord && meetup.liveEnabled) return meetup.id;
-    return meetupPhase(meetup, this.now) === "live" ? meetup.id : null;
+    if (meetupPhase(meetup, this.now) === "live") return meetup.id;
+    if (this.pausedMapId === meetup.id) return null;
+    return mapOpen && meetup.coord && meetup.liveEnabled ? meetup.id : null;
   },
 
   stopSharing() {
-    const id = this.sharingMeetupId();
-    // Stopping a manual trip must not immediately switch GPS to another open map.
-    if (this.startedTripMeetupId && this.currentPath === "/meetup" && this.currentMeetupId !== id) {
-      this.pausedMapId = this.currentMeetupId;
-    }
-    if (id && !this.stoppedLocationIds.includes(id)) {
-      this.stoppedLocationIds = [...this.stoppedLocationIds, id];
-    }
+    const wasOnTrip = !!this.startedTripMeetupId;
+    this.stopSharingWith(this.sharingMeetupId());
     this.stopTrip();
+    if (!wasOnTrip || !this.autoShareLocation) return;
+
+    // Stopping a trip must not switch GPS to another meetup, neither now nor when I leave the page
+    const next = nextMeetup(this.meetups, this.now, this.profile?.uid);
+    if (next && meetupPhase(next, this.now) === "live") this.stopSharingWith(next.id);
+    const takeover = this.findMeetup(this.sharingMeetupId());
+    if (!takeover) return;
+    // one that hasn't started only shares because its map is open, and still shares when it starts
+    if (meetupPhase(takeover, this.now) === "live") this.stopSharingWith(takeover.id);
+    else this.pausedMapId = takeover.id;
+  },
+
+  stopSharingWith(meetupId) {
+    if (!meetupId || this.stoppedLocationIds.includes(meetupId)) return;
+    this.stoppedLocationIds = [...this.stoppedLocationIds, meetupId];
   },
 
   // When I arrive according to the trip I chose, null without a recent ETA
@@ -595,9 +623,26 @@ export const model = {
     this.chosenTripIndex = index;
   },
 
+  isOnTripTo(meetupId) {
+    return !!this.liveTrip && this.liveTrip.meetupId === meetupId;
+  },
+
+  // The trip I am on to a meetup, or else the planned one if it is the next meetup
+  tripTo(meetupId) {
+    if (this.isOnTripTo(meetupId)) return this.liveTrip.trip;
+    return meetupId === this.plannedMeetupId ? this.chosenTrip() : null;
+  },
+
+  // The SL error belongs to the trip I am on, so it is only shown for that meetup
+  liveEtaErrorFor(meetupId) {
+    return this.startedTripMeetupId === meetupId ? this.liveEtaError : null;
+  },
+
   // The trip to the next meetup the user picked, null without one.
+  // A trip I am on stays the same even if new trips are planned meanwhile.
   // Falls back to the first, since SL can answer with fewer trips than before
   chosenTrip() {
+    if (this.isOnTripTo(this.plannedMeetupId)) return this.liveTrip.trip;
     const trips = this.nextTripPromiseState.data;
     return trips?.[this.chosenTripIndex] || trips?.[0] || null;
   },
@@ -612,7 +657,7 @@ export const model = {
     // A deliberate restart overrides Stop for this meetup only.
     this.stoppedLocationIds = this.stoppedLocationIds.filter(id => id !== meetupId);
     this.startedTripMeetupId = meetupId;
-    this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), arriveBy: meetup.startTime };
+    this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), startCoord: this.startCoord(), arriveBy: meetup.startTime };
     resolvePromise(null, this.liveTripPromiseState);
     this.liveEtaError = null;
     this.shareTripProgress(trip);
@@ -677,7 +722,8 @@ export const model = {
       progress: { ...meetup.progress, [uid]: arrived },
       delays: { ...meetup.delays, [uid]: delay },
     });
-    this.stopTrip();
+    // I can be on my way to another meetup
+    if (this.startedTripMeetupId === meetupId) this.stopTrip();
   },
 
   finishMeetup(meetupId) {
@@ -743,10 +789,12 @@ export const model = {
     resolvePromise(null, this.liveTripPromiseState);
   },
 
-  // Called when the next meetup changes, since the old choice belongs to another meetups trips
-  resetRoute() {
-    this.chosenTripIndex = 0;
-    this.stopTrip();
+  // True when I have started a trip but have arrived, left the meetup or it is over
+  hasEndedTrip() {
+    if (!this.startedTripMeetupId) return false;
+    const uid = this.profile?.uid;
+    const meetup = this.findMeetup(this.startedTripMeetupId);
+    return !meetup || meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now);
   },
 
   setFriends(friends) {

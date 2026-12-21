@@ -159,3 +159,20 @@ test("the old combined preference keeps its Stop choices after toggling the swit
   state.setAutoShareLocation(true);
   expect(login("me").sharingMeetupId()).toBeNull();
 });
+
+test("a Stop from another tab also saves the live meetup that would have taken over", () => {
+  setup();
+  const state = login("me");
+  runInAction(() => {
+    state.meetups = [
+      { id: "live", startTime: 100, liveEnabled: true, answers: { me: "join" } },
+      { id: "trip", startTime: 500, liveEnabled: true, answers: { me: "join" } },
+    ];
+    state.startedTripMeetupId = "trip";
+  });
+  const key = "btb.stop." + JSON.stringify("btb.autoShare.me") + ".trip";
+  localStorage.setItem(key, "1");
+  window.dispatchEvent(Object.assign(new Event("storage"), { key, newValue: "1" }));
+  expect(state.sharingMeetupId()).toBeNull();
+  expect([...login("me").stoppedLocationIds].sort()).toEqual(["live", "trip"]);
+});
