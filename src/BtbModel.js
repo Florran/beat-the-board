@@ -11,6 +11,7 @@ function emptyMeetupDraft() {
   return {
     title: "", place: "", date: toDateInput(now.getTime()), time: time, timeChosen: false, invited: [],
     coord: null, // set by choosing a place from the search or by tapping the map
+    coordFromSearch: false, // true while coord belongs to the chosen search hit
     showProblems: false, // true after trying to create the meetup too early
     startText: "", start: null, // where I travel from, set by choosing a place from the search
     graceMinutes: 0,
@@ -238,20 +239,22 @@ export const model = {
     this.newMeetup = { ...this.newMeetup, title: title };
   },
 
+  // A changed text no longer matches the chosen search hit, but a position tapped on the map can get any name
   setNewMeetupPlace(place) {
-    this.newMeetup = { ...this.newMeetup, place: place };
+    const { coord, coordFromSearch } = this.newMeetup;
+    this.newMeetup = { ...this.newMeetup, place: place, coord: coordFromSearch ? null : coord, coordFromSearch: false };
     this.placeSearchText = place;
   },
 
   // Choosing a search hit fills in its name, which should not start a new search
   chooseNewMeetupPlace(place) {
-    this.newMeetup = { ...this.newMeetup, place: place.name, coord: place.coord };
+    this.newMeetup = { ...this.newMeetup, place: place.name, coord: place.coord, coordFromSearch: true };
     this.placeSearchText = "";
     resolvePromise(null, this.placeSearchPromiseState);
   },
 
   setNewMeetupCoord(coord) {
-    this.newMeetup = { ...this.newMeetup, coord: coord };
+    this.newMeetup = { ...this.newMeetup, coord: coord, coordFromSearch: false };
   },
 
   searchPlaces() {
