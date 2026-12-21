@@ -205,6 +205,7 @@ service cloud.firestore {
         let meetup = get(/databases/$(database)/documents/meetups/$(meetupId)).data;
         return request.auth != null
           && meetup.answers.get(request.auth.uid, "") == "join"
+          && request.time.toMillis() <= meetup.startTime + 3 * 60 * 60 * 1000
           && !("finishedAt" in meetup) && !("cancelledAt" in meetup);
       }
       // everyone who is going sees who is on the way, but only writes their own position
