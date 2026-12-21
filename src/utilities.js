@@ -107,6 +107,17 @@ export function goingPeople(meetup) {
   return meetup.members.filter(hasJoinedCB).map(toPersonCB);
 }
 
+// members that answered no or left
+export function declinedPeople(meetup) {
+  function hasDeclinedCB(uid) {
+    return meetup.answers[uid] === "cant";
+  }
+  function toPersonCB(uid) {
+    return { uid: uid, username: meetup.names[uid] };
+  }
+  return meetup.members.filter(hasDeclinedCB).map(toPersonCB);
+}
+
 function matchingUsers(users, text, excludedUids) {
   const search = text.trim().replace("@", "").toLowerCase();
 

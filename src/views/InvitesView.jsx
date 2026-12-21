@@ -11,7 +11,6 @@ export function InvitesView(props) {
 
   function inviteCardCB(i) {
     function joinACB() { props.onAnswer(i.id, "join") }
-    function maybeACB() { props.onAnswer(i.id, "maybe") }
     function cantACB() { props.onAnswer(i.id, "cant") }
 
     return (
@@ -26,7 +25,6 @@ export function InvitesView(props) {
         </div>
         <div className="row">
           <button className="pill sm on" onClick={joinACB}>Join</button>
-          <button className="pill sm" onClick={maybeACB}>Maybe</button>
           <button className="pill sm" onClick={cantACB}>Can't</button>
         </div>
       </div>

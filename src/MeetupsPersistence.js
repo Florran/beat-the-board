@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc, arrayUnion, collection, query, where, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, arrayUnion, deleteField, collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "./FirestorePersistence";
 import { isReadableMeetup, repairedMeetup } from "./RemoteDataPersistence";
 import { canShareProgress } from "./LiveMeetupModel";
@@ -134,6 +134,15 @@ export function connectMeetupsToPersistence(model, watchFunction) {
                 watchSave(setDoc(meetupRef, meetup), [meetup.id + " created"]);
                 return;
             }
+
+            // the host invites someone who said no again, one write per person so the rules can check it
+            function isInvitedAgainCB(uid) {
+                return remote.answers[uid] === "cant" && !(uid in meetup.answers);
+            }
+            function inviteAgainCB(uid) {
+                watchSave(updateDoc(meetupRef, { ["answers." + uid]: deleteField() }), [meetup.id + " invite " + uid]);
+            }
+            if (meetup.host === me) Object.keys(remote.answers).filter(isInvitedAgainCB).forEach(inviteAgainCB);
 
             function isMyNewReportCB(report) {
                 function isSameReportCB(other) {
