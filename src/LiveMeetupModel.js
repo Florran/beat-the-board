@@ -13,7 +13,12 @@ export function meetupPhase(meetup, now) {
   return meetup.startTime <= now ? "live" : "planned";
 }
 
-// Nothing more happens in a meetup that is finished or cancelled
+export function excuseWindowOpen(meetup, now) {
+  const end = meetup.finishedAt ?? meetup.startTime + AUTO_FINISH;
+  return meetup.liveEnabled && meetup.repOn !== false && meetupPhase(meetup, now) === "finished"
+    && now < end + 24 * 60 * MINUTE;
+}
+
 export function isOver(meetup, now) {
   const phase = meetupPhase(meetup, now);
   return phase === "finished" || phase === "cancelled";

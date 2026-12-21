@@ -3,6 +3,7 @@ import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
+import { reputationResult } from "./ReputationModel";
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -567,6 +568,32 @@ export const model = {
     const meetup = this.findMeetup(meetupId);
     if (!meetup || isOver(meetup, this.now) || meetup.startTime <= this.now) return;
     this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
+  },
+
+  requestExcuse(meetupId, text) {
+    const reason = text.trim();
+    const me = this.profile.uid;
+    const meetup = this.findMeetup(meetupId);
+    this.tick();
+    if (!meetup || !reason || reason.length > 300) return;
+    const result = reputationResult(meetup, this.now, me);
+    if (!result?.canRequest) return;
+    this.updateMeetup(meetupId, {
+      excuseRequests: { ...meetup.excuseRequests, [me]: { reason, votes: {} } },
+    });
+  },
+
+  voteOnExcuse(meetupId, uid, approve) {
+    const me = this.profile.uid;
+    const meetup = this.findMeetup(meetupId);
+    this.tick();
+    if (uid === me || meetup?.answers[me] !== "join" || typeof approve !== "boolean") return;
+    const result = reputationResult(meetup, this.now, uid);
+    if (!result?.voting || me in result.request.votes) return;
+    const votes = { ...result.request.votes, [me]: approve };
+    this.updateMeetup(meetupId, {
+      excuseRequests: { ...meetup.excuseRequests, [uid]: { ...result.request, votes } },
+    });
   },
 
   reportLate(meetupId, uid) {
