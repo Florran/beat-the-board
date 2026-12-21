@@ -74,7 +74,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
     // Runs on every GPS position and every tick, but only writes when something is worth sending
     function myLiveACB() {
         const meetupId = mySharingId();
-        return { meetupId, uid: model.user?.uid, ready: model.ready, coord: model.myLocation, eta: model.myEta(), now: model.now };
+        return { meetupId, uid: model.user?.uid, ready: model.ready, coord: model.myLocation, eta: model.myEta(meetupId), now: model.now };
     }
 
     function markerRemovedACB() {
@@ -252,7 +252,6 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
     async function logoutCleanupACB() {
         const mySession = session;
-        model.stopTrip();
         tabs.follow(null);
         const otherTabs = model.user && tabs.signingOut(model.user.uid);
         await queue;
@@ -291,7 +290,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
             if (pending.size) model.setSyncError("positions", "Removing your last shared position…");
         }
 
-        // stopped sharing, or started a trip to another meetup
+        // stopped sharing, or switched to another meetup
         if (shared && (shared.meetupId !== meetupId || shared.uid !== model.user?.uid || !model.myLocation)) {
             retireMarker();
         }
@@ -304,7 +303,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
 
         // written when I have moved 100 m, when SL changes my arrival, and at least every 2 minutes
         // so the others can tell that I am still sharing
-        const eta = model.myEta();
+        const eta = model.myEta(meetupId);
         const moved = !written || distanceInMeters(model.myLocation, written.coord) >= 100;
         const old = !written || Date.now() - written.at >= 2 * 60 * 1000;
         if (!moved && !old && written.eta === eta && !pending.has(meetupId)) return;

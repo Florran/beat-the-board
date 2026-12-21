@@ -27,6 +27,12 @@ const Meetup = observer(
     const meetup = props.model.findMeetup(props.model.currentMeetupId);
     if (!meetup) return <NothingChosenView page="meetup" />;
 
+    function requestExcuseACB(reason) {
+      props.model.requestExcuse(meetup.id, reason);
+    }
+    function voteACB(uid, approve) {
+      props.model.voteOnExcuse(meetup.id, uid, approve);
+    }
     function reportLateACB(uid) {
       props.model.reportLate(meetup.id, uid);
     }
@@ -107,6 +113,8 @@ const Meetup = observer(
             me={me}
             reported={reportedBy(meetup, me)}
             onReportLate={reportLateACB}
+            onRequestExcuse={requestExcuseACB}
+            onVote={voteACB}
             errors={[meetups, meetupsListener, positions]}
           />
         )}

@@ -150,6 +150,17 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             if (meetup.host === me && meetup.cancelledAt && !remote.cancelledAt) changes.cancelledAt = meetup.cancelledAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
             if (meetup.delays[me] !== remote.delays[me]) changes["delays." + me] = meetup.delays[me];
+            // Write one field per voter so simultaneous votes don't replace each other.
+            for (const [uid, request] of Object.entries(meetup.excuseRequests || {})) {
+                const previous = remote.excuseRequests?.[uid];
+                if (uid === me && !previous) {
+                    changes["excuseRequests." + uid] = request;
+                    changes.excuseUid = uid;
+                } else if (previous && me in request.votes && !(me in previous.votes)) {
+                    changes["excuseRequests." + uid + ".votes." + me] = request.votes[me];
+                    changes.excuseUid = uid;
+                }
+            }
             const newReports = meetup.reports.filter(isMyNewReportCB);
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 

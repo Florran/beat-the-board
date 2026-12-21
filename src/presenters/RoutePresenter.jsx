@@ -35,28 +35,24 @@ const Route = observer(
 
     const tripState = props.model.nextTripPromiseState;
     const arrived = hasArrived(meetup, props.model.profile.uid);
-    const trips = arrived ? null : tripState.data;
+    const trips = arrived ? null : props.model.tripOptions;
 
     function chooseTripACB(index) {
       props.model.chooseTrip(index);
-    }
-    function startTripACB() {
-      props.model.startTrip(meetup.id);
     }
     function meetupSelectACB(meetupId) {
       props.model.setCurrentMeetupId(meetupId);
     }
     const trip = arrived ? null : props.model.chosenTrip();
-    const started = !arrived && props.model.startedTripMeetupId === meetup.id;
-    const canStart = !started && canStartTrip(meetup, props.model.profile.uid, props.model.now);
+    const started = !arrived && props.model.tripDeparted();
+    const sharing = canStartTrip(meetup, props.model.profile.uid, props.model.now);
     // a home stop saved before it had a coordinate shows where the trip starts instead
     const start = props.model.startCoord() || tripStartPoint(trip);
     const people = props.model.sharingMeetupId() === meetup.id && props.model.myLocation
       ? [{ uid: me, username: "You", coord: props.model.myLocation }] : [];
     const needsStart = !!meetup.coord && !arrived && !props.model.tripStart();
     const bounds = mapBounds(meetup, trip, start, people);
-    // after the start the Sharing card and the meetup page follow the live ETA instead
-    const disruption = trip && !started ? tripDisruption(trip, meetup, me) : null;
+    const disruption = trip ? tripDisruption(trip, meetup, me) : null;
 
     // the map is shown even without a trip, so you still see where you are and where you are going.
     // Next to the meetup on desktop the meetup's map already shows the trip
@@ -64,8 +60,8 @@ const Route = observer(
       <PageLayoutView>
         {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
-        {meetup.coord && !started && !arrived && <RouteStart model={props.model} meetupId={meetup.id} />}
-        {trip && !started && <RouteDisruptionView disruption={disruption} />}
+        {meetup.coord && !arrived && <RouteStart model={props.model} meetupId={meetup.id} />}
+        {trip && <RouteDisruptionView disruption={disruption} />}
         {trip && !started && (
           <RouteOptionsView
             options={routeOptions(trips, meetup.startTime)}
@@ -85,7 +81,7 @@ const Route = observer(
         )}
         {errors}
         {!props.besideMeetup && <Sharing model={props.model} meetupId={meetup.id} />}
-        {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} hasEta={started && !!props.model.myEta() && !etaError} canStart={canStart} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} onStartTrip={startTripACB} />}
+        {trip && <RouteTimelineView trip={trip} meetup={meetup} sharing={sharing} hasEta={sharing && !!props.model.myEta() && !etaError} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} />}
         {!trip && (trips || arrived || needsStart
           ? <NoTripView place={meetup.place} arrived={arrived} needsStart={needsStart} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}

@@ -1,4 +1,4 @@
-import { meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
+import { excuseWindowOpen, meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
 import { goingPeople, pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
@@ -14,7 +14,28 @@ export function reputationChange(meetup, now, uid) {
   return reputationResult(meetup, now, uid).rep;
 }
 
-function reputationResult(meetup, now, uid) {
+// A strict majority of everyone else who joined must approve, including in a two-person meetup.
+export function reputationResult(meetup, now, uid) {
+  const result = arrivalResult(meetup, now, uid);
+  if (result.rep !== -1 || !meetup.liveEnabled || meetup.answers[uid] !== "join") return result;
+  const request = meetup.excuseRequests?.[uid];
+  const open = excuseWindowOpen(meetup, now);
+  if (!request) return { ...result, canRequest: open };
+
+  function otherJoinedCB(other) {
+    return other !== uid && meetup.answers[other] === "join";
+  }
+  function approvesCB(other) {
+    return request.votes[other] === true;
+  }
+  const voters = Object.keys(meetup.answers).filter(otherJoinedCB);
+  const needed = Math.floor(voters.length / 2) + 1;
+  const approvals = voters.filter(approvesCB).length;
+  const approved = approvals >= needed;
+  return { rep: approved ? 0 : -1, request, approvals, needed, approved, voting: open && !approved };
+}
+
+function arrivalResult(meetup, now, uid) {
   function isReportedCB(report) {
     return report.about === uid;
   }

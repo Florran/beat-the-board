@@ -80,7 +80,7 @@ const Home = observer(
           />
         )}
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
-        {next && (tripState.data || arrived || !tripState.promise || tripState.error
+        {next && (trip || arrived || !tripState.promise || tripState.error
           ? <NextMeetupView meetup={next} trip={trip} hasRoute={!!next.coord && !arrived} now={props.model.now} onMeetupSelect={meetupSelectACB} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
