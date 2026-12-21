@@ -48,13 +48,9 @@ export function connectSharingPreference(model, watchFunction) {
     }
   }
 
-  function applyPreference(enabled, stopped, stopAll = false) {
+  function applyPreference(enabled, stopped) {
     if (stopSaving) stopSaving();
-    model.setAutoShareLocation(enabled, stopped, stopAll);
-    // the model can stop more meetups than another tab did
-    for (const id of model.stoppedLocationIds) {
-      if (!stopped.includes(id)) localStorage.setItem(stopPrefix() + id, "1");
-    }
+    model.setAutoShareLocation(enabled, stopped);
     stopSaving = watchFunction(preferenceACB, saveACB);
   }
 
@@ -66,7 +62,7 @@ export function connectSharingPreference(model, watchFunction) {
       if (backup === "off") throw new Error("Unstored location choice");
       const fallback = JSON.parse(backup);
       if (fallback?.failed && Array.isArray(fallback.stopped)) {
-        applyPreference(false, fallback.stopped, true);
+        applyPreference(false, fallback.stopped);
         model.setSyncError("sharingPreference", warning);
         return;
       }
@@ -97,7 +93,7 @@ export function connectSharingPreference(model, watchFunction) {
       sessionStorage.setItem(key, preferenceACB());
       model.clearSyncError("sharingPreference");
     } catch {
-      applyPreference(false, model.stoppedLocationIds, true);
+      applyPreference(false, model.stoppedLocationIds);
       model.setSyncError("sharingPreference", warning);
     }
   }
@@ -112,14 +108,14 @@ export function connectSharingPreference(model, watchFunction) {
     if (event.key !== key && event.key !== null && !event.key.startsWith(stopPrefix())) return;
     if (event.newValue === null) {
       // Clearing storage while signed in must never restart sharing.
-      applyPreference(false, model.stoppedLocationIds, true);
+      applyPreference(false, model.stoppedLocationIds);
       saveACB(preferenceACB(), JSON.stringify({ enabled: true, stopped: [] }));
     } else loadACB();
   }
 
   function failedSaveACB(event) {
     if (!key || event.data?.key !== key || !Array.isArray(event.data.stopped)) return;
-    applyPreference(false, [...new Set([...model.stoppedLocationIds, ...event.data.stopped])], true);
+    applyPreference(false, [...new Set([...model.stoppedLocationIds, ...event.data.stopped])]);
     rememberFailure();
   }
 

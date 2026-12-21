@@ -29,7 +29,7 @@ export function MeetupLiveView(props) {
     <section className="col" aria-labelledby="whosComingTitle">
       <h2 className="label" id="whosComingTitle">Who's coming · {props.summary.text}</h2>
       <div className="card col">
-        <p className="sub">{props.summary.caption} · Start a trip to share an SL arrival time alongside your location.</p>
+        <p className="sub">{props.summary.caption} · Keep the app open to update your SL arrival time. Location sharing is optional.</p>
         {props.people.map(personRowCB)}
         {props.canCheckIn && <button className="btn" onClick={checkInClickACB}>I'm here</button>}
         {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the start.</p>}

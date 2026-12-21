@@ -2,7 +2,7 @@ import { onTimeUntil, excusedUntil, excusableDelay } from "./LiveMeetupModel";
 import { formatTime } from "./utilities";
 
 const MINUTE = 60 * 1000;
-export const STALE_AFTER = 2 * MINUTE; // the same limit as for my own ETA
+export const STALE_AFTER = 6 * MINUTE; // the same limit as for my own ETA
 
 // How late a moment is after the grace period, in whole minutes rounded up
 function minutesLate(meetup, time) {
@@ -56,7 +56,7 @@ export function arrivalRows(meetup, me, now, positions = []) {
   }
   function toRowCB(uid, index) {
     const status = arrivalStatus(meetup, uid, now);
-    const gps = positions.find(person => person.uid === uid && now - person.updatedAt <= STALE_AFTER + 30000);
+    const gps = positions.find(person => person.uid === uid && now - person.updatedAt <= 2 * MINUTE + 30000);
     // A current GPS fix does not refresh an old SL prediction.
     if (gps && (status.key === "stale" || status.key === "notSharing")) {
       status.label = "Live location";
