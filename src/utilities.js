@@ -221,7 +221,7 @@ function filterFriends(friends, text) {
 export function myLocationText(on, failed, location, homeStop) {
   if (!on) return homeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
   if (failed) return homeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
-  return location ? "Routes start from where you are" : "Finding your location...";
+  return location ? "Routes start from where you are, unless you chose another start" : "Finding your location...";
 }
 
 // The name of where I am, or the coordinate until SL has found one

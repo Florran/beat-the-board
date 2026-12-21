@@ -1,5 +1,5 @@
 import { test, expect, vi } from "vitest";
-import { searchTrips } from "./slService";
+import { searchTrips, searchPlaces } from "./slService";
 import { mapBounds } from "./utilities";
 
 test("a transfer without coordinates does not break the map", async function transferCB() {
@@ -13,4 +13,17 @@ test("a transfer without coordinates does not break the map", async function tra
   const [trip] = await searchTrips({ id: "1" }, [59, 18], 0);
   vi.unstubAllGlobals();
   expect(mapBounds({ coord: [60, 19] }, trip, null)).toEqual([[60, 19], [59, 18]]);
+});
+
+test("search hits without a coordinate are left out, since SL can't plan trips there", async function noCoordCB() {
+  const locations = [
+    { id: "suburb", name: "Kista", matchQuality: 1000 },
+    { id: "stop", name: "Kista station", matchQuality: 900, coord: [59.4, 17.9] },
+  ];
+  vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => ({ locations }) }));
+  try {
+    expect((await searchPlaces("Kista")).map(place => place.id)).toEqual(["stop"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

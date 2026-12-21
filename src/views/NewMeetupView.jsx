@@ -12,6 +12,9 @@ export function NewMeetupView(props) {
   function placeInputACB(event) {
     props.onPlaceChange(event.target.value);
   }
+  function startInputACB(event) {
+    props.onStartChange(event.target.value);
+  }
   function coordSelectACB(coord) {
     props.onCoordSelect(coord);
   }
@@ -38,20 +41,27 @@ export function NewMeetupView(props) {
     props.onCancel();
   }
 
-  function placeRowCB(place) {
-    function placeClickACB() {
-      props.onPlaceSelect(place);
+  // The hits of a search, onSelect gets the one that is clicked
+  function searchHits(places, onSelect) {
+    function placeRowCB(place) {
+      function placeClickACB() {
+        onSelect(place);
+      }
+
+      return (
+        <button key={place.id} className="placeRow" onClick={placeClickACB}>
+          <MapPin size={16} />
+          <span className="col">
+            <span className="t2">{place.name}</span>
+            <span className="sub">{place.detail}</span>
+          </span>
+        </button>
+      );
     }
 
-    return (
-      <button key={place.id} className="placeRow" onClick={placeClickACB}>
-        <MapPin size={16} />
-        <span className="col">
-          <span className="t2">{place.name}</span>
-          <span className="sub">{place.detail}</span>
-        </span>
-      </button>
-    );
+    if (!places) return null;
+    if (places.length === 0) return <div className="sub">No places found</div>;
+    return <div className="card col">{places.map(placeRowCB)}</div>;
   }
 
   function friendRowCB(friend) {
@@ -73,6 +83,10 @@ export function NewMeetupView(props) {
   const count = props.invited.length;
   const createText = count === 0 ? "Create" : "Create & send " + count + (count === 1 ? " invite" : " invites");
 
+  let startHint = "Leave empty to start from your location or home stop. Only you can see this";
+  if (props.startChosen) startHint = "Your route to this meetup starts here. Only you can see this";
+  else if (props.start.trim() !== "") startHint = "Choose a place from the search to start there";
+
   const details = (
     <div className="col meetupForm">
       <div className="between">
@@ -85,12 +99,13 @@ export function NewMeetupView(props) {
 
       <div className="label">Where & when</div>
       <input className="input" placeholder="Search for a stop or an address" value={props.place} onChange={placeInputACB} />
-      {props.places && (props.places.length > 0
-        ? <div className="card col">{props.places.map(placeRowCB)}</div>
-        : <div className="sub">No places found</div>)}
+      {searchHits(props.places, props.onPlaceSelect)}
+      <input className="input" aria-label="Starting location" aria-describedby="startHint" placeholder="Starting location (optional)" value={props.start} onChange={startInputACB} />
+      {searchHits(props.starts, props.onStartSelect)}
+      <div id="startHint" className="sub">{startHint}</div>
       <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
       <div className="sub">
-        {props.coord ? "Tap the map to adjust the position" : "Search above or tap the map to set the position"}
+        {props.coord ? "Tap the map to adjust the position" : "Search for the place or tap the map to set the position"}
       </div>
       <div className="row">
         <button className={props.date === props.today ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>

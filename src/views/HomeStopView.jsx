@@ -27,7 +27,7 @@ export function HomeStopView(props) {
             <div className="card col">
                 <div>
                     <div className="t2">{props.stop ? props.stop.name : "Not set"}</div>
-                    <div className="sub">Routes to your meetups start here</div>
+                    <div className="sub">Routes start here, unless you chose another start for a meetup</div>
                 </div>
                 <input className="input" placeholder="Search for a stop" value={props.text} onChange={textInputACB} />
                 {props.stops && (props.stops.length > 0

@@ -97,7 +97,12 @@ export function searchPlaces(text, onlyStops) {
   return fetch(url).then(responseJsonACB).then(getPlacesACB);
 
   function getPlacesACB(body) {
-    return body.locations.sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+    return body.locations.filter(hasCoordCB).sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+  }
+
+  // SL can't plan trips to or from a hit without a coordinate, e.g. some suburbs
+  function hasCoordCB(location) {
+    return !!location.coord;
   }
 
   function bestMatchFirstCB(a, b) {

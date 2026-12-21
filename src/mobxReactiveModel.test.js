@@ -31,8 +31,8 @@ function makeMeetup(id, minutes) {
 beforeEach(async function startTripCB() {
   searchTrips.mockReset();
   searchTrips.mockImplementation(async start => [makeTrip("from " + start.id), makeTrip("second from " + start.id)]);
+  runInAction(() => reactiveModel.resetUserData()); // on its own, as at a real logout
   runInAction(() => {
-    reactiveModel.resetUserData();
     reactiveModel.tick();
     reactiveModel.profile = { uid: "me" };
     reactiveModel.historyReady = true;
@@ -208,4 +208,47 @@ test("stopping a trip without moving keeps the options and the choice", function
   runInAction(() => reactiveModel.stopSharing());
   expect(searchTrips.mock.calls.length).toBe(calls);
   expect(reactiveModel.chosenTrip().legs[0].name).toBe("second from old");
+});
+
+test("a starting location for a new meetup is preferred over GPS and the home stop, and stays private", async function chosenStartCB() {
+  searchTrips.mockImplementation(async start => [makeTrip("from " + (start.coord || start.id))]);
+  runInAction(() => {
+    reactiveModel.stopTrip();
+    reactiveModel.useMyLocation = true;
+  });
+  runInAction(() => { reactiveModel.myLocation = [59.3, 18.3]; });
+  const start = new Date(Date.now() + 10 * MINUTE);
+  const pad = n => String(n).padStart(2, "0");
+  runInAction(() => {
+    reactiveModel.setNewMeetupTitle("Fika");
+    reactiveModel.chooseNewMeetupPlace({ id: "p", name: "Cafe", coord: [59, 18] });
+    reactiveModel.chooseNewMeetupStart({ id: "work", name: "Work", detail: "Kista", coord: [59.4, 17.9] });
+    reactiveModel.setNewMeetupDate(start.getFullYear() + "-" + pad(start.getMonth() + 1) + "-" + pad(start.getDate()));
+    reactiveModel.setNewMeetupTime(pad(start.getHours()) + ":" + pad(start.getMinutes()));
+    reactiveModel.createMeetup();
+  });
+  const created = reactiveModel.meetups.at(-1);
+  expect(reactiveModel.plannedMeetupId).toBe(created.id);
+  await vi.waitFor(() => expect(reactiveModel.chosenTrip()?.legs[0].name).toBe("from work"));
+  expect(reactiveModel.startCoord()).toEqual([59.4, 17.9]);
+  expect(JSON.stringify(created)).not.toContain("Work");
+  expect(reactiveModel.tripStarts).toEqual({ [created.id]: { id: "work", name: "Work", coord: [59.4, 17.9] } });
+  expect(reactiveModel.newMeetup.start).toBeNull();
+
+  // moving doesn't change a chosen start, and the other meetups use my location as before
+  const calls = searchTrips.mock.calls.length;
+  runInAction(() => { reactiveModel.myLocation = [59.5, 18.3]; });
+  expect(searchTrips.mock.calls.length).toBe(calls);
+  expect(reactiveModel.startCoord("m")).toEqual([59.5, 18.3]);
+  runInAction(() => reactiveModel.cancelMeetup(created.id));
+  await vi.waitFor(() => expect(reactiveModel.chosenTrip()?.legs[0].name).toBe("from 59.5,18.3"));
+});
+
+test("changing the text after choosing a starting location removes the choice", function editStartCB() {
+  runInAction(() => {
+    reactiveModel.chooseNewMeetupStart({ id: "work", name: "Work" });
+    reactiveModel.setNewMeetupStart("Wor");
+  });
+  expect(reactiveModel.newMeetup.start).toBeNull();
+  expect(reactiveModel.newMeetup.startText).toBe("Wor");
 });

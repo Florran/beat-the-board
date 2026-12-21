@@ -11,10 +11,16 @@ function emptyMeetupDraft() {
   return {
     title: "", place: "", date: toDateInput(now.getTime()), time: time, timeChosen: false, invited: [],
     coord: null, // set by choosing a place from the search or by tapping the map
+    startText: "", start: null, // where I travel from, set by choosing a place from the search
     graceMinutes: 0,
     slExcuse: true,
     repOn: true, // false for casual meetups that don't change anyone's reputation
   };
+}
+
+// Firestore can't save undefined, and some SL hits have no coordinate
+function savedPlace(place) {
+  return place.coord ? { id: place.id, name: place.name, coord: place.coord } : { id: place.id, name: place.name };
 }
 
 // What went wrong with Firestore, kept apart so that one error doesn't hide another
@@ -77,6 +83,7 @@ export const model = {
   homeStop: null, // {id, name, coord} of the SL stop routes start from, private to the user
   homeStopSearchText: "",
   homeStopSearchPromiseState: {},
+  tripStarts: {}, // {id, name, coord} by meetup id, where I start for that meetup only, private to the user
   useMyLocation: false, // start trips from the GPS position instead of the home stop
   myLocation: null, // [lat, lon] from the GPS while useMyLocation is on, null until it answers
   myLocationError: null, // set when the browser can't or won't share the location
@@ -91,6 +98,8 @@ export const model = {
   nextTripPromiseState: {},
   placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
   placeSearchPromiseState: {},
+  startSearchText: "", // the same for the starting location
+  startSearchPromiseState: {},
   meetupFeed: [], // the chat of the open meetup, from Firestore
   meetupFeedLoaded: false,
   feedText: "",
@@ -178,6 +187,8 @@ export const model = {
     this.startedTripMeetupId = null;
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
+    this.startSearchText = "";
+    this.tripStarts = {};
     this.upcomingExpanded = false;
     this.pastExpanded = false;
     this.homeStopSearchText = "";
@@ -189,6 +200,7 @@ export const model = {
     resolvePromise(null, this.myPlacePromiseState);
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
+    resolvePromise(null, this.startSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
     this.meetupFeed = [];
     this.meetupFeedLoaded = false;
@@ -251,6 +263,33 @@ export const model = {
     resolvePromise(searchPlaces(text), this.placeSearchPromiseState);
   },
 
+  // A changed text no longer matches the chosen place
+  setNewMeetupStart(text) {
+    this.newMeetup = { ...this.newMeetup, startText: text, start: null };
+    this.startSearchText = text;
+  },
+
+  chooseNewMeetupStart(place) {
+    this.newMeetup = { ...this.newMeetup, startText: place.name, start: savedPlace(place) };
+    this.startSearchText = "";
+    resolvePromise(null, this.startSearchPromiseState);
+  },
+
+  searchStarts() {
+    const text = this.startSearchText.trim();
+    resolvePromise(text.length < 2 ? null : searchPlaces(text), this.startSearchPromiseState);
+  },
+
+  // used when reading from Firestore
+  setTripStarts(starts) {
+    this.tripStarts = starts;
+  },
+
+  // The starting location I chose for a meetup, undefined without one
+  tripStartFor(meetupId) {
+    return this.tripStarts[meetupId];
+  },
+
   // used when reading from Firestore
   setHomeStop(stop) {
     this.homeStop = stop;
@@ -301,8 +340,11 @@ export const model = {
     resolvePromise(this.myLocation ? placeAt(this.myLocation) : null, this.myPlacePromiseState);
   },
 
-  // Where the trip to the next meetup starts: my position if it is turned on and known, otherwise the home stop
+  // Where the trip to the next meetup starts: the starting location chosen for it,
+  // then my position if it is turned on and known, otherwise the home stop
   tripStart() {
+    const chosen = this.tripStartFor(this.plannedMeetupId);
+    if (chosen) return { id: chosen.id };
     if (this.useMyLocation && this.myLocation) return { coord: this.myLocation };
     if (this.homeStop) return { id: this.homeStop.id };
     return null;
@@ -319,14 +361,15 @@ export const model = {
 
   // where I start on the way to a meetup, for showing on the map
   startCoord(meetupId = this.plannedMeetupId) {
+    const chosen = this.tripStartFor(meetupId);
+    if (chosen) return chosen.coord || null;
     if (this.useMyLocation && this.myLocation) return this.myLocation;
     if (this.isOnTripTo(meetupId)) return this.liveTrip.startCoord;
     return this.homeStop && this.homeStop.coord;
   },
 
   chooseHomeStop(place) {
-    // Firestore can't save undefined, and some SL hits have no coordinate
-    this.homeStop = place.coord ? { id: place.id, name: place.name, coord: place.coord } : { id: place.id, name: place.name };
+    this.homeStop = savedPlace(place);
     this.homeStopSearchText = "";
     resolvePromise(null, this.homeStopSearchPromiseState);
   },
@@ -380,6 +423,8 @@ export const model = {
   resetNewMeetup() {
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
+    this.startSearchText = "";
+    resolvePromise(null, this.startSearchPromiseState);
   },
 
   // Creates a meetup from the draft, adds it to meetups and clears the draft
@@ -423,8 +468,19 @@ export const model = {
       slExcuse: draft.slExcuse,
     };
 
+    // kept outside the meetup, since the other members can read everything in it
+    if (draft.start) this.tripStarts = { ...this.neededTripStarts(), [meetup.id]: draft.start };
     this.meetups = [...this.meetups, meetup];
     this.resetNewMeetup();
+  },
+
+  // Without the starting locations of meetups that are over. A meetup that isn't read yet keeps its own
+  neededTripStarts() {
+    const isNeededCB = ([meetupId]) => {
+      const meetup = this.findMeetup(meetupId);
+      return !meetup || !isOver(meetup, this.now);
+    };
+    return Object.fromEntries(Object.entries(this.tripStarts).filter(isNeededCB));
   },
 
   setProfile(profile) {
