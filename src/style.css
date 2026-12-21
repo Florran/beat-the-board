@@ -332,6 +332,10 @@ button {
   color: #f87171;
 }
 
+.input[aria-invalid="true"] {
+  border-color: var(--muted);
+}
+
 .success {
   color: #16a34a;
 }
@@ -359,7 +363,7 @@ button {
 }
 .meetupTime:hover, .meetupDate:hover { border-color: var(--muted); }
 
-.timePicker, .datePicker {
+.timePicker, .datePicker, .missingDetails {
   margin: auto;
   width: min(320px, 92vw);
   border: 1px solid var(--line);
@@ -368,8 +372,8 @@ button {
   background: var(--card);
   color: var(--ink);
 }
-.timePicker::backdrop, .datePicker::backdrop { background: rgb(15 23 42 / 45%); }
-.timePicker form, .datePicker form { display: grid; gap: 16px; }
+.timePicker::backdrop, .datePicker::backdrop, .missingDetails::backdrop { background: rgb(15 23 42 / 45%); }
+.timePicker form, .datePicker form, .missingDetails form { display: grid; gap: 16px; }
 .timePicker .row { justify-content: center; }
 .timePicker .btn, .datePicker .btn { flex: 1; }
 .timePicker .timePart {
@@ -400,6 +404,7 @@ button {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.missingDetails ul { margin: 0; padding-left: 20px; line-height: 1.6; }
 .timePicker .separator { font-size: 28px; }
 
 .datePicker { width: min(360px, 94vw); padding: 16px; }
@@ -454,7 +459,8 @@ button {
   cursor: pointer;
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }

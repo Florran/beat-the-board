@@ -167,11 +167,20 @@ export function isValidGrace(minutes) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
 }
 
-// True if the "New meetup" draft has a title, a place and a start time in the future
+// What has to be fixed in the "New meetup" draft before it can be created, by field. Empty when it is ready
+export function meetupDraftProblems(draft, now) {
+  const problems = {};
+  if (draft.title.trim() === "") problems.title = "What you're going to do";
+  // without a position there is no map and no route to the meetup
+  if (draft.place.trim() === "") problems.place = draft.coord ? "A name for the place" : "A location";
+  else if (!draft.coord) problems.place = "The exact location, from the search or by tapping the map";
+  if (!(meetupStartTime(draft.date, draft.time) > now)) problems.time = "A start time later than now";
+  if (!isValidGrace(draft.graceMinutes)) problems.grace = "A grace period of 0 to 60 whole minutes";
+  return problems;
+}
+
 export function isValidMeetupDraft(draft, now) {
-  const start = meetupStartTime(draft.date, draft.time);
-  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
-    && isValidGrace(draft.graceMinutes);
+  return Object.keys(meetupDraftProblems(draft, now)).length === 0;
 }
 
 export function leaveText(departureIso, now) {

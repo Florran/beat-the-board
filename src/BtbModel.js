@@ -11,6 +11,7 @@ function emptyMeetupDraft() {
   return {
     title: "", place: "", date: toDateInput(now.getTime()), time: time, timeChosen: false, invited: [],
     coord: null, // set by choosing a place from the search or by tapping the map
+    showProblems: false, // true after trying to create the meetup too early
     startText: "", start: null, // where I travel from, set by choosing a place from the search
     graceMinutes: 0,
     slExcuse: true,
@@ -427,12 +428,14 @@ export const model = {
     resolvePromise(null, this.startSearchPromiseState);
   },
 
-  // Creates a meetup from the draft, adds it to meetups and clears the draft
+  // Creates a meetup from the draft, adds it to meetups and clears the draft.
+  // Returns false and shows what is missing if the draft isn't ready
   createMeetup() {
     this.tick(); // the start time may have passed while the form was open
     const draft = this.newMeetup;
     if (!isValidMeetupDraft(draft, this.now)) {
-      throw new Error("meetup needs a title, a place and a start time in the future");
+      this.newMeetup = { ...draft, showProblems: true };
+      return false;
     }
 
     const me = this.profile.uid;
@@ -472,6 +475,7 @@ export const model = {
     if (draft.start) this.tripStarts = { ...this.neededTripStarts(), [meetup.id]: draft.start };
     this.meetups = [...this.meetups, meetup];
     this.resetNewMeetup();
+    return true;
   },
 
   // Without the starting locations of meetups that are over. A meetup that isn't read yet keeps its own

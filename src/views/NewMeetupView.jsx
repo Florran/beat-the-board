@@ -1,11 +1,15 @@
+import { useRef } from "react";
 import { MapPin } from "lucide-react";
 import { DatePickerView } from "./DatePickerView";
 import { TimePickerView } from "./TimePickerView";
 import { PlaceMapView } from "./PlaceMapView";
 import { PageLayoutView } from "./PageLayoutView";
+import { MissingDetailsView } from "./MissingDetailsView";
 
 // The "New meetup" form. Only uses props, all values live in the model.
 export function NewMeetupView(props) {
+  const missingDialog = useRef(null);
+
   function titleInputACB(event) {
     props.onTitleChange(event.target.value);
   }
@@ -34,8 +38,8 @@ export function NewMeetupView(props) {
     props.onRepToggle(event.target.checked);
   }
   function createClickACB() {
-    props.onCreate();
-    window.location.hash = "#/";
+    if (props.onCreate()) window.location.hash = "#/";
+    else missingDialog.current.showModal();
   }
   function cancelClickACB() {
     props.onCancel();
@@ -95,10 +99,10 @@ export function NewMeetupView(props) {
       </div>
 
       <div className="label">What</div>
-      <input className="input" placeholder="Fika" value={props.title} onChange={titleInputACB} />
+      <input className="input" placeholder="Fika" aria-label="What" aria-invalid={!!props.problems.title} value={props.title} onChange={titleInputACB} />
 
       <div className="label">Where & when</div>
-      <input className="input" placeholder="Search for a stop or an address" value={props.place} onChange={placeInputACB} />
+      <input className="input" placeholder="Search for a stop or an address" aria-label="Location" aria-invalid={!!props.problems.place} value={props.place} onChange={placeInputACB} />
       {searchHits(props.places, props.onPlaceSelect)}
       <input className="input" aria-label="Starting location" aria-describedby="startHint" placeholder="Starting location (optional)" value={props.start} onChange={startInputACB} />
       {searchHits(props.starts, props.onStartSelect)}
@@ -152,9 +156,9 @@ export function NewMeetupView(props) {
         {props.friends.map(friendRowCB)}
       </div>
 
-      <button className="btn" disabled={!props.canCreate} onClick={createClickACB}>
-        {createText}
-      </button>
+      {/* gray but not disabled for real, since a click tells what is missing */}
+      <button className="btn" aria-disabled={!props.canCreate} onClick={createClickACB}>{createText}</button>
+      <MissingDetailsView dialogRef={missingDialog} details={Object.values(props.problems)} />
     </>
   );
 

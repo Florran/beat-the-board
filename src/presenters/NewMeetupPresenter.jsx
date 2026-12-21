@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays } from "../utilities";
+import { meetupDraftProblems, isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -45,7 +45,7 @@ const NewMeetup = observer(
       props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
-      props.model.createMeetup();
+      return props.model.createMeetup();
     }
     function cancelACB() {
       props.model.resetNewMeetup();
@@ -77,6 +77,7 @@ const NewMeetup = observer(
         friends={props.model.friends}
         needsLaterStart={askForTime && !(meetupStartTime(draft.date, draft.time) > now)}
         canCreate={isValidMeetupDraft(draft, now)}
+        problems={draft.showProblems ? meetupDraftProblems(draft, now) : {}}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
         onPlaceSelect={placeSelectACB}

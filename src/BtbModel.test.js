@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { model } from "./BtbModel";
-import { isValidMeetupDraft, toDateInput } from "./utilities";
+import { isValidMeetupDraft, meetupDraftProblems, toDateInput } from "./utilities";
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = Date.parse("2026-01-01T10:00:00Z");
@@ -28,6 +28,24 @@ test("invalid grace periods cannot create a meetup", function validationCB() {
   for (const graceMinutes of [0, 5, 60]) {
     expect(isValidMeetupDraft({ ...draft, graceMinutes }, Date.now())).toBe(true);
   }
+});
+
+test("a draft that isn't ready says what is missing and creates nothing", function missingCB() {
+  const state = { ...model, profile: { uid: "me", username: "Melvin" }, friends: [], meetups: [] };
+  state.newMeetup = { ...draft, title: " ", place: "", coord: null, date: "2020-01-01" };
+  expect(state.createMeetup()).toBe(false);
+  expect(state.meetups).toEqual([]);
+  expect(state.newMeetup.showProblems).toBe(true);
+  expect(Object.keys(meetupDraftProblems(state.newMeetup, state.now))).toEqual(["title", "place", "time"]);
+
+  // a typed place has no position until it is chosen, and a tapped position has no name
+  expect(meetupDraftProblems({ ...draft, coord: null }, Date.now()).place).toContain("exact location");
+  expect(meetupDraftProblems({ ...draft, place: "" }, Date.now()).place).toContain("name");
+
+  state.newMeetup = { ...draft, showProblems: true };
+  expect(state.createMeetup()).toBe(true);
+  expect(state.meetups).toHaveLength(1);
+  expect(state.newMeetup.showProblems).toBe(false);
 });
 
 test("creation retains selected rules and resets draft defaults", function creationCB() {
