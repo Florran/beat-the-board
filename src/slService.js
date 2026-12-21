@@ -1,9 +1,23 @@
+import { tripWithArrival } from "./LiveMeetupModel";
+
+let retryAt = 0;
+let journeyRequest = null;
+
+function request(url, signal) {
+  if (Date.now() < retryAt) return Promise.reject(new Error("SL is busy. Try again later."));
+  return fetch(url, { signal }).then(responseJsonACB);
+}
 
 // Docs: https://www.trafiklab.se/api/other-apis/sl/journey-planner-2/
 const JOURNEY_BASE_URL = "https://journeyplanner.integration.sl.se/v2";
 
 // This function is based on code from the lab
 function responseJsonACB(r) {
+  if (r.status === 429) {
+    const retry = r.headers.get("Retry-After");
+    const until = retry && Number.isFinite(Number(retry)) ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+    retryAt = Math.max(retryAt, until || Date.now() + 2 * 60 * 1000);
+  }
   if (!r.ok) {
     throw new Error("API request to" + r.url + " failed with status code: " + r.status)
   }
@@ -23,14 +37,13 @@ export function searchTrips(from, toCoord, arriveBy) {
     itd_time: toSlTime(date),
     itd_trip_date_time_dep_arr: "arr", // This makes SL treat it as arrival time, default is departure
   })
-  const options = {
-    method: 'GET',
-  }
-  return fetch(url, options).then(responseJsonACB).then(getJourneysACB);
+  journeyRequest?.abort();
+  journeyRequest = new AbortController();
+  return request(url, journeyRequest.signal).then(getJourneysACB);
 
   function getJourneysACB(body) {
     // SL leaves out journeys and sends a message instead, e.g. when the date is too far ahead or nothing connects
-    if (!body.journeys) throw new Error("SL found no trip for this meetup");
+    if (!body.journeys?.length) throw new Error("SL found no trip for this meetup");
     return body.journeys.map(journeyToTripCB)
   }
 
@@ -66,6 +79,7 @@ export function searchTrips(from, toCoord, arriveBy) {
           ...placeName(destination),
           time: destination.arrivalTimeEstimated || destination.arrivalTimePlanned,
           plannedTime: destination.arrivalTimePlanned,
+          estimated: !!destination.arrivalTimeEstimated,
         },
         stops: kind === "ride" ? leg.stopSequence.length - 1 : 0,
         minutes: Math.round(leg.duration / 60),
@@ -75,15 +89,14 @@ export function searchTrips(from, toCoord, arriveBy) {
       };
     }
 
-    return {
+    return tripWithArrival({
+      updatedAt: Date.now(),
       departure: first.departureTimeEstimated || first.departureTimePlanned,
       arrival: last.arrivalTimeEstimated || last.arrivalTimePlanned,
       lines: journey.legs.filter(hasLineCB).map(lineCB),
-      delay: delayMinutes(last.arrivalTimePlanned, last.arrivalTimeEstimated),
       destination: last.coord,
       legs: journey.legs.map(legToStepCB),
-
-    }
+    });
   }
 }
 
@@ -94,10 +107,15 @@ export function searchPlaces(text, onlyStops) {
     type_sf: "any",
     any_obj_filter_sf: onlyStops ? 2 : 0, // 2 is stops only, 0 is all kinds of places
   })
-  return fetch(url).then(responseJsonACB).then(getPlacesACB);
+  return request(url).then(getPlacesACB);
 
   function getPlacesACB(body) {
-    return body.locations.sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+    return body.locations.filter(hasCoordCB).sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+  }
+
+  // SL can't plan trips to or from a hit without a coordinate, e.g. some suburbs
+  function hasCoordCB(location) {
+    return !!location.coord;
   }
 
   function bestMatchFirstCB(a, b) {
@@ -120,7 +138,7 @@ export function placeAt(coord) {
     name_sf: toSlCoord(coord),
     type_sf: "coord",
   })
-  return fetch(url).then(responseJsonACB).then(placeNameACB);
+  return request(url).then(placeNameACB);
 
   function placeNameACB(body) {
     const location = body.locations && body.locations[0];

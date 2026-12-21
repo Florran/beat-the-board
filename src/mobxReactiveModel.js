@@ -1,11 +1,12 @@
 import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
-import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
-import { watchMyLocation } from "./locationService";
+import { nextMeetup, roundedLocation } from "./utilities";
+import { connectLocationWatch, scheduleLocationSharing } from "./locationService";
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
+import { connectSharingPreference } from "./SharingPreferencePersistence";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
 import { connectMeetupFeedToPersistence } from "./MeetupFeedPersistence";
 
@@ -28,76 +29,53 @@ function tickACB() {
   reactiveModel.tick();
 }
 setInterval(tickACB, 30 * 1000);
+document.addEventListener("visibilitychange", tickACB);
 
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
 connectFriendsToPersistence(reactiveModel, reaction);
 connectMeetupsToPersistence(reactiveModel, reaction);
 connectReputationToPersistence(reactiveModel, reaction);
+connectSharingPreference(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
 connectMeetupFeedToPersistence(reactiveModel, reaction);
 
-// When SL answers with a new trip, save my delay on the next meetup
-function nextTripDataACB() {
-  return [reactiveModel.nextTripPromiseState.data, reactiveModel.chosenTripIndex]; // so mobx reacts to both not only the promise state
-}
-function saveDelayACB() {
-  reactiveModel.saveNextTripDelay();
-}
-reaction(nextTripDataACB, saveDelayACB);
+scheduleLocationSharing(reactiveModel, reaction);
+connectLocationWatch(reactiveModel, reaction);
 
-// When the next meetup or the home stop changes, plan a new trip.
-// A string is returned since a new array would never equal the last one and replan on every tick
+// The timer and changes to my starting point use the same planning rules.
 function tripInputsACB() {
-  const next = reactiveModel.profile && nextMeetup(reactiveModel.meetups, reactiveModel.now, reactiveModel.profile.uid);
-  return (next ? next.id : "") + "|" + (reactiveModel.homeStop ? reactiveModel.homeStop.id : "");
+  const { profile, meetups, now, homeStop, tripStarts, useMyLocation, myLocation } = reactiveModel;
+  const next = profile && nextMeetup(meetups, now, profile.uid);
+  return [next, now, homeStop, tripStarts, useMyLocation, myLocation, reactiveModel.chosenTripIndex];
 }
-function planTripACB() {
-  reactiveModel.resetRoute(); // so chosenTripIndex does not point at a trip for a previous meetup
-  reactiveModel.planNextTrip();
+function updateTripACB([next]) {
+  if (!document.hidden) reactiveModel.updateTrip(next);
 }
-reaction(tripInputsACB, planTripACB);
+reaction(tripInputsACB, updateTripACB);
 
-// While "Start from my location" is on, or I share where I am on the way to a meetup, follow the GPS.
-// "Try again" starts it again after an error
-let stopMyLocation = null;
-function myLocationWatchACB() {
-  const needed = reactiveModel.useMyLocation || reactiveModel.sharingMeetupId();
-  return needed ? "on " + reactiveModel.myLocationAttempt : "";
+function tripAnswerACB() {
+  const { data, error } = reactiveModel.nextTripPromiseState;
+  return [data, error];
 }
-function gotMyLocationACB(location) {
-  reactiveModel.setMyLocation(location);
+function receiveTripsACB() {
+  reactiveModel.receiveTrips();
 }
-function myLocationErrorACB(error) {
-  reactiveModel.setMyLocationError(error);
-}
-function myLocationWatchChangedACB(on) {
-  if (stopMyLocation) stopMyLocation();
-  stopMyLocation = on ? watchMyLocation(gotMyLocationACB, myLocationErrorACB) : null;
-  if (!on) reactiveModel.setMyLocation(null); // so an old position is never shared or used later
-}
-reaction(myLocationWatchACB, myLocationWatchChangedACB);
+reaction(tripAnswerACB, receiveTripsACB);
 
-// Plan the trip again when I have moved more than 100 m from where it was planned, or stop using my location.
-// Never when a trip starts, during it or when it ends, so the trip I am on stays the same
-let plannedFrom = null; // the position the trip was last planned from, null when it starts at the home stop
-function myLocationACB() {
-  if (reactiveModel.startedTripMeetupId) return "started";
-  return reactiveModel.useMyLocation ? reactiveModel.myLocation : null;
+function chosenTripACB() {
+  const trip = reactiveModel.tripToShare();
+  return document.hidden ? null : trip;
 }
-function replanFromMyLocationACB(location, previous) {
-  if (location === "started" || previous === "started") return;
-  if (location && plannedFrom && distanceInMeters(location, plannedFrom) < 100) return;
-  plannedFrom = location;
-  reactiveModel.chooseTrip(0); // the old choice belongs to trips from another start
-  reactiveModel.planNextTrip();
+function shareTripACB(trip) {
+  if (trip) reactiveModel.shareTripProgress(trip);
 }
-reaction(myLocationACB, replanFromMyLocationACB);
+reaction(chosenTripACB, shareTripACB);
 
 // Look up the name of where I am while the You page shows it, again after moving about 100 m
 function myPlaceACB() {
   const location = reactiveModel.myLocation;
-  return reactiveModel.currentPath === "/you" && reactiveModel.useMyLocation && location ? roundedLocation(location) : "";
+  return !document.hidden && reactiveModel.currentPath === "/you" && reactiveModel.useMyLocation && location ? roundedLocation(location) : "";
 }
 function lookUpMyPlaceACB(key) {
   if (key) reactiveModel.lookUpMyPlace();
@@ -127,6 +105,34 @@ function placeChangedACB() {
   placeSearchTimer = setTimeout(searchPlacesACB, 400);
 }
 reaction(placeSearchTextACB, placeChangedACB);
+
+// Same as above for the starting location
+let startSearchTimer = null;
+function startSearchTextACB() {
+  return reactiveModel.startSearchText;
+}
+function searchStartsACB() {
+  reactiveModel.searchStarts();
+}
+function startTextChangedACB() {
+  clearTimeout(startSearchTimer);
+  startSearchTimer = setTimeout(searchStartsACB, 400);
+}
+reaction(startSearchTextACB, startTextChangedACB);
+
+// Same as above for changing the start on the route page
+let routeStartTimer = null;
+function routeStartTextACB() {
+  return reactiveModel.routeStartText;
+}
+function searchRouteStartsACB() {
+  reactiveModel.searchRouteStarts();
+}
+function routeStartTextChangedACB() {
+  clearTimeout(routeStartTimer);
+  routeStartTimer = setTimeout(searchRouteStartsACB, 400);
+}
+reaction(routeStartTextACB, routeStartTextChangedACB);
 
 // Same as above for the home stop search on the You page
 let homeStopTimer = null;
@@ -182,17 +188,3 @@ function userChangedACB(user) {
   if (user === null) window.location.hash = "#/";
 }
 reaction(userACB, userChangedACB);
-
-// Refresh the selected journey while sharing an ETA
-function refreshLiveEtaACB() {
-  reactiveModel.refreshLiveEta();
-}
-setInterval(refreshLiveEtaACB, 60 * 1000);
-
-function liveTripAnswerACB() {
-  return [reactiveModel.liveTripPromiseState.data, reactiveModel.liveTripPromiseState.error];
-}
-function updateLiveEtaACB() {
-  reactiveModel.updateLiveEta();
-}
-reaction(liveTripAnswerACB, updateLiveEtaACB);

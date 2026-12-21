@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays } from "../utilities";
+import { meetupDraftProblems, isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays, placeSearch } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -14,6 +14,12 @@ const NewMeetup = observer(
     }
     function placeSelectACB(place) {
       props.model.chooseNewMeetupPlace(place);
+    }
+    function startChangeACB(text) {
+      props.model.setNewMeetupStart(text);
+    }
+    function startSelectACB(place) {
+      props.model.chooseNewMeetupStart(place);
     }
     function coordSelectACB(coord) {
       props.model.setNewMeetupCoord(coord);
@@ -39,7 +45,7 @@ const NewMeetup = observer(
       props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
-      props.model.createMeetup();
+      return props.model.createMeetup();
     }
     function cancelACB() {
       props.model.resetNewMeetup();
@@ -54,8 +60,11 @@ const NewMeetup = observer(
       <NewMeetupView
         title={draft.title}
         place={draft.place}
-        places={props.model.placeSearchPromiseState.data}
+        placeSearch={placeSearch(props.model.placeSearchPromiseState)}
         coord={draft.coord}
+        start={draft.startText}
+        startSearch={placeSearch(props.model.startSearchPromiseState)}
+        startChosen={!!draft.start}
         date={draft.date}
         today={toDateInput(now)}
         tomorrow={toDateInput(addDays(now, 1))}
@@ -68,9 +77,12 @@ const NewMeetup = observer(
         friends={props.model.friends}
         needsLaterStart={askForTime && !(meetupStartTime(draft.date, draft.time) > now)}
         canCreate={isValidMeetupDraft(draft, now)}
+        problems={draft.showProblems ? meetupDraftProblems(draft, now) : {}}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
         onPlaceSelect={placeSelectACB}
+        onStartChange={startChangeACB}
+        onStartSelect={startSelectACB}
         onCoordSelect={coordSelectACB}
         onDateChange={dateChangeACB}
         onTimeChange={timeChangeACB}

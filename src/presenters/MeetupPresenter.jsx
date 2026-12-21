@@ -1,3 +1,5 @@
+import { ErrorsView } from "../views/ErrorsView";
+import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions, declinedPeople } from "../utilities";
@@ -26,6 +28,12 @@ const Meetup = observer(
     const meetup = props.model.findMeetup(props.model.currentMeetupId);
     if (!meetup) return <NothingChosenView page="meetup" />;
 
+    function requestExcuseACB(reason) {
+      props.model.requestExcuse(meetup.id, reason);
+    }
+    function voteACB(uid, approve) {
+      props.model.voteOnExcuse(meetup.id, uid, approve);
+    }
     function reportLateACB(uid) {
       props.model.reportLate(meetup.id, uid);
     }
@@ -63,7 +71,6 @@ const Meetup = observer(
     }
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
-    const arrivals = arrivalRows(meetup, me, now);
     const declined = phase === "planned" && meetup.host === me ? declinedPeople(meetup) : []; // only the host can invite again
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
@@ -74,9 +81,10 @@ const Meetup = observer(
 
     // Past meetups only show the venue, never today's start or live positions.
     const isNext = !over && nextMeetup(props.model.meetups, now, me)?.id === meetup.id;
-    const trip = isNext && !hasArrived(meetup, me) ? props.model.chosenTrip() : null;
-    const start = over ? null : props.model.startCoord() || tripStartPoint(trip);
+    const trip = over || hasArrived(meetup, me) ? null : props.model.tripTo(meetup.id);
+    const start = over ? null : props.model.startCoord(meetup.id) || tripStartPoint(trip);
     const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
+    const arrivals = arrivalRows(meetup, me, now, live);
     const aside = isNext ? <Route model={props.model} besideMeetup /> : feed;
 
     return (
@@ -89,10 +97,12 @@ const Meetup = observer(
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
         >
-          {trip && <MeetupTripView trip={trip} now={now} />}
+          {trip && <MeetupTripView trip={trip} now={now} hasRoute={isNext} />}
           {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
           {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
         </MeetupHeaderView>
+        <ErrorsView errors={[props.model.syncErrors.sharingPreference]} />
+        <Sharing model={props.model} meetupId={meetup.id} />
         {phase === "cancelled" && (
           <MeetupCancelledView
             meetup={meetup}
@@ -108,12 +118,14 @@ const Meetup = observer(
             me={me}
             reported={reportedBy(meetup, me)}
             onReportLate={reportLateACB}
+            onRequestExcuse={requestExcuseACB}
+            onVote={voteACB}
             errors={[meetups, meetupsListener, positions]}
           />
         )}
         {meetup.coord && (
           <MapView
-            place={{ name: meetup.place, coord: meetup.coord }}
+            place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
             start={start}
             legs={trip ? trip.legs : []}
             bounds={mapBounds(meetup, trip, start, live)}
@@ -131,7 +143,7 @@ const Meetup = observer(
             waitingToFinish={phase === "live" && meetup.host === me}
             onCheckIn={checkInACB}
             onFinish={finishACB}
-            errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaError]}
+            errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaErrorFor(meetup.id)]}
           />
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />

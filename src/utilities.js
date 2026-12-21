@@ -54,7 +54,7 @@ export function pastMeetups(meetups, now, me) {
 }
 
 export function formatDay(ms) {
-  return new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return toDateInput(ms);
 }
 
 export function formatDayTime(ms) {
@@ -62,7 +62,7 @@ export function formatDayTime(ms) {
 }
 
 export function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("sv-SE", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
 }
 
 export function formatRepChange(change) {
@@ -93,7 +93,7 @@ export function nextMeetup(meetups, now, me) {
 export function slRuleText(meetup) {
   if (meetup.slExcuse === false) return "SL delays don't excuse a late arrival.";
   if (!meetup.liveEnabled) return "If SL delays you and you're late, you get 0 rep.";
-  return "A 5-minute SL delay covers up to 5 minutes of lateness for 0 rep. The limit is 60 minutes.";
+  return "A 5-minute SL delay covers up to 5 minutes of lateness for 0 rep. The limit is 60 minutes. Keep the app open on your way so SL can update your delay.";
 }
 
 // members that answered join
@@ -178,11 +178,20 @@ export function isValidGrace(minutes) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
 }
 
-// True if the "New meetup" draft has a title, a place and a start time in the future
+// What has to be fixed in the "New meetup" draft before it can be created, by field. Empty when it is ready
+export function meetupDraftProblems(draft, now) {
+  const problems = {};
+  if (draft.title.trim() === "") problems.title = "What you're going to do";
+  // without a position there is no map and no route to the meetup
+  if (draft.place.trim() === "") problems.place = draft.coord ? "A name for the place" : "A location";
+  else if (!draft.coord) problems.place = "The exact location, from the search or by tapping the map";
+  if (!(meetupStartTime(draft.date, draft.time) > now)) problems.time = "A start time later than now";
+  if (!isValidGrace(draft.graceMinutes)) problems.grace = "A grace period of 0 to 60 whole minutes";
+  return problems;
+}
+
 export function isValidMeetupDraft(draft, now) {
-  const start = meetupStartTime(draft.date, draft.time);
-  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
-    && isValidGrace(draft.graceMinutes);
+  return Object.keys(meetupDraftProblems(draft, now)).length === 0;
 }
 
 export function leaveText(departureIso, now) {
@@ -232,7 +241,7 @@ function filterFriends(friends, text) {
 export function myLocationText(on, failed, location, homeStop) {
   if (!on) return homeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
   if (failed) return homeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
-  return location ? "Routes start from where you are" : "Finding your location...";
+  return location ? "Routes start from where you are, unless you chose another start" : "Finding your location...";
 }
 
 // The name of where I am, or the coordinate until SL has found one
@@ -326,6 +335,11 @@ export function mapBounds(meetup, trip, start, people = []) {
   const peopleCoords = people.map(coordCB);
   if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB), ...peopleCoords];
   return start ? [meetup.coord, start, ...peopleCoords] : [meetup.coord, ...peopleCoords];
+}
+
+// What a place search shows, from the promise state of the search
+export function placeSearch(state) {
+  return { places: state.data, searching: !!state.promise && !state.data && !state.error, error: state.error };
 }
 
 // A position rounded to about 100 m, so small GPS movements don't count as a new place

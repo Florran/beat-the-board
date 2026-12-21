@@ -1,14 +1,17 @@
-import { MapPin } from "lucide-react";
+import { useRef } from "react";
+import { DatePickerView } from "./DatePickerView";
+import { TimePickerView } from "./TimePickerView";
 import { PlaceMapView } from "./PlaceMapView";
+import { PlaceSearchView } from "./PlaceSearchView";
 import { PageLayoutView } from "./PageLayoutView";
+import { MissingDetailsView } from "./MissingDetailsView";
 
 // The "New meetup" form. Only uses props, all values live in the model.
 export function NewMeetupView(props) {
+  const missingDialog = useRef(null);
+
   function titleInputACB(event) {
     props.onTitleChange(event.target.value);
-  }
-  function placeInputACB(event) {
-    props.onPlaceChange(event.target.value);
   }
   function coordSelectACB(coord) {
     props.onCoordSelect(coord);
@@ -18,12 +21,6 @@ export function NewMeetupView(props) {
   }
   function tomorrowClickACB() {
     props.onDateChange(props.tomorrow);
-  }
-  function dateInputACB(event) {
-    props.onDateChange(event.target.value);
-  }
-  function timeInputACB(event) {
-    props.onTimeChange(event.target.value);
   }
   function graceInputACB(event) {
     props.onGraceChange(event.target.value);
@@ -35,27 +32,11 @@ export function NewMeetupView(props) {
     props.onRepToggle(event.target.checked);
   }
   function createClickACB() {
-    props.onCreate();
-    window.location.hash = "#/";
+    if (props.onCreate()) window.location.hash = "#/";
+    else missingDialog.current.showModal();
   }
   function cancelClickACB() {
     props.onCancel();
-  }
-
-  function placeRowCB(place) {
-    function placeClickACB() {
-      props.onPlaceSelect(place);
-    }
-
-    return (
-      <button key={place.id} className="placeRow" onClick={placeClickACB}>
-        <MapPin size={16} />
-        <span className="col">
-          <span className="t2">{place.name}</span>
-          <span className="sub">{place.detail}</span>
-        </span>
-      </button>
-    );
   }
 
   function friendRowCB(friend) {
@@ -77,6 +58,10 @@ export function NewMeetupView(props) {
   const count = props.invited.length;
   const createText = count === 0 ? "Create" : "Create & send " + count + (count === 1 ? " invite" : " invites");
 
+  let startHint = "Leave empty to start from your location or home stop. Only you can see this";
+  if (props.startChosen) startHint = "Your route to this meetup starts here. Only you can see this";
+  else if (props.start.trim() !== "") startHint = "Choose a place from the search to start there";
+
   const details = (
     <div className="col meetupForm">
       <div className="between">
@@ -85,24 +70,23 @@ export function NewMeetupView(props) {
       </div>
 
       <div className="label">What</div>
-      <input className="input" placeholder="Fika" value={props.title} onChange={titleInputACB} />
+      <input className="input" placeholder="Fika" aria-label="What" aria-invalid={!!props.problems.title} value={props.title} onChange={titleInputACB} />
 
       <div className="label">Where & when</div>
-      <input className="input" placeholder="Search for a stop or an address" value={props.place} onChange={placeInputACB} />
-      {props.places && (props.places.length > 0
-        ? <div className="card col">{props.places.map(placeRowCB)}</div>
-        : <div className="sub">No places found</div>)}
+      <PlaceSearchView label="Location" placeholder="Search for a stop or an address" invalid={!!props.problems.place} text={props.place} search={props.placeSearch} onTextChange={props.onPlaceChange} onSelect={props.onPlaceSelect} />
+      <PlaceSearchView label="Starting location" describedBy="startHint" placeholder="Starting location (optional)" text={props.start} search={props.startSearch} onTextChange={props.onStartChange} onSelect={props.onStartSelect} />
+      <div id="startHint" className="sub">{startHint}</div>
       <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
       <div className="sub">
-        {props.coord ? "Tap the map to adjust the position" : "Search above or tap the map to set the position"}
+        {props.coord ? "Tap the map to adjust the position" : "Search for the place or tap the map to set the position"}
       </div>
       <div className="row">
         <button className={props.date === props.today ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>
         <button className={props.date === props.tomorrow ? "pill on" : "pill"} onClick={tomorrowClickACB}>Tomorrow</button>
       </div>
-      <div className="row">
-        <input className="input" type="date" min={props.today} value={props.date} onChange={dateInputACB} />
-        <input className="input" type="time" value={props.time} onChange={timeInputACB} />
+      <div className="row meetupDateTime">
+        <DatePickerView date={props.date} today={props.today} onDateChange={props.onDateChange} />
+        <TimePickerView time={props.time} onTimeChange={props.onTimeChange} />
       </div>
       {props.needsLaterStart && <div className="sub">Choose a start time later than now</div>}
     </div>
@@ -141,9 +125,9 @@ export function NewMeetupView(props) {
         {props.friends.map(friendRowCB)}
       </div>
 
-      <button className="btn" disabled={!props.canCreate} onClick={createClickACB}>
-        {createText}
-      </button>
+      {/* gray but not disabled for real, since a click tells what is missing */}
+      <button className="btn" aria-disabled={!props.canCreate} onClick={createClickACB}>{createText}</button>
+      <MissingDetailsView dialogRef={missingDialog} details={Object.values(props.problems)} />
     </>
   );
 

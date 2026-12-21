@@ -1,6 +1,6 @@
 const MINUTE = 60 * 1000;
 const CHECK_IN_OPENS = 30 * MINUTE; // "I'm here" works from 30 minutes before the start
-const TRIP_OPENS = 2 * 60 * MINUTE; // a trip can be started from 2 hours before the start
+const TRIP_OPENS = 2 * 60 * MINUTE; // ETA sharing starts from 2 hours before the start
 const AUTO_FINISH = 3 * 60 * MINUTE; // a meetup the host never finishes is over 3 hours after the start
 const MAX_EXCUSE = 60; // minutes, the same limit as in firestore.rules
 
@@ -13,7 +13,12 @@ export function meetupPhase(meetup, now) {
   return meetup.startTime <= now ? "live" : "planned";
 }
 
-// Nothing more happens in a meetup that is finished or cancelled
+export function excuseWindowOpen(meetup, now) {
+  const end = meetup.finishedAt ?? meetup.startTime + AUTO_FINISH;
+  return meetup.liveEnabled && meetup.repOn !== false && meetupPhase(meetup, now) === "finished"
+    && now < end + 24 * 60 * MINUTE;
+}
+
 export function isOver(meetup, now) {
   const phase = meetupPhase(meetup, now);
   return phase === "finished" || phase === "cancelled";
@@ -121,6 +126,21 @@ function expectedArrival(trip) {
   return Number.isFinite(fromRide) ? Math.max(arrival, fromRide) : arrival;
 }
 
+// Keep the last estimate only when SL omits it for the same journey.
+export function tripWithArrival(trip, previous) {
+  const last = trip.legs.at(-1);
+  const ride = trip.legs.findLast(leg => leg.kind === "ride");
+  const planned = Date.parse(last.to.plannedTime);
+  const hasEstimate = last.to.estimated || !!ride?.to.estimated;
+  if (!hasEstimate && previous?.hasEstimate) {
+    const { arrival, delay, updatedAt } = previous;
+    return { ...trip, arrival, delay, updatedAt, hasEstimate: true };
+  }
+  const arrival = expectedArrival(trip);
+  const delay = Math.max(0, Math.round((arrival - planned) / MINUTE) || 0);
+  return { ...trip, arrival: new Date(arrival).toISOString(), delay, hasEstimate };
+}
+
 export function tripDisruption(trip, meetup, uid) {
   function isRideCB(leg) {
     return leg.kind === "ride";
@@ -135,10 +155,8 @@ export function tripDisruption(trip, meetup, uid) {
   const rides = trip.legs.filter(isRideCB);
   const mostDelayed = rides.length > 0 ? rides.reduce(mostDelayedCB) : null;
   const line = mostDelayed && mostDelayed.delay > 0 ? mostDelayed : null;
-  const arrival = expectedArrival(trip);
-  const plannedArrival = new Date(trip.legs.at(-1)?.to.plannedTime).getTime();
-  const lateRide = Number.isFinite(plannedArrival) ? Math.round((arrival - plannedArrival) / MINUTE) : 0;
-  const delay = Math.max(trip.delay || 0, lateRide, 0);
+  const arrival = Date.parse(trip.arrival);
+  const delay = trip.delay;
 
   // SL doesn't plan a new trip when a delay breaks a transfer, so the arrival time can't be trusted
   if (missesTransfer(trip.legs)) {
@@ -158,7 +176,6 @@ export function tripDisruption(trip, meetup, uid) {
   if (!Object.keys(meetup.answers || {}).some(otherJoinedCB)) return { ...result, detail: "No rep until someone else joins" };
 
   const minutesLate = Math.ceil((arrival - onTimeUntil(meetup)) / MINUTE);
-  // the delay saved on the meetup is the one rep uses, and it doesn't change after a trip has been started
   const excuse = slExcuse ? excusableDelay(meetup.delays?.[uid]) : 0;
   if (minutesLate <= 0) {
     return { ...result, outcome: "onTime", detail: "If you check in when you arrive: " + (arrival > meetup.startTime ? "on time, within the grace period" : "on time") };

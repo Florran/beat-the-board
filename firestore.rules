@@ -112,6 +112,8 @@ service cloud.firestore {
         // a new meetup can't come with answers, reports or delays for other people
         && request.resource.data.answers.keys().hasOnly([request.auth.uid])
         && request.resource.data.reports == []
+        && request.resource.data.get("excuseRequests", {}) == {}
+        && !("excuseUid" in request.resource.data)
         && request.resource.data.delays == {}
         && request.resource.data.get("progress", {}) == {}
         && !("finishedAt" in request.resource.data)
@@ -144,6 +146,32 @@ service cloud.firestore {
         && request.resource.data.progress[request.auth.uid].delay is number
         && request.resource.data.progress[request.auth.uid].updatedAt is number
         && validArrival();
+      // excuseUid identifies the one entry whose nested changes the rules must check.
+      function validExcuseChange() {
+        let me = request.auth.uid;
+        let uid = request.resource.data.excuseUid;
+        let before = resource.data.get("excuseRequests", {});
+        let after = request.resource.data.excuseRequests;
+        let entry = after[uid];
+        let end = resource.data.get("finishedAt", resource.data.startTime + 3 * 60 * 60 * 1000);
+        return resource.data.liveEnabled == true && resource.data.get("repOn", true) == true
+          && !("cancelledAt" in resource.data)
+          && now() >= end && now() < end + 24 * 60 * 60 * 1000
+          && me in resource.data.members && resource.data.answers[me] == "join"
+          && uid in resource.data.members && resource.data.answers[uid] == "join"
+          && after.diff(before).affectedKeys().hasOnly([uid])
+          && ((uid == me && !(uid in before)
+              && entry.keys().hasOnly(["reason", "votes"]) && entry.votes == {}
+              && entry.reason is string && entry.reason.size() <= 300
+              && entry.reason.matches(".*\\S.*"))
+            || (uid != me && uid in before
+              && entry.diff(before[uid]).affectedKeys().hasOnly(["votes"])
+              && !(me in before[uid].votes) && entry.votes[me] is bool
+              && entry.votes.diff(before[uid].votes).affectedKeys().hasOnly([me])));
+      }
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["excuseRequests", "excuseUid"])
+        && validExcuseChange();
       // the host finishes the meetup, not before it has started
       allow update: if request.auth != null && request.auth.uid == resource.data.host
         && resource.data.liveEnabled == true
@@ -191,6 +219,7 @@ service cloud.firestore {
         let meetup = get(/databases/$(database)/documents/meetups/$(meetupId)).data;
         return request.auth != null
           && meetup.answers.get(request.auth.uid, "") == "join"
+          && request.time.toMillis() <= meetup.startTime + 3 * 60 * 60 * 1000
           && !("finishedAt" in meetup) && !("cancelledAt" in meetup);
       }
       // everyone who is going sees who is on the way, but only writes their own position

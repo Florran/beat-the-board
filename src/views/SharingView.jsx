@@ -1,17 +1,13 @@
 export function SharingView(props) {
-    function stopClickACB() {
-        props.onStop();
-    }
-
-    return (
-        <div className="card between">
-            <div className="col">
-                <span className="t2">Sharing your location</span>
-                <span className={props.failed ? "sub error" : "sub"}>
-                    {props.failed ? "GPS unavailable. Removing your last shared position. Check the meetup for sync errors." : "With this meetup until you stop, check in, or the host finishes"}
-                </span>
-            </div>
-            <button className="pill sm" onClick={stopClickACB}>Stop</button>
-        </div>
-    );
+  return (
+    <div className="card between">
+      <div className="col" role="status">
+        <span className="t2">{props.failed ? "Location unavailable" : props.locating ? "Finding your location…" : "Sharing your location"}</span>
+        {props.otherMeetup && <strong>Sharing with a different meetup</strong>}
+        <span className="sub">{props.title} · {props.mapOnly ? "Before the start, your location is shared only while this map is open" : "Until you stop, check in or the meetup ends"}</span>
+        {props.failed && <button className="pill sm" onClick={props.onRetry}>Try again</button>}
+      </div>
+      <button className="pill sm" onClick={props.onStop}>Stop</button>
+    </div>
+  );
 }

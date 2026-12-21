@@ -1,3 +1,4 @@
+import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
 import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
@@ -62,13 +63,14 @@ const Home = observer(
     const tripState = props.model.nextTripPromiseState;
     const arrived = next && hasArrived(next, me);
     const trip = arrived ? null : props.model.chosenTrip();
-    const { meetups, meetupsListener, reputation } = props.model.syncErrors;
+    const { meetups, meetupsListener, reputation, positions, sharingPreference } = props.model.syncErrors;
 
     return (
       <PageLayoutView aside={<HomeAside model={props.model} />}>
         <HomeHeaderView username={props.model.profile.username} />
+        <Sharing model={props.model} />
         <Reputation model={props.model} />
-        <ErrorsView errors={[meetups, meetupsListener, reputation]} />
+        <ErrorsView errors={[meetups, meetupsListener, reputation, positions, sharingPreference]} />
         {cancelled.length > 0 && (
           <CancelledMeetupsView
             meetups={cancelled}
@@ -78,8 +80,8 @@ const Home = observer(
           />
         )}
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
-        {next && (tripState.data || arrived || !tripState.promise || tripState.error
-          ? <NextMeetupView meetup={next} trip={trip} now={props.model.now} onMeetupSelect={meetupSelectACB} />
+        {next && (trip || arrived || !tripState.promise || tripState.error
+          ? <NextMeetupView meetup={next} trip={trip} hasRoute={!!next.coord && !arrived} now={props.model.now} onMeetupSelect={meetupSelectACB} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {upcoming.length > 0 && (
