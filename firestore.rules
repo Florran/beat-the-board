@@ -160,6 +160,20 @@ service cloud.firestore {
         && request.resource.data.cancelledAt is number
         && request.resource.data.cancelledAt > 0
         && request.resource.data.cancelledAt < now() + 2 * 60 * 1000;
+      // the host invites someone who said no again, before the start, by removing that one answer
+      function invitedAgain() {
+        let removed = resource.data.answers.keys().removeAll(request.resource.data.answers.keys());
+        let answers = request.resource.data.answers.diff(resource.data.answers);
+        return answers.addedKeys().size() == 0
+          && answers.changedKeys().size() == 0
+          && removed.size() == 1
+          && resource.data.answers[removed[0]] == "cant";
+      }
+      allow update: if request.auth != null && request.auth.uid == resource.data.host
+        && !isOver()
+        && isBefore(resource.data.startTime)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["answers"])
+        && invitedAgain();
       // joining with the code until the start, where you can only add yourself
       allow update: if request.auth != null
         && !(request.auth.uid in resource.data.members)

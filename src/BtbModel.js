@@ -487,6 +487,17 @@ export const model = {
     this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
   },
 
+  // The host invites someone who said no again, so the invite shows up for them again
+  inviteAgain(meetupId, uid) {
+    this.tick(); // the rules in Firestore use the exact time, now can be 30 seconds old
+    const meetup = this.findMeetup(meetupId);
+    if (!meetup || meetup.host !== this.profile.uid || meetup.answers[uid] !== "cant") return;
+    if (isOver(meetup, this.now) || meetup.startTime <= this.now) return;
+    const answers = { ...meetup.answers };
+    delete answers[uid]; // no answer means invited
+    this.updateMeetup(meetupId, { answers });
+  },
+
   reportLate(meetupId, uid) {
     const meetup = this.findMeetup(meetupId);
     const me = this.profile.uid;
