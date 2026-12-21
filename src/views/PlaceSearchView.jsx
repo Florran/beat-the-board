@@ -10,7 +10,7 @@ export function PlaceSearchView(props) {
 
   const { places, searching, error } = props.search;
   const hits = places || [];
-  const showList = open && (searching || !!error || !!places);
+  const showList = open && props.text.trim().length >= 2 && (searching || !!error || !!places);
   const markedIndex = hits.findIndex(isMarkedCB);
 
   function isMarkedCB(place) {
@@ -95,7 +95,7 @@ export function PlaceSearchView(props) {
         aria-invalid={props.invalid}
         aria-autocomplete="list"
         aria-expanded={showList}
-        aria-controls={listId}
+        aria-controls={showList ? listId : undefined}
         aria-activedescendant={showList && markedIndex >= 0 ? optionId(markedIndex) : undefined}
         placeholder={props.placeholder}
         value={props.text}
