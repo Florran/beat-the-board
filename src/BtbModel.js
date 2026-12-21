@@ -394,12 +394,13 @@ export const model = {
     const chosen = this.tripStartFor(this.plannedMeetupId);
     if (chosen) return { id: chosen.id };
     if (this.useMyLocation && this.myLocation) return { coord: this.myLocation };
-    if (this.homeStop) return { id: this.homeStop.id };
+    if (this.homeStop) return { id: this.homeStop.id, stop: this.homeStop };
     return null;
   },
 
   // The name of where trips start when nothing else is chosen for the meetup, null without a start
   usualStartName() {
+    if (this.plannedStart?.stop && this.tripDeparted()) return this.plannedStart.stop.name;
     if (this.useMyLocation && this.myLocation) return "My location";
     return this.homeStop ? this.homeStop.name : null;
   },
@@ -420,6 +421,7 @@ export const model = {
   startCoord(meetupId = this.plannedMeetupId) {
     const chosen = this.tripStartFor(meetupId);
     if (chosen) return chosen.coord || null;
+    if (meetupId === this.plannedMeetupId && this.plannedStart?.stop && this.tripDeparted()) return this.plannedStart.stop.coord || null;
     if (this.useMyLocation && this.myLocation) return this.myLocation;
     return this.homeStop && this.homeStop.coord;
   },
