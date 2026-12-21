@@ -2,86 +2,62 @@
 
 **Live app:** https://beat-the-board.web.app
 
-We've all been there: you're at the café on time, and your friends show up fifteen minutes later saying "the bus was late". Beat the Board turns being on time into a small game between friends.
+We've all been there. You're at the café on time, and your friends show up fifteen minutes later saying "the bus was late". Beat the Board turns being on time into a small game between friends.
 
-You plan a meetup, the app checks SL and tells you when you need to leave, and after the meetup everyone gets reputation ("rep"). Show up on time and you get +1. If a friend reports you as late, you lose one. And if you really were late because SL was delayed, the app knows that and you're excused.
-
-It's made for students and young people in Stockholm who take SL and meet up with friends in the city.
+Plan a meetup in Stockholm, see when you need to leave with SL and check in when you get there. If the meetup counts for reputation ("rep"), you get +1 for being on time and -1 for being late. If the host allows it and an SL delay explains why you're late, you get 0.
 
 This is our group project in DH2642 Interaction Programming and the Dynamic Web at KTH.
 
 ## Getting started
 
-```
+With Node.js and npm installed, run
+
+```sh
 npm install
 npm run dev
 ```
 
-You can also run the tests with `npm test` and check the code with `npm run lint`.
+Open the local URL and sign in with Google. The local app uses the same Firebase project as the live app.
+
+Run `npm run lint` to check the code and `npm test -- --run` to run the tests once.
 
 ## What works right now
 
-- The home page shows your next meetup with the SL trip (when to leave, when you'll arrive and which lines to take, in SL's line colors), invites you haven't answered yet, your upcoming meetups and your past meetups with the rep you got from each.
-- SL's Journey Planner gives us the trips, including real delays. While we wait for it, the app shows a loading animation.
-- You can create a new meetup from the + page, with a title, place and date.
-- Rep is calculated from your meetups. The rules are covered by unit tests.
-- On a past meetup you can see who was there and report anyone who was late.
-- The You page has your profile, your friend code, a ranking of your friends, and incoming and sent friend requests. You can add friends by username or code.
-- Each friend has a profile page where you can remove or block them. Blocked users can be unblocked from the You page.
-- The layout is mobile first. On desktop the tab bar becomes a sidebar.
+- Home shows your next trip, invites, upcoming meetups and past results.
+- On the You page you can set your home stop, add friends by username or code and see how you rank among your friends.
+- Pick a meeting spot on the map, set a time and invite friends. You can set a grace period or turn off rep for a casual meetup. Friends can also join with a code.
+- Compare SL routes, see delays and follow step-by-step directions.
+- During the meetup you can see who's coming, send messages, share your location if you want to and check in when you arrive.
+- Afterwards you can see who arrived first and how everyone's rep changed.
 
-We started with a clickable prototype and tested it with someone from our target group. What we learned became issues, for example replacing the emojis with real icons (#2) and making the home page less cluttered (#3).
+We use Leaflet through React Leaflet to pick meeting spots and show routes and shared locations. The icons come from Lucide React.
 
 ## What's next
 
-Firebase is in place: you log in and your data is saved, so every user has their own meetups and nothing disappears when you reload.
-
-After that we want to add:
-
-- a route page with a map and step-by-step directions
-- the meetup page before and during a meetup, with who's coming and when they'll arrive
-- choosing your own home stop and the meetup's stop, instead of the hardcoded ones
-- a desktop layout with side panels, like our desktop mockups
-- a second user test, and fixing what comes up in it
+We want to test the app with more people from our target group and fix what they find confusing.
 
 ## How the code is organized
 
-We use Model-View-Presenter with MobX. All the state lives in the model, the views only draw what they get as props, and the presenters connect the two.
+We use Model-View-Presenter with React and MobX. Presenters read from the model and pass data and callbacks to the views.
 
-```
+```text
 src/
-├── index.jsx               starts the app
-├── BtbModel.js             the model: all the app's state and the methods that change it
-├── mobxReactiveModel.js    makes the model reactive and connects it to Firebase and SL
-├── slService.js            talks to SL's Journey Planner
-├── resolvePromise.js       keeps track of a promise and its result (from the labs)
-├── reputation.js           calculates rep from meetups
-├── reputation.test.js      tests for the rep rules
-├── utilities.js            small helpers, like finding the next meetup, formatting times or line colors
-├── style.css               all the styling, mobile first with a desktop section at the end
-├── presenters/
-│   ├── ReactRoot.jsx              the app shell and the pages (/, /meetup, /new, /you, /friend)
-│   ├── NavPresenter.jsx           the tab bar (sidebar on desktop)
-│   ├── HomePresenter.jsx          the home page
-│   ├── MeetupPresenter.jsx        results for one meetup
-│   ├── NewMeetupPresenter.jsx     the new meetup form
-│   ├── YouPresenter.jsx           profile, friends and friend requests
-│   └── FriendProfilePresenter.jsx one friend's profile
-└── views/
-    ├── NavView.jsx              tab bar / sidebar
-    ├── HomeHeaderView.jsx       logo, streak and rep at the top
-    ├── NextMeetupView.jsx       the next meetup and its trip
-    ├── InvitesView.jsx          invites with Join / Maybe / Can't
-    ├── UpcomingMeetupsView.jsx  upcoming meetups, expandable after 3
-    ├── PastMeetupsView.jsx      past meetups and their rep
-    ├── MeetupResultsView.jsx    who was at a meetup, with "Late" buttons
-    ├── NewMeetupView.jsx        form for creating a meetup
-    ├── FriendCodeView.jsx       your own friend code
-    ├── AddFriendView.jsx        add a friend by username or code
-    ├── FriendRequestsView.jsx   incoming friend requests
-    ├── SentRequestsView.jsx     requests you've sent
-    ├── FriendRankingView.jsx    friends sorted by rep
-    ├── FriendProfileView.jsx    a friend's profile, with remove and block
-    ├── BlockedUsersView.jsx     blocked users, with unblock
-    └── SuspenseView.jsx         shown while we wait for data
+  index.jsx              starts the app
+  BtbModel.js            shared state and actions
+  mobxReactiveModel.js   makes the model reactive and connects it to Firebase and SL
+  LiveMeetupModel.js     meetup phases and check-ins
+  LiveArrivalsModel.js   arrival estimates
+  MeetupFeedModel.js     meetup messages
+  ReputationModel.js     results and rep
+  firebaseConfig.js      Firebase configuration
+  *Persistence.js        read, check and save Firestore data
+  slService.js           SL stop searches and trips
+  locationService.js     browser location
+  resolvePromise.js      loading, data and errors
+  utilities.js           shared helpers
+  presenters/            page logic and routing in ReactRoot.jsx
+  views/                 React components for each part of the screen
+  style.css              mobile and desktop layouts
 ```
+
+Tests live next to the files they cover.
