@@ -74,10 +74,11 @@ scheduleLocationSharing(reactiveModel, reaction);
 
 connectLocationWatch(reactiveModel, reaction);
 
-// Plan the trip again when I have moved more than 100 m from where it was planned, or stop using my location.
+// Plan the trip again when I have moved more than 100 m from where it was planned,
+// stop using my location or choose another start for the meetup.
 // Never during the trip they are for, but when it ends the options have to start from where I start now
 function tripStartACB() {
-  return [reactiveModel.startedTripMeetupId, reactiveModel.useMyLocation, reactiveModel.myLocation];
+  return [reactiveModel.startedTripMeetupId, reactiveModel.useMyLocation, reactiveModel.myLocation, reactiveModel.tripStarts];
 }
 function replanFromStartACB() {
   if (reactiveModel.isOnTripTo(reactiveModel.plannedMeetupId) || !reactiveModel.hasNewTripStart()) return;
@@ -133,6 +134,20 @@ function startTextChangedACB() {
   startSearchTimer = setTimeout(searchStartsACB, 400);
 }
 reaction(startSearchTextACB, startTextChangedACB);
+
+// Same as above for changing the start on the route page
+let routeStartTimer = null;
+function routeStartTextACB() {
+  return reactiveModel.routeStartText;
+}
+function searchRouteStartsACB() {
+  reactiveModel.searchRouteStarts();
+}
+function routeStartTextChangedACB() {
+  clearTimeout(routeStartTimer);
+  routeStartTimer = setTimeout(searchRouteStartsACB, 400);
+}
+reaction(routeStartTextACB, routeStartTextChangedACB);
 
 // Same as above for the home stop search on the You page
 let homeStopTimer = null;

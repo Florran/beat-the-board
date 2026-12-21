@@ -102,6 +102,9 @@ export const model = {
   placeSearchPromiseState: {},
   startSearchText: "", // the same for the starting location
   startSearchPromiseState: {},
+  routeStartMeetupId: null, // the meetup I am changing the start for on the route page, null when not changing it
+  routeStartText: "",
+  routeStartPromiseState: {},
   meetupFeed: [], // the chat of the open meetup, from Firestore
   meetupFeedLoaded: false,
   feedText: "",
@@ -191,6 +194,7 @@ export const model = {
     this.placeSearchText = "";
     this.startSearchText = "";
     this.tripStarts = {};
+    this.editRouteStart(null);
     this.upcomingExpanded = false;
     this.pastExpanded = false;
     this.homeStopSearchText = "";
@@ -220,7 +224,10 @@ export const model = {
   },
 
   setCurrentPath(path) {
-    if (path !== this.currentPath) this.pausedMapId = null;
+    if (path !== this.currentPath) {
+      this.pausedMapId = null;
+      this.editRouteStart(null);
+    }
     this.currentPath = path;
     this.copyAttempt = null;
   },
@@ -282,6 +289,37 @@ export const model = {
   searchStarts() {
     const text = this.startSearchText.trim();
     resolvePromise(text.length < 2 ? null : searchPlaces(text), this.startSearchPromiseState);
+  },
+
+  // Opens the search for another start of the route to a meetup, null closes it
+  editRouteStart(meetupId) {
+    this.routeStartMeetupId = meetupId;
+    this.routeStartText = "";
+    resolvePromise(null, this.routeStartPromiseState);
+  },
+
+  setRouteStartText(text) {
+    this.routeStartText = text;
+  },
+
+  searchRouteStarts() {
+    const text = this.routeStartText.trim();
+    resolvePromise(text.length < 2 ? null : searchPlaces(text), this.routeStartPromiseState);
+  },
+
+  chooseRouteStart(place) {
+    if (!this.routeStartMeetupId) return;
+    if (this.nextTripPromiseState.error) this.plannedStart = null; // so choosing the same start tries again
+    this.tripStarts = { ...this.neededTripStarts(), [this.routeStartMeetupId]: savedPlace(place) };
+    this.editRouteStart(null);
+  },
+
+  // Goes back to starting where I usually do
+  resetRouteStart() {
+    const starts = { ...this.tripStarts };
+    delete starts[this.routeStartMeetupId];
+    this.tripStarts = starts;
+    this.editRouteStart(null);
   },
 
   // used when reading from Firestore
@@ -352,6 +390,12 @@ export const model = {
     if (this.useMyLocation && this.myLocation) return { coord: this.myLocation };
     if (this.homeStop) return { id: this.homeStop.id };
     return null;
+  },
+
+  // The name of where trips start when nothing else is chosen for the meetup, null without a start
+  usualStartName() {
+    if (this.useMyLocation && this.myLocation) return "My location";
+    return this.homeStop ? this.homeStop.name : null;
   },
 
   // True when the trips must be planned again, moving less than 100 m doesn't count
@@ -720,6 +764,7 @@ export const model = {
     // A deliberate restart overrides Stop for this meetup only.
     this.stoppedLocationIds = this.stoppedLocationIds.filter(id => id !== meetupId);
     this.startedTripMeetupId = meetupId;
+    this.editRouteStart(null);
     this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), startCoord: this.startCoord(), arriveBy: meetup.startTime };
     resolvePromise(null, this.liveTripPromiseState);
     this.liveEtaError = null;

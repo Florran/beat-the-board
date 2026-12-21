@@ -9,6 +9,7 @@ import { RouteOptionsView } from "../views/RouteOptionsView";
 import { RouteTimelineView } from "../views/RouteTimelineView";
 import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
+import { RouteStart } from "./RouteStartPresenter";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { NoTripView } from "../views/NoTripView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
@@ -52,6 +53,7 @@ const Route = observer(
     const start = props.model.startCoord() || tripStartPoint(trip);
     const people = props.model.sharingMeetupId() === meetup.id && props.model.myLocation
       ? [{ uid: me, username: "You", coord: props.model.myLocation }] : [];
+    const needsStart = !!meetup.coord && !arrived && !props.model.tripStart();
     const bounds = mapBounds(meetup, trip, start, people);
     // after the start the Sharing card and the meetup page follow the live ETA instead
     const disruption = trip && !started ? tripDisruption(trip, meetup, me) : null;
@@ -62,6 +64,7 @@ const Route = observer(
       <PageLayoutView>
         {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
+        {meetup.coord && !started && !arrived && <RouteStart model={props.model} meetupId={meetup.id} />}
         {trip && !started && <RouteDisruptionView disruption={disruption} />}
         {trip && !started && (
           <RouteOptionsView
@@ -83,8 +86,8 @@ const Route = observer(
         {errors}
         {!props.besideMeetup && <Sharing model={props.model} meetupId={meetup.id} />}
         {trip && <RouteTimelineView trip={trip} meetup={meetup} started={started} hasEta={started && !!props.model.myEta() && !etaError} canStart={canStart} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} onStartTrip={startTripACB} />}
-        {!trip && (trips || arrived
-          ? <NoTripView place={meetup.place} arrived={arrived} />
+        {!trip && (trips || arrived || needsStart
+          ? <NoTripView place={meetup.place} arrived={arrived} needsStart={needsStart} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
       </PageLayoutView>
     );

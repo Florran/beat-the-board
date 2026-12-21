@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { meetupDraftProblems, isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays } from "../utilities";
+import { meetupDraftProblems, isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays, placeSearch } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -60,10 +60,10 @@ const NewMeetup = observer(
       <NewMeetupView
         title={draft.title}
         place={draft.place}
-        places={props.model.placeSearchPromiseState.data}
+        placeSearch={placeSearch(props.model.placeSearchPromiseState)}
         coord={draft.coord}
         start={draft.startText}
-        starts={props.model.startSearchPromiseState.data}
+        startSearch={placeSearch(props.model.startSearchPromiseState)}
         startChosen={!!draft.start}
         date={draft.date}
         today={toDateInput(now)}

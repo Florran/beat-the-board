@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { MapPin } from "lucide-react";
 import { DatePickerView } from "./DatePickerView";
 import { TimePickerView } from "./TimePickerView";
 import { PlaceMapView } from "./PlaceMapView";
+import { PlaceSearchView } from "./PlaceSearchView";
 import { PageLayoutView } from "./PageLayoutView";
 import { MissingDetailsView } from "./MissingDetailsView";
 
@@ -12,12 +12,6 @@ export function NewMeetupView(props) {
 
   function titleInputACB(event) {
     props.onTitleChange(event.target.value);
-  }
-  function placeInputACB(event) {
-    props.onPlaceChange(event.target.value);
-  }
-  function startInputACB(event) {
-    props.onStartChange(event.target.value);
   }
   function coordSelectACB(coord) {
     props.onCoordSelect(coord);
@@ -43,29 +37,6 @@ export function NewMeetupView(props) {
   }
   function cancelClickACB() {
     props.onCancel();
-  }
-
-  // The hits of a search, onSelect gets the one that is clicked
-  function searchHits(places, onSelect) {
-    function placeRowCB(place) {
-      function placeClickACB() {
-        onSelect(place);
-      }
-
-      return (
-        <button key={place.id} className="placeRow" onClick={placeClickACB}>
-          <MapPin size={16} />
-          <span className="col">
-            <span className="t2">{place.name}</span>
-            <span className="sub">{place.detail}</span>
-          </span>
-        </button>
-      );
-    }
-
-    if (!places) return null;
-    if (places.length === 0) return <div className="sub">No places found</div>;
-    return <div className="card col">{places.map(placeRowCB)}</div>;
   }
 
   function friendRowCB(friend) {
@@ -102,10 +73,8 @@ export function NewMeetupView(props) {
       <input className="input" placeholder="Fika" aria-label="What" aria-invalid={!!props.problems.title} value={props.title} onChange={titleInputACB} />
 
       <div className="label">Where & when</div>
-      <input className="input" placeholder="Search for a stop or an address" aria-label="Location" aria-invalid={!!props.problems.place} value={props.place} onChange={placeInputACB} />
-      {searchHits(props.places, props.onPlaceSelect)}
-      <input className="input" aria-label="Starting location" aria-describedby="startHint" placeholder="Starting location (optional)" value={props.start} onChange={startInputACB} />
-      {searchHits(props.starts, props.onStartSelect)}
+      <PlaceSearchView label="Location" placeholder="Search for a stop or an address" invalid={!!props.problems.place} text={props.place} search={props.placeSearch} onTextChange={props.onPlaceChange} onSelect={props.onPlaceSelect} />
+      <PlaceSearchView label="Starting location" describedBy="startHint" placeholder="Starting location (optional)" text={props.start} search={props.startSearch} onTextChange={props.onStartChange} onSelect={props.onStartSelect} />
       <div id="startHint" className="sub">{startHint}</div>
       <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
       <div className="sub">

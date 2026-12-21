@@ -445,6 +445,47 @@ button {
 
 .placeRow .col {
   gap: 2px;
+  min-width: 0;
+}
+
+/* A place field with its drop-down, which lies on top of the page and the map */
+.placeSearch {
+  position: relative;
+}
+
+.placeSearch .input {
+  width: 100%;
+}
+
+.placeList {
+  position: absolute;
+  z-index: 1100;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.placeList > .sub {
+  padding: 8px;
+}
+
+.placeList .placeRow {
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.placeList .placeRow:hover,
+.placeList .placeRow[aria-selected="true"] {
+  background: var(--bg);
 }
 
 /* Big dark action button, like "Create & send invites" */

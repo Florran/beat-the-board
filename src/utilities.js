@@ -326,6 +326,11 @@ export function mapBounds(meetup, trip, start, people = []) {
   return start ? [meetup.coord, start, ...peopleCoords] : [meetup.coord, ...peopleCoords];
 }
 
+// What a place search shows, from the promise state of the search
+export function placeSearch(state) {
+  return { places: state.data, searching: !!state.promise && !state.data && !state.error, error: state.error };
+}
+
 // A position rounded to about 100 m, so small GPS movements don't count as a new place
 export function roundedLocation(location) {
   return location[0].toFixed(3) + "," + location[1].toFixed(3);

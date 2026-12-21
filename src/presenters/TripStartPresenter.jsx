@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { myLocationText, myPlaceText } from "../utilities";
+import { myLocationText, myPlaceText, placeSearch } from "../utilities";
 import { HomeStopView } from "../views/HomeStopView";
 import { ErrorsView } from "../views/ErrorsView";
 import { AutoShareView } from "../views/AutoShareView";
@@ -35,7 +35,7 @@ const TripStart = observer(
                 <HomeStopView
                     stop={homeStop}
                     text={props.model.homeStopSearchText}
-                    stops={props.model.homeStopSearchPromiseState.data}
+                    search={placeSearch(props.model.homeStopSearchPromiseState)}
                     onTextChange={homeStopTextACB}
                     onPick={pickHomeStopACB}
                 />
