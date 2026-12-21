@@ -2,7 +2,7 @@ import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
-import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
+import { nextMeetup, mapBounds, tripStartPoint, sharedPositions, declinedPeople } from "../utilities";
 import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
@@ -14,6 +14,7 @@ import { MeetupResultView } from "../views/MeetupResultView";
 import { MeetupRulesView } from "../views/MeetupRulesView";
 import { MeetupLiveView } from "../views/MeetupLiveView";
 import { MeetupGoingView } from "../views/MeetupGoingView";
+import { MeetupDeclinedView } from "../views/MeetupDeclinedView";
 import { MeetupResultsView } from "../views/MeetupResultsView";
 import { Route } from "./RoutePresenter";
 import { MeetupFeed } from "./MeetupFeedPresenter";
@@ -60,6 +61,9 @@ const Meetup = observer(
     function leaveACB() {
       props.model.leaveMeetup(meetup.id);
     }
+    function inviteAgainACB(uid) {
+      props.model.inviteAgain(meetup.id, uid);
+    }
 
     const me = props.model.profile.uid;
     function isMeCB(person) {
@@ -67,6 +71,7 @@ const Meetup = observer(
     }
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
+    const declined = phase === "planned" && meetup.host === me ? declinedPeople(meetup) : []; // only the host can invite again
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
     const over = phase === "finished" || phase === "cancelled";
@@ -143,6 +148,7 @@ const Meetup = observer(
         ) : (
           <MeetupGoingView meetup={meetup} me={me} />
         ))}
+        {declined.length > 0 && <MeetupDeclinedView people={declined} onInviteAgain={inviteAgainACB} />}
         {phase === "planned" && meetup.answers[me] !== "join" && <NotGoingView onJoin={joinACB} />}
         {(canCancel(meetup, me, now) || canLeave(meetup, me, now)) && (
           <ExitMeetupView
