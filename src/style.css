@@ -350,6 +350,85 @@ button {
   flex: 1;
 }
 
+.meetupDateTime { flex-wrap: wrap; }
+.meetupDateTime > .meetupDate { flex: 1 0 165px; cursor: pointer; }
+.meetupDateTime > .meetupTime {
+  flex: 1 0 110px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.meetupTime:hover, .meetupDate:hover { border-color: var(--muted); }
+
+.timePicker, .datePicker {
+  margin: auto;
+  width: min(320px, 92vw);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+  background: var(--card);
+  color: var(--ink);
+}
+.timePicker::backdrop, .datePicker::backdrop { background: rgb(15 23 42 / 45%); }
+.timePicker form, .datePicker form { display: grid; gap: 16px; }
+.timePicker .row { justify-content: center; }
+.timePicker .btn, .datePicker .btn { flex: 1; }
+.timePicker .timePart {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.timePart button {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.timePart button:is(:hover, :active) { background: var(--bg); }
+.timePart input {
+  width: 92px;
+  height: 68px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.timePicker .separator { font-size: 28px; }
+
+.datePicker { width: min(360px, 94vw); padding: 16px; }
+.datePicker .monthNav button, .calendarGrid label {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.monthNav button { width: 42px; }
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.calendarGrid .sub { padding-bottom: 8px; }
+.calendarGrid label { position: relative; }
+.calendarGrid input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: inherit; }
+.calendarGrid label:hover, .monthNav button:enabled:hover { background: var(--bg); }
+.calendarGrid label:has(:disabled), .monthNav button:disabled { opacity: .35; cursor: default; }
+.calendarGrid label:has([aria-current="date"]) { box-shadow: inset 0 0 0 1px var(--muted); }
+.calendarGrid label:has(:checked) { background: var(--ink); color: var(--card); font-weight: 700; }
+.calendarGrid label:focus-within { outline: 2px solid var(--muted); outline-offset: -2px; }
+
 .placeRow {
   display: flex;
   align-items: center;

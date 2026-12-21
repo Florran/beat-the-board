@@ -14,6 +14,7 @@ export function MeetupLiveView(props) {
       <div className="between arrivalRow" key={person.uid}>
         <AttendeeView name={person.name} isMe={person.isMe} isHost={person.isHost}>
           {person.time && <div className="sub">{person.time}</div>}
+          {person.gps && <div className="sub">{person.gps}</div>}
           {person.detail && <div className="sub">{person.detail}</div>}
         </AttendeeView>
         <span className={"pill sm statusPill " + person.tone}>
@@ -28,7 +29,7 @@ export function MeetupLiveView(props) {
     <section className="col" aria-labelledby="whosComingTitle">
       <h2 className="label" id="whosComingTitle">Who's coming · {props.summary.text}</h2>
       <div className="card col">
-        <p className="sub">{props.summary.caption} · ETAs refresh while the person sharing has the app open.</p>
+        <p className="sub">{props.summary.caption} · Start a trip to share an SL arrival time alongside your location.</p>
         {props.people.map(personRowCB)}
         {props.canCheckIn && <button className="btn" onClick={checkInClickACB}>I'm here</button>}
         {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the start.</p>}

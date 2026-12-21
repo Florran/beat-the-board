@@ -1,4 +1,6 @@
 import { MapPin } from "lucide-react";
+import { DatePickerView } from "./DatePickerView";
+import { TimePickerView } from "./TimePickerView";
 import { PlaceMapView } from "./PlaceMapView";
 import { PageLayoutView } from "./PageLayoutView";
 
@@ -18,12 +20,6 @@ export function NewMeetupView(props) {
   }
   function tomorrowClickACB() {
     props.onDateChange(props.tomorrow);
-  }
-  function dateInputACB(event) {
-    props.onDateChange(event.target.value);
-  }
-  function timeInputACB(event) {
-    props.onTimeChange(event.target.value);
   }
   function graceInputACB(event) {
     props.onGraceChange(event.target.value);
@@ -100,9 +96,9 @@ export function NewMeetupView(props) {
         <button className={props.date === props.today ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>
         <button className={props.date === props.tomorrow ? "pill on" : "pill"} onClick={tomorrowClickACB}>Tomorrow</button>
       </div>
-      <div className="row">
-        <input className="input" type="date" min={props.today} value={props.date} onChange={dateInputACB} />
-        <input className="input" type="time" value={props.time} onChange={timeInputACB} />
+      <div className="row meetupDateTime">
+        <DatePickerView date={props.date} today={props.today} onDateChange={props.onDateChange} />
+        <TimePickerView time={props.time} onTimeChange={props.onTimeChange} />
       </div>
       {props.needsLaterStart && <div className="sub">Choose a start time later than now</div>}
     </div>

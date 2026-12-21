@@ -22,9 +22,9 @@ export function RouteTimelineView(props) {
           </div>
         </div>
       </div>
-      {props.canStart && <button className="btn" onClick={startClickACB}>Start trip · share my ETA</button>}
+      {props.canStart && <button className="btn" onClick={startClickACB}>Start trip · share ETA and location</button>}
       {props.tooEarly && <p className="sub">You can start the trip from 2 hours before the meetup.</p>}
-      {props.started && <p role="status">Your ETA is being shared. Open the meetup to check in.</p>}
+      {props.started && <p role="status">{props.hasEta ? "Your ETA is being shared." : "No current ETA."} Open the meetup to check in.</p>}
     </>
   );
 

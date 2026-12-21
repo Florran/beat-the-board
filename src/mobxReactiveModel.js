@@ -2,10 +2,11 @@ import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup, roundedLocation, distanceInMeters } from "./utilities";
-import { watchMyLocation } from "./locationService";
+import { connectLocationWatch, scheduleLocationSharing } from "./locationService";
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
+import { connectSharingPreference } from "./SharingPreferencePersistence";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
 import { connectMeetupFeedToPersistence } from "./MeetupFeedPersistence";
 
@@ -34,6 +35,7 @@ connectToPersistence(reactiveModel, reaction);
 connectFriendsToPersistence(reactiveModel, reaction);
 connectMeetupsToPersistence(reactiveModel, reaction);
 connectReputationToPersistence(reactiveModel, reaction);
+connectSharingPreference(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
 connectMeetupFeedToPersistence(reactiveModel, reaction);
 
@@ -58,25 +60,9 @@ function planTripACB() {
 }
 reaction(tripInputsACB, planTripACB);
 
-// While "Start from my location" is on, or I share where I am on the way to a meetup, follow the GPS.
-// "Try again" starts it again after an error
-let stopMyLocation = null;
-function myLocationWatchACB() {
-  const needed = reactiveModel.useMyLocation || reactiveModel.sharingMeetupId();
-  return needed ? "on " + reactiveModel.myLocationAttempt : "";
-}
-function gotMyLocationACB(location) {
-  reactiveModel.setMyLocation(location);
-}
-function myLocationErrorACB(error) {
-  reactiveModel.setMyLocationError(error);
-}
-function myLocationWatchChangedACB(on) {
-  if (stopMyLocation) stopMyLocation();
-  stopMyLocation = on ? watchMyLocation(gotMyLocationACB, myLocationErrorACB) : null;
-  if (!on) reactiveModel.setMyLocation(null); // so an old position is never shared or used later
-}
-reaction(myLocationWatchACB, myLocationWatchChangedACB);
+scheduleLocationSharing(reactiveModel, reaction);
+
+connectLocationWatch(reactiveModel, reaction);
 
 // Plan the trip again when I have moved more than 100 m from where it was planned, or stop using my location.
 // Never when a trip starts, during it or when it ends, so the trip I am on stays the same

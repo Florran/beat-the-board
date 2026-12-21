@@ -1,6 +1,8 @@
 import { observer } from "mobx-react-lite";
 import { myLocationText, myPlaceText } from "../utilities";
 import { HomeStopView } from "../views/HomeStopView";
+import { ErrorsView } from "../views/ErrorsView";
+import { AutoShareView } from "../views/AutoShareView";
 import { MyLocationView } from "../views/MyLocationView";
 
 // Where my trips start: the home stop or my GPS position
@@ -16,6 +18,10 @@ const TripStart = observer(
 
         function useMyLocationACB(use) {
             props.model.setUseMyLocation(use);
+        }
+
+        function autoShareACB(enabled) {
+            props.model.setAutoShareLocation(enabled);
         }
 
         function retryMyLocationACB() {
@@ -41,6 +47,8 @@ const TripStart = observer(
                     onRetry={retryMyLocationACB}
                     onToggle={useMyLocationACB}
                 />
+                <ErrorsView errors={[props.model.syncErrors.sharingPreference, props.model.syncErrors.positions]} />
+                <AutoShareView enabled={props.model.autoShareLocation} onToggle={autoShareACB} />
             </>
         );
     }

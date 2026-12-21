@@ -54,7 +54,7 @@ export function pastMeetups(meetups, now, me) {
 }
 
 export function formatDay(ms) {
-  return new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return toDateInput(ms);
 }
 
 export function formatDayTime(ms) {
@@ -62,7 +62,7 @@ export function formatDayTime(ms) {
 }
 
 export function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("sv-SE", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
 }
 
 export function formatRepChange(change) {

@@ -89,6 +89,6 @@ describe("feed items", function itemsCB() {
     test("posts from another day show the day", function dayCB() {
         const items = feedItems(posts, meetup, "me", START);
         expect(items[1].time).toBe("17:59");
-        expect(items[2].time).toMatch(/Sat/);
+        expect(items[2].time).toBe("2026-12-19 18:00");
     });
 });

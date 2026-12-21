@@ -1,3 +1,5 @@
+import { ErrorsView } from "../views/ErrorsView";
+import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { nextMeetup, mapBounds, tripStartPoint, sharedPositions } from "../utilities";
@@ -59,7 +61,6 @@ const Meetup = observer(
     }
     const now = props.model.now;
     const phase = meetupPhase(meetup, now);
-    const arrivals = arrivalRows(meetup, me, now);
     const { meetups, meetupsListener, positions, positionsListener } = props.model.syncErrors;
 
     const over = phase === "finished" || phase === "cancelled";
@@ -72,6 +73,7 @@ const Meetup = observer(
     const trip = isNext && !hasArrived(meetup, me) ? props.model.chosenTrip() : null;
     const start = over ? null : props.model.startCoord() || tripStartPoint(trip);
     const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
+    const arrivals = arrivalRows(meetup, me, now, live);
     const aside = isNext ? <Route model={props.model} besideMeetup /> : feed;
 
     return (
@@ -88,6 +90,8 @@ const Meetup = observer(
           {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
           {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
         </MeetupHeaderView>
+        <ErrorsView errors={[props.model.syncErrors.sharingPreference]} />
+        <Sharing model={props.model} meetupId={meetup.id} />
         {phase === "cancelled" && (
           <MeetupCancelledView
             meetup={meetup}

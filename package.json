@@ -12,6 +12,7 @@
         "@vitejs/plugin-react": "latest",
         "eslint": "^10.16.0",
         "globals": "^17.15.0",
+        "jsdom": "^26.1.0",
         "vite": "latest",
         "vitest": "^5.1.2"
     },

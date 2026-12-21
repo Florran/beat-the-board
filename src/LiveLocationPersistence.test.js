@@ -1,3 +1,5 @@
+import { observable, reaction, runInAction } from "mobx";
+import { model as btbModel } from "./BtbModel";
 import { test, expect, vi } from "vitest";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
 
@@ -137,4 +139,200 @@ test("a refused listener tries again and shows an error from the second time", a
   vi.advanceTimersByTime(60000);
   expect(mocks.onSnapshot).toHaveBeenCalledTimes(2);
   vi.useRealTimers();
+});
+
+test("auto-share writes GPS without an SL trip at the start and removes it on Stop", async () => {
+  vi.clearAllMocks();
+  const state = observable({
+    ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, ready: true,
+    now: 99, historyReady: true, myLocation: [59, 18],
+    meetups: [{ id: "m", startTime: 100, liveEnabled: true, answers: { me: "join" } }],
+  });
+  connectLiveLocationToPersistence(state, reaction);
+  state.setAutoShareLocation(true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(mocks.setDoc).not.toHaveBeenCalled();
+  runInAction(() => { state.now = 100; });
+  await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledWith(
+    "meetups/m/live/me", expect.objectContaining({ coord: [59, 18], eta: null })
+  ));
+  state.stopSharing();
+  await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/m/live/me"));
+});
+
+test("Stop before GPS returns deletes the previous session's position and retries on failure", async () => {
+  vi.clearAllMocks();
+  const state = observable({
+    ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, ready: true,
+    now: 100, historyReady: true, myLocation: null,
+    meetups: [{ id: "m", startTime: 100, liveEnabled: true, answers: { me: "join" } }],
+  });
+  connectLiveLocationToPersistence(state, reaction);
+  state.setAutoShareLocation(true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  mocks.deleteDoc.mockRejectedValueOnce(new Error("offline"));
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  state.stopSharing();
+  await vi.waitFor(() => expect(state.syncErrors.positions).toContain("Retrying"));
+  expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/m/live/me");
+  runInAction(() => { state.now++; });
+  await vi.waitFor(() => expect(state.syncErrors.positions).toBeNull());
+  expect(mocks.deleteDoc).toHaveBeenCalledTimes(2);
+  expect(mocks.setDoc).not.toHaveBeenCalled();
+});
+
+test("a failed removal is retried after reload for the same account only", async () => {
+  vi.clearAllMocks();
+  const values = new Map();
+  vi.stubGlobal("window", { localStorage: {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  } });
+  function login(uid) {
+    const state = observable({
+      ...btbModel, user: { uid }, profile: { uid }, now: 100, historyReady: true,
+      meetups: [{ id: "m", startTime: 100, liveEnabled: true, answers: { me: "join" } }],
+    });
+    connectLiveLocationToPersistence(state, reaction);
+    state.setReady(true);
+    return state;
+  }
+  try {
+    const state = login("me");
+    state.setAutoShareLocation(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    mocks.deleteDoc.mockRejectedValueOnce(new Error("offline"));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    state.stopSharing();
+    await vi.waitFor(() => expect(state.syncErrors.positions).toContain("Retrying"));
+    login("other");
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mocks.deleteDoc).toHaveBeenCalledOnce();
+    login("me");
+    await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledTimes(2));
+    expect(mocks.deleteDoc).toHaveBeenLastCalledWith("meetups/m/live/me");
+    expect(values.size).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("switching maps while offline keeps both removals across reload", async () => {
+  vi.clearAllMocks();
+  const values = new Map();
+  vi.stubGlobal("window", { localStorage: {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  } });
+  try {
+    const state = observable({
+      ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, now: 100, ready: true,
+      historyReady: true, autoShareLocation: true, currentPath: "/meetup", myLocation: [59, 18],
+      meetups: ["a", "b"].map(id => ({
+        id, coord: [59, 18], startTime: 500, liveEnabled: true, answers: { me: "join" },
+      })),
+    });
+    connectLiveLocationToPersistence(state, reaction);
+    state.setCurrentMeetupId("a");
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledWith(
+      "meetups/a/live/me", expect.objectContaining({ coord: [59, 18], eta: null })
+    ));
+    mocks.deleteDoc.mockReturnValueOnce(new Promise(() => {}));
+    state.setCurrentMeetupId("b");
+    await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledOnce());
+    state.stopSharing();
+    expect(state.syncErrors.positions).toContain("Removing");
+    const reloaded = observable({ ...btbModel, user: { uid: "me" }, profile: { uid: "me" } });
+    connectLiveLocationToPersistence(reloaded, reaction);
+    reloaded.setReady(true);
+    await vi.waitFor(() => expect(values.size).toBe(0));
+    expect(mocks.deleteDoc.mock.calls.slice(1)).toEqual([["meetups/a/live/me"], ["meetups/b/live/me"]]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("late logout cleanup cannot remove the next account's marker", async () => {
+  const { model, sync, changeUser } = await setup();
+  let resolveWrite;
+  mocks.setDoc.mockReturnValueOnce(new Promise(resolve => { resolveWrite = resolve; }));
+  model.myLocation = [60, 18];
+  sync();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const logout = mocks.cleanup();
+  model.user = { uid: "other" };
+  changeUser();
+  model.sharing = "second";
+  sync();
+  await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenLastCalledWith("meetups/second/live/other", expect.anything()));
+  resolveWrite();
+  await logout;
+  expect(mocks.deleteDoc).not.toHaveBeenCalled();
+});
+
+test("one rejected deletion does not block the rest or the new GPS write", async () => {
+  vi.clearAllMocks();
+  const values = new Map([["btb.removePosition.me", '["a","b"]']]);
+  vi.stubGlobal("window", { localStorage: {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  } });
+  try {
+    mocks.deleteDoc.mockRejectedValueOnce(new Error("denied"));
+    const state = observable({
+      ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, now: 100, ready: true,
+      historyReady: true, myLocation: [59, 18],
+      meetups: [{ id: "c", startTime: 100, liveEnabled: true, answers: { me: "join" } }],
+    });
+    connectLiveLocationToPersistence(state, reaction);
+    state.setAutoShareLocation(true);
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledWith("meetups/c/live/me", expect.anything()));
+    expect(mocks.deleteDoc).toHaveBeenCalledWith("meetups/b/live/me");
+    expect(state.syncErrors.positions).toContain("Retrying");
+    expect(values.get("btb.removePosition.me")).toBe('["a"]');
+    runInAction(() => { state.now++; });
+    await vi.waitFor(() => expect(values.size).toBe(0));
+    expect(state.syncErrors.positions).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("leaving one of two open maps keeps the other tab's active GPS marker", async () => {
+  vi.clearAllMocks();
+  const held = new Set();
+  const locks = {
+    async request(name, options, callback) {
+      if (options.ifAvailable) return callback(held.size ? null : { name });
+      const lock = { name };
+      held.add(lock);
+      try { await callback(lock); } finally { held.delete(lock); }
+    },
+  };
+  vi.stubGlobal("window", { navigator: { locks } });
+  function openMap() {
+    const state = observable({
+      ...btbModel, user: { uid: "me" }, profile: { uid: "me" }, now: 100, ready: true,
+      currentMeetupId: "m", historyReady: true, autoShareLocation: true, myLocation: [59, 18],
+      meetups: [{ id: "m", coord: [59, 18], startTime: 500, liveEnabled: true, answers: { me: "join" } }],
+    });
+    connectLiveLocationToPersistence(state, reaction);
+    state.setCurrentPath("/meetup");
+    return state;
+  }
+  try {
+    const a = openMap();
+    const b = openMap();
+    await vi.waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(2));
+    b.setCurrentPath("/");
+    await vi.waitFor(() => expect(b.syncErrors.positions).toBeNull());
+    expect(mocks.deleteDoc).not.toHaveBeenCalled();
+    a.setCurrentPath("/");
+    await vi.waitFor(() => expect(mocks.deleteDoc).toHaveBeenCalledOnce());
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

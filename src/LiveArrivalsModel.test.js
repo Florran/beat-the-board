@@ -129,3 +129,21 @@ describe("arrival summary", function summaryCB() {
     expect(arrivalSummary([], "live").text).toBe("Nobody's going yet");
   });
 });
+
+test("a recent GPS update is shown independently of an old SL estimate", () => {
+  const meetup = meetupWith({ me: sharing(START, { updatedAt: NOW - 5 * MIN }) });
+  const positions = [{ uid: "me", updatedAt: NOW }, { uid: "anna", updatedAt: NOW - 6 * MIN }];
+  const rows = arrivalRows(meetup, "me", NOW, positions);
+  expect(rows[0]).toMatchObject({ label: "Live location", time: "GPS 17:50", detail: "No current ETA" });
+  expect(rows[1].label).toBe("not sharing ETA");
+  expect(arrivalRows(meetup, "me", NOW)[0].label).toBe("ETA out of date");
+});
+
+test("GPS remains visible after the grace period without reviving an expired ETA", () => {
+  const now = ON_TIME + MIN;
+  const meetup = meetupWith({ erik: sharing(START, { updatedAt: NOW }) });
+  const rows = arrivalRows(meetup, "me", now, ["anna", "erik"].map(uid => ({ uid, updatedAt: now })));
+  for (const row of rows.filter(person => !person.isMe)) {
+    expect(row).toMatchObject({ key: "missed", label: "not checked in", time: "", gps: "GPS 18:03" });
+  }
+});
