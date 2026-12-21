@@ -29,6 +29,7 @@ function tickACB() {
   reactiveModel.tick();
 }
 setInterval(tickACB, 30 * 1000);
+document.addEventListener("visibilitychange", tickACB);
 
 // login and saving/reading the user's data in Firestore
 connectToPersistence(reactiveModel, reaction);
@@ -39,57 +40,42 @@ connectSharingPreference(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
 connectMeetupFeedToPersistence(reactiveModel, reaction);
 
-// When SL answers with a new trip, save my delay on the next meetup
-function nextTripDataACB() {
-  return [reactiveModel.nextTripPromiseState.data, reactiveModel.chosenTripIndex]; // so mobx reacts to both not only the promise state
-}
-function saveDelayACB() {
-  reactiveModel.saveNextTripDelay();
-}
-reaction(nextTripDataACB, saveDelayACB);
-
-// When the next meetup or the home stop changes, plan a new trip.
-// A trip I have started goes on until I stop it or it ends.
-// A string is returned since a new array would never equal the last one and replan on every tick
-function tripInputsACB() {
-  const next = reactiveModel.profile && nextMeetup(reactiveModel.meetups, reactiveModel.now, reactiveModel.profile.uid);
-  return (next ? next.id : "") + "|" + (reactiveModel.homeStop ? reactiveModel.homeStop.id : "");
-}
-function planTripACB() {
-  reactiveModel.chooseTrip(0); // the old choice belongs to trips from before the change
-  reactiveModel.planNextTrip();
-}
-reaction(tripInputsACB, planTripACB);
-
-// The started trip isn't always to the next meetup, so its end is noticed separately
-function tripEndedACB() {
-  return reactiveModel.hasEndedTrip();
-}
-function stopEndedTripACB(ended) {
-  if (ended) reactiveModel.stopTrip();
-}
-reaction(tripEndedACB, stopEndedTripACB);
-
 scheduleLocationSharing(reactiveModel, reaction);
-
 connectLocationWatch(reactiveModel, reaction);
 
-// Plan the trip again when I have moved more than 100 m from where it was planned, or stop using my location.
-// Never during the trip they are for, but when it ends the options have to start from where I start now
-function tripStartACB() {
-  return [reactiveModel.startedTripMeetupId, reactiveModel.useMyLocation, reactiveModel.myLocation];
+// The timer and changes to my starting point use the same planning rules.
+function tripInputsACB() {
+  const { profile, meetups, now, homeStop, tripStarts, useMyLocation, myLocation } = reactiveModel;
+  const next = profile && nextMeetup(meetups, now, profile.uid);
+  return [next, now, homeStop, tripStarts, useMyLocation, myLocation, reactiveModel.chosenTripIndex];
 }
-function replanFromStartACB() {
-  if (reactiveModel.isOnTripTo(reactiveModel.plannedMeetupId) || !reactiveModel.hasNewTripStart()) return;
-  reactiveModel.chooseTrip(0); // the old choice belongs to trips from another start
-  reactiveModel.planNextTrip();
+function updateTripACB([next]) {
+  if (!document.hidden) reactiveModel.updateTrip(next);
 }
-reaction(tripStartACB, replanFromStartACB);
+reaction(tripInputsACB, updateTripACB);
+
+function tripAnswerACB() {
+  const { data, error } = reactiveModel.nextTripPromiseState;
+  return [data, error];
+}
+function receiveTripsACB() {
+  reactiveModel.receiveTrips();
+}
+reaction(tripAnswerACB, receiveTripsACB);
+
+function chosenTripACB() {
+  const trip = reactiveModel.tripToShare();
+  return document.hidden ? null : trip;
+}
+function shareTripACB(trip) {
+  if (trip) reactiveModel.shareTripProgress(trip);
+}
+reaction(chosenTripACB, shareTripACB);
 
 // Look up the name of where I am while the You page shows it, again after moving about 100 m
 function myPlaceACB() {
   const location = reactiveModel.myLocation;
-  return reactiveModel.currentPath === "/you" && reactiveModel.useMyLocation && location ? roundedLocation(location) : "";
+  return !document.hidden && reactiveModel.currentPath === "/you" && reactiveModel.useMyLocation && location ? roundedLocation(location) : "";
 }
 function lookUpMyPlaceACB(key) {
   if (key) reactiveModel.lookUpMyPlace();
@@ -188,17 +174,3 @@ function userChangedACB(user) {
   if (user === null) window.location.hash = "#/";
 }
 reaction(userACB, userChangedACB);
-
-// Refresh the selected journey while sharing an ETA
-function refreshLiveEtaACB() {
-  reactiveModel.refreshLiveEta();
-}
-setInterval(refreshLiveEtaACB, 60 * 1000);
-
-function liveTripAnswerACB() {
-  return [reactiveModel.liveTripPromiseState.data, reactiveModel.liveTripPromiseState.error];
-}
-function updateLiveEtaACB() {
-  reactiveModel.updateLiveEta();
-}
-reaction(liveTripAnswerACB, updateLiveEtaACB);

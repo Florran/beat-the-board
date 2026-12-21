@@ -19,7 +19,7 @@ export const Sharing = observer(
       <SharingView
         title={meetup.title}
         otherMeetup={!!props.meetupId && props.meetupId !== id}
-        mapOnly={!model.startedTripMeetupId && model.now < meetup.startTime}
+        mapOnly={model.now < meetup.startTime}
         failed={!!model.myLocationError}
         locating={!model.myLocation}
         onStop={stopACB}

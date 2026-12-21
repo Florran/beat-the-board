@@ -1,8 +1,16 @@
-import { journeyKey, canShareProgress, canStartTrip, canCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, excusableDelay } from "./LiveMeetupModel";
+import {
+  journeyKey, tripWithArrival, canShareProgress, canStartTrip, isTooEarlyForTrip,
+  canCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, excusableDelay,
+} from "./LiveMeetupModel";
+import { STALE_AFTER } from "./LiveArrivalsModel";
 import { resolvePromise } from "./resolvePromise";
 import { searchTrips, searchPlaces, placeAt } from "./slService";
 import { nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
+
+const MINUTE = 60 * 1000;
+const EARLY_REFRESH = 5 * MINUTE;
+const NEAR_DEPARTURE = 15 * MINUTE;
 
 // An empty "New meetup" form
 function emptyMeetupDraft() {
@@ -65,18 +73,16 @@ export const model = {
   joinCode: null, // the code the persistence should join, null when not joining
   joinMessage: null,
 
-  liveTrip: null,
-  liveTripPromiseState: {}, // the latest answer from SL for the trip I am on
+  tripOptions: null, // keep the route visible while SL refreshes it
   liveEtaError: null,
   syncErrors: emptySyncErrors(),
   plannedMeetupId: null, // the meetup the SL trips were planned for
+  lastTripSearch: 0,
   plannedStart: null, // where the SL trips were planned from, see tripStart
   tripDelay: null, // {meetupId, minutes}, my latest SL delay, also kept if Firestore could not save it
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   autoShareLocation: false,
   stoppedLocationIds: [],
-  pausedMapId: null,
-  startedTripMeetupId: null, // the meetup the user has started traveling to, null when in planning
   // What the user has typed in the "New meetup" form so far
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
@@ -149,9 +155,7 @@ export const model = {
     this.signOutError = null;
     this.autoShareLocation = false;
     this.stoppedLocationIds = [];
-    this.pausedMapId = null;
-    this.liveTrip = null;
-    resolvePromise(null, this.liveTripPromiseState);
+    this.tripOptions = null;
     this.liveEtaError = null;
     this.syncErrors = emptySyncErrors();
     this.profile = null;
@@ -183,9 +187,9 @@ export const model = {
     this.joinMessage = null;
     this.plannedMeetupId = null;
     this.plannedStart = null;
+    this.lastTripSearch = 0;
     this.tripDelay = null;
     this.chosenTripIndex = 0;
-    this.startedTripMeetupId = null;
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
     this.startSearchText = "";
@@ -219,14 +223,12 @@ export const model = {
   },
 
   setCurrentPath(path) {
-    if (path !== this.currentPath) this.pausedMapId = null;
     this.currentPath = path;
     this.copyAttempt = null;
   },
 
   setCurrentMeetupId(id) {
     if (id !== this.currentMeetupId) {
-      this.pausedMapId = null;
       this.copyAttempt = null;
       this.feedText = "";
     }
@@ -352,11 +354,14 @@ export const model = {
   },
 
   // True when the trips must be planned again, moving less than 100 m doesn't count
-  hasNewTripStart() {
+  hasNewTripStart(meetup, elapsed) {
     const start = this.tripStart();
     const planned = this.plannedStart;
     if (!start || !planned) return start !== planned;
-    if (start.coord && planned.coord) return distanceInMeters(start.coord, planned.coord) >= 100;
+    if (start.coord && planned.coord) {
+      if (elapsed < MINUTE || isTooEarlyForTrip(meetup, this.now)) return false;
+      return distanceInMeters(start.coord, planned.coord) >= 100;
+    }
     return start.id !== planned.id;
   },
 
@@ -365,7 +370,6 @@ export const model = {
     const chosen = this.tripStartFor(meetupId);
     if (chosen) return chosen.coord || null;
     if (this.useMyLocation && this.myLocation) return this.myLocation;
-    if (this.isOnTripTo(meetupId)) return this.liveTrip.startCoord;
     return this.homeStop && this.homeStop.coord;
   },
 
@@ -583,95 +587,118 @@ export const model = {
     this.updateMeetup(meetupId, { reports: [...meetup.reports, { from: me, about: uid }] });
   },
 
-  recordDelay(meetupId, uid, minutes) {
-    this.tripDelay = { meetupId, minutes };
-    const meetup = this.findMeetup(meetupId);
-    this.updateMeetup(meetupId, { delays: { ...meetup.delays, [uid]: minutes } });
-  },
+  // Plan again when the meetup or starting point changes. Once under way, keep the same journey.
+  updateTrip(next) {
+    if (this.signingOut) return;
+    if ((next?.id ?? null) !== this.plannedMeetupId) return this.planNextTrip(next);
+    if (!next || hasArrived(next, this.profile.uid)) return;
 
-  // Saves my SL delay on the next meetup. Run by a reaction when a new trip arrives.
-  saveNextTripDelay() {
-    this.tick();
+    const elapsed = Date.now() - this.lastTripSearch;
+    if (!this.tripDeparted() && this.hasNewTripStart(next, elapsed)) return this.planNextTrip(next);
+    if (!canStartTrip(next, this.profile.uid, this.now)) return;
+
     const trip = this.chosenTrip();
-    const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
-    if (!trip || !next || next.id !== this.plannedMeetupId) return;
-    // once I have started a trip, only that trip changes the delay that can excuse me
-    if (next.progress?.[this.profile.uid] || next.startTime <= this.now) return;
-
-    this.recordDelay(next.id, this.profile.uid, excusableDelay(trip.delay));
+    const early = Date.parse(trip?.departure) - this.now > NEAR_DEPARTURE;
+    const waitingForEstimate = !next.progress?.[this.profile.uid] || trip?.updatedAt < this.lastTripSearch;
+    const interval = early && !waitingForEstimate ? EARLY_REFRESH : MINUTE;
+    if (elapsed >= interval) this.searchNextTrip(next);
   },
 
-  // Plans the trip to the next meetup, from my position or my home stop (see tripStart)
-  planNextTrip() {
-    const next = this.profile && nextMeetup(this.meetups, this.now, this.profile.uid);
-    this.plannedMeetupId = next ? next.id : null;
+  planNextTrip(next) {
+    this.plannedMeetupId = next?.id ?? null;
     this.plannedStart = this.tripStart();
-    // new users have no home stop yet, and no trip is needed once I am there
-    if (!next || !next.coord || !this.tripStart() || hasArrived(next, this.profile.uid)) {
-      resolvePromise(null, this.nextTripPromiseState);
+    this.chosenTripIndex = 0;
+    this.tripOptions = null;
+    this.liveEtaError = null;
+    resolvePromise(null, this.nextTripPromiseState);
+    if (next && !hasArrived(next, this.profile.uid)) this.searchNextTrip(next);
+  },
+
+  searchNextTrip(meetup) {
+    const { promise, data, error } = this.nextTripPromiseState;
+    if (!meetup.coord || !this.plannedStart || (promise && !data && !error)) return;
+    this.lastTripSearch = Date.now();
+    const search = searchTrips(this.plannedStart, meetup.coord, meetup.startTime);
+    resolvePromise(search, this.nextTripPromiseState);
+  },
+
+  // SL can return different options on refresh. Only update the journey I picked.
+  receiveTrips() {
+    const { data, error } = this.nextTripPromiseState;
+    if (!data && !error) return;
+    const chosen = this.chosenTrip();
+    if (!chosen) {
+      this.tripOptions = data;
       return;
     }
 
-    resolvePromise(searchTrips(this.tripStart(), next.coord, next.startTime), this.nextTripPromiseState);
+    function sameJourneyCB(trip) {
+      return journeyKey(trip) === journeyKey(chosen);
+    }
+    const match = data?.find(sameJourneyCB);
+    if (!match) {
+      this.liveEtaError = "Could not refresh your selected journey. Your last ETA may be out of date.";
+      return;
+    }
+    this.liveEtaError = null;
+    this.tripOptions[this.chosenTripIndex] = tripWithArrival(match, chosen);
   },
 
-  setAutoShareLocation(enabled, stoppedIds = this.stoppedLocationIds, stopAll = false) {
-    const before = this.stoppedLocationIds;
-    if (stopAll || stoppedIds.includes(this.startedTripMeetupId)) this.stopSharing();
-    // stopping my trip can also stop the meetup that would have taken over
-    function isNewCB(id) {
-      return !before.includes(id) && !stoppedIds.includes(id);
+  // Opening the sharing window can make an already planned trip eligible.
+  tripToShare() {
+    const meetup = this.findMeetup(this.plannedMeetupId);
+    const uid = this.profile?.uid;
+    if (!meetup || this.signingOut || meetup.answers[uid] !== "join") return null;
+    if (isTooEarlyForTrip(meetup, this.now) || !canShareProgress(meetup, uid, this.now)) return null;
+    const trip = this.chosenTrip();
+    if (!trip || trip.updatedAt < this.lastTripSearch || this.now - trip.updatedAt >= MINUTE) return null;
+    return trip;
+  },
+
+  shareTripProgress(trip) {
+    const meetup = this.findMeetup(this.plannedMeetupId);
+    const uid = this.profile.uid;
+    const minutes = excusableDelay(trip.delay);
+    this.tripDelay = { meetupId: meetup.id, minutes };
+    const changes = { delays: { ...meetup.delays, [uid]: minutes } };
+    if (meetup.liveEnabled) {
+      const progress = { eta: Date.parse(trip.arrival), delay: trip.delay, updatedAt: trip.updatedAt, arrivedAt: null };
+      changes.progress = { ...meetup.progress, [uid]: progress };
     }
-    const added = stopAll ? [] : this.stoppedLocationIds.filter(isNewCB);
+    this.updateMeetup(meetup.id, changes);
+  },
+
+  setAutoShareLocation(enabled, stoppedIds = this.stoppedLocationIds) {
     this.autoShareLocation = enabled;
-    this.stoppedLocationIds = [...stoppedIds, ...added];
+    this.stoppedLocationIds = stoppedIds;
   },
 
   // Opening a joined meetup's map shares with that meetup while the map is open.
   // Away from the map, automatic sharing starts at the next meetup's scheduled time.
   sharingMeetupId() {
     const uid = this.profile?.uid;
-    if (!uid || this.signingOut) return null;
-    const manual = this.startedTripMeetupId;
-    if (!manual && !this.autoShareLocation) return null;
+    if (!uid || this.signingOut || !this.autoShareLocation) return null;
     const mapOpen = this.currentPath === "/meetup" || this.currentPath === "/route";
     const selected = this.currentPath === "/meetup" ? this.currentMeetupId : null;
-    if (!manual && this.currentPath === "/meetup" && !selected) return null;
-    const meetup = manual || selected ? this.findMeetup(manual || selected) : nextMeetup(this.meetups, this.now, uid);
+    if (this.currentPath === "/meetup" && !selected) return null;
+    const meetup = selected ? this.findMeetup(selected) : nextMeetup(this.meetups, this.now, uid);
     if (!meetup || meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now)) return null;
-    if (manual) return meetup.id;
     if (!this.historyReady || this.stoppedLocationIds.includes(meetup.id)) return null;
     if (meetupPhase(meetup, this.now) === "live") return meetup.id;
-    if (this.pausedMapId === meetup.id) return null;
     return mapOpen && meetup.coord && meetup.liveEnabled ? meetup.id : null;
   },
 
   stopSharing() {
-    const wasOnTrip = !!this.startedTripMeetupId;
-    this.stopSharingWith(this.sharingMeetupId());
-    this.stopTrip();
-    if (!wasOnTrip || !this.autoShareLocation) return;
-
-    // Stopping a trip must not switch GPS to another meetup, neither now nor when I leave the page
-    const next = nextMeetup(this.meetups, this.now, this.profile?.uid);
-    if (next && meetupPhase(next, this.now) === "live") this.stopSharingWith(next.id);
-    const takeover = this.findMeetup(this.sharingMeetupId());
-    if (!takeover) return;
-    // one that hasn't started only shares because its map is open, and still shares when it starts
-    if (meetupPhase(takeover, this.now) === "live") this.stopSharingWith(takeover.id);
-    else this.pausedMapId = takeover.id;
-  },
-
-  stopSharingWith(meetupId) {
+    const meetupId = this.sharingMeetupId();
     if (!meetupId || this.stoppedLocationIds.includes(meetupId)) return;
     this.stoppedLocationIds = [...this.stoppedLocationIds, meetupId];
   },
 
   // When I arrive according to the trip I chose, null without a recent ETA
-  myEta() {
-    const meetup = this.findMeetup(this.startedTripMeetupId);
+  myEta(meetupId = this.plannedMeetupId) {
+    const meetup = this.findMeetup(meetupId);
     const progress = meetup?.progress?.[this.profile?.uid];
-    if (!progress || this.now - progress.updatedAt > 120000) return null;
+    if (!progress || progress.arrivedAt || this.now - progress.updatedAt > STALE_AFTER) return null;
     return new Date(progress.eta).toISOString();
   },
 
@@ -681,92 +708,24 @@ export const model = {
 
   chooseTrip(index) {
     this.chosenTripIndex = index;
+    this.liveEtaError = null;
   },
 
-  isOnTripTo(meetupId) {
-    return !!this.liveTrip && this.liveTrip.meetupId === meetupId;
-  },
-
-  // The trip I am on to a meetup, or else the planned one if it is the next meetup
   tripTo(meetupId) {
-    if (this.isOnTripTo(meetupId)) return this.liveTrip.trip;
     return meetupId === this.plannedMeetupId ? this.chosenTrip() : null;
   },
 
-  // The SL error belongs to the trip I am on, so it is only shown for that meetup
   liveEtaErrorFor(meetupId) {
-    return this.startedTripMeetupId === meetupId ? this.liveEtaError : null;
+    return this.plannedMeetupId === meetupId ? this.liveEtaError : null;
   },
 
-  // The trip to the next meetup the user picked, null without one.
-  // A trip I am on stays the same even if new trips are planned meanwhile.
-  // Falls back to the first, since SL can answer with fewer trips than before
-  chosenTrip() {
-    if (this.isOnTripTo(this.plannedMeetupId)) return this.liveTrip.trip;
-    const trips = this.nextTripPromiseState.data;
-    return trips?.[this.chosenTripIndex] || trips?.[0] || null;
-  },
-
-  startTrip(meetupId) {
-    this.tick();
-    const meetup = this.findMeetup(meetupId);
+  tripDeparted() {
     const trip = this.chosenTrip();
-    const next = nextMeetup(this.meetups, this.now, this.profile.uid); // always one I joined that isn't finished
-    if (!meetup || next?.id !== meetupId || this.plannedMeetupId !== meetupId || !trip || !canStartTrip(meetup, this.profile.uid, this.now)) return;
-
-    // A deliberate restart overrides Stop for this meetup only.
-    this.stoppedLocationIds = this.stoppedLocationIds.filter(id => id !== meetupId);
-    this.startedTripMeetupId = meetupId;
-    this.liveTrip = { meetupId, uid: this.profile.uid, trip, from: this.tripStart(), startCoord: this.startCoord(), arriveBy: meetup.startTime };
-    resolvePromise(null, this.liveTripPromiseState);
-    this.liveEtaError = null;
-    this.shareTripProgress(trip);
+    return Date.parse(trip?.legs[0]?.from.plannedTime || trip?.departure) <= this.now;
   },
 
-  shareTripProgress(trip) {
-    this.tick();
-    const session = this.liveTrip;
-    const meetup = session && this.findMeetup(session.meetupId);
-    if (!meetup || this.profile?.uid !== session.uid || !canShareProgress(meetup, session.uid, this.now)) return;
-
-    const eta = Date.parse(trip.arrival);
-    if (!Number.isFinite(eta)) return;
-
-    const minutes = excusableDelay(trip.delay);
-    this.tripDelay = { meetupId: meetup.id, minutes };
-    const progress = { eta, delay: trip.delay || 0, updatedAt: this.now, arrivedAt: null };
-    this.updateMeetup(meetup.id, {
-      progress: { ...meetup.progress, [session.uid]: progress },
-      delays: { ...meetup.delays, [session.uid]: minutes },
-    });
-  },
-
-  // Asks SL again about the trip I am on, updateLiveEta runs when the answer arrives
-  refreshLiveEta() {
-    const session = this.liveTrip;
-    const meetup = session && this.findMeetup(session.meetupId);
-    const { promise, data, error } = this.liveTripPromiseState;
-    const waiting = promise && !data && !error;
-    if (!meetup || waiting || !canShareProgress(meetup, session.uid, this.now)) return;
-
-    resolvePromise(searchTrips(session.from, meetup.coord, session.arriveBy), this.liveTripPromiseState);
-  },
-
-  updateLiveEta() {
-    const { data, error } = this.liveTripPromiseState;
-    const session = this.liveTrip;
-    if (!session || (!data && !error)) return;
-
-    function isChosenTripCB(trip) {
-      return journeyKey(trip) === journeyKey(session.trip);
-    }
-    const trip = data && data.find(isChosenTripCB);
-    if (!trip) {
-      this.liveEtaError = "Could not refresh your selected journey. Your last ETA may be out of date.";
-      return;
-    }
-    this.liveEtaError = null;
-    this.shareTripProgress(trip);
+  chosenTrip() {
+    return this.tripOptions?.[this.chosenTripIndex] ?? null;
   },
 
   checkIn(meetupId) {
@@ -782,8 +741,6 @@ export const model = {
       progress: { ...meetup.progress, [uid]: arrived },
       delays: { ...meetup.delays, [uid]: delay },
     });
-    // I can be on my way to another meetup
-    if (this.startedTripMeetupId === meetupId) this.stopTrip();
   },
 
   finishMeetup(meetupId) {
@@ -840,21 +797,6 @@ export const model = {
 
   clearSyncError(source) {
     this.setSyncError(source, null);
-  },
-
-  stopTrip() {
-    this.startedTripMeetupId = null;
-    this.liveTrip = null;
-    this.liveEtaError = null;
-    resolvePromise(null, this.liveTripPromiseState);
-  },
-
-  // True when I have started a trip but have arrived, left the meetup or it is over
-  hasEndedTrip() {
-    if (!this.startedTripMeetupId) return false;
-    const uid = this.profile?.uid;
-    const meetup = this.findMeetup(this.startedTripMeetupId);
-    return !meetup || meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now);
   },
 
   setFriends(friends) {

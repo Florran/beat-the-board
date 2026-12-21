@@ -5,16 +5,12 @@ export function RouteTimelineView(props) {
   const legs = props.trip.legs;
   const last = legs[legs.length - 1];
 
-  function startClickACB() {
-    props.onStartTrip();
-  }
-
   return (
     <>
       <div className="card timeline">
         {legs.map(legRowCB)}
         <div className="timelineRow end">
-          <span className="timelineTime">{formatTime(last.to.time)}</span>
+          <span className="timelineTime">{formatTime(props.trip.arrival)}</span>
           <span className="timelineDot"></span>
           <div>
             <div className="t2">{last.to.name}</div>
@@ -22,9 +18,8 @@ export function RouteTimelineView(props) {
           </div>
         </div>
       </div>
-      {props.canStart && <button className="btn" onClick={startClickACB}>Start trip · share ETA and location</button>}
-      {props.tooEarly && <p className="sub">You can start the trip from 2 hours before the meetup.</p>}
-      {props.started && <p role="status">{props.hasEta ? "Your ETA is being shared." : "No current ETA."} Open the meetup to check in.</p>}
+      {props.tooEarly && <p className="sub">Your ETA is shared automatically from 2 hours before the meetup while the app is open.</p>}
+      {props.sharing && <p role="status">{props.hasEta ? "Your ETA is being shared." : "No current ETA."} Open the meetup to check in.</p>}
     </>
   );
 
