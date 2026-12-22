@@ -1,4 +1,4 @@
-import { isOver, hasArrived } from "./LiveMeetupModel";
+import { isOver, hasArrived, plannedDuration } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -237,19 +237,6 @@ function filterFriends(friends, text) {
   return friends.filter(matchesCB);
 }
 
-// Where routes start, for the "Start from my location" card
-export function myLocationText(on, failed, location, homeStop) {
-  if (!on) return homeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
-  if (failed) return homeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
-  return location ? "Routes start from where you are, unless you chose another start" : "Finding your location...";
-}
-
-// The name of where I am, or the coordinate until SL has found one
-export function myPlaceText(location, placeName) {
-  if (!location) return null;
-  return placeName ? "Near " + placeName : location[0].toFixed(4) + ", " + location[1].toFixed(4);
-}
-
 // The friend list as shown on the You page. The leaderboard includes me and keeps
 // the real rank when searching, the recent list only shows friends
 export function visibleFriends(friends, me, sortBy, text) {
@@ -323,6 +310,78 @@ export function makeJoinCode() {
   return chars.slice(0, 3) + "-" + chars.slice(3);
 }
 
+// Only the display changes. SL refreshes still need the complete journey.
+export function tripProgress(trip, now, fix, manualIndex) {
+  if (!trip) return null;
+  const legs = trip.legs.slice();
+  const last = legs.at(-1);
+
+  // SL leaves the final walk at its planned time even when the ride is late.
+  if (last?.kind === "walk" && trip.delay > 0) {
+    const time = new Date(Date.parse(trip.arrival) - plannedDuration(last)).toISOString();
+    legs[legs.length - 1] = {
+      ...last,
+      from: { ...last.from, time },
+      to: { ...last.to, time: trip.arrival },
+    };
+    const ride = legs.at(-2);
+    if (ride?.kind === "ride" && !ride.to.estimated) {
+      legs[legs.length - 2] = { ...ride, to: { ...ride.to, time } };
+    }
+  }
+
+  if (legs[manualIndex]) {
+    return {
+      completed: legs.slice(0, manualIndex),
+      legs: legs.slice(manualIndex),
+      current: legs[manualIndex],
+      manual: true,
+    };
+  }
+
+  const full = { completed: [], legs, current: null };
+  if (!fix || now < Date.parse(trip.departure)) return full;
+  const [match, other] = closestLegs(legs, fix.coord);
+  if (!match) return full;
+  if (match.distance > 100 + fix.accuracy) return { ...full, offRoute: true };
+  const reliable = fix.accuracy <= 50 && now - fix.timestamp <= 60000;
+  if (!reliable || match.distance > 100) return full;
+  // At crossings or shared stops, let the user pick the leg if GPS can't tell them apart.
+  if (other && other.distance - match.distance <= Math.max(10, fix.accuracy)) return full;
+
+  const { index, point, segment } = match;
+  const leg = legs[index];
+  const current = { ...leg, path: [point, ...leg.path.slice(segment + 1)] };
+  return { completed: legs.slice(0, index), legs: [current, ...legs.slice(index + 1)], current, matched: true };
+}
+
+// Project the GPS position onto each segment. Longitude degrees are shorter at Stockholm's latitude.
+function closestLegs(legs, coord) {
+  const scale = Math.cos(coord[0] * Math.PI / 180);
+  const matches = [];
+  for (const [index, leg] of legs.entries()) {
+    let best = null;
+    for (let segment = 0; segment < leg.path.length - 1; segment++) {
+      const a = leg.path[segment];
+      const b = leg.path[segment + 1];
+      const x = (b[1] - a[1]) * scale;
+      const y = b[0] - a[0];
+      const lengthSquared = x * x + y * y;
+      if (!lengthSquared) continue;
+      const along = ((coord[1] - a[1]) * scale * x + (coord[0] - a[0]) * y) / lengthSquared;
+      const fraction = Math.max(0, Math.min(1, along));
+      const point = [a[0] + fraction * y, a[1] + fraction * (b[1] - a[1])];
+      const distance = distanceInMeters(coord, point);
+      if (!best || distance < best.distance) best = { index, segment, point, distance };
+    }
+    if (best) matches.push(best);
+  }
+  function byDistanceCB(a, b) {
+    return a.distance - b.distance;
+  }
+  return matches.sort(byDistanceCB);
+}
+
 // the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
 export function mapBounds(meetup, trip, start, people = []) {
   function legPathCB(leg) {
@@ -376,7 +435,7 @@ export function sharedPositions(entries, meetup, me, now) {
   }
   function withNameCB(entry) {
     const username = entry.uid === me ? "You" : meetup.names[entry.uid];
-    const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
+    const eta = meetup.progress?.[entry.uid]?.eta ?? null; // the same ETA as in the list
     return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
   }
   return entries.filter(isShownCB).map(withNameCB);

@@ -1,4 +1,4 @@
-import { formatDayTime, formatTime, leaveText, lineColor, goingPeople, mapBounds, tripStartPoint } from "../utilities";
+import { formatDayTime, formatTime, leaveText, lineColor, goingPeople } from "../utilities";
 import { MapView } from "./MapView";
 import { MeetupIconView } from "./MeetupIconView";
 import { TriangleExclamationPoint } from "lucide-react";
@@ -9,7 +9,9 @@ export function NextMeetupView(props) {
     props.onMeetupSelect(props.meetup.id);
   }
 
-  const leave = props.trip && leaveText(props.trip.departure, props.now);
+  const leave = props.progress?.offRoute
+    ? { label: "Location", value: "Off route" }
+    : props.trip && leaveText(props.trip.departure, props.now);
 
   return (
     <div className="col">
@@ -27,7 +29,7 @@ export function NextMeetupView(props) {
             <div>
               <div className="between cap">
                 <span>{leave.label}</span>
-                <span>Arrive</span>
+                <span>{props.progress?.offRoute ? "SL arrival" : "Arrive"}</span>
               </div>
               <div className="between">
                 <span className="num">{leave.value}</span>
@@ -41,12 +43,7 @@ export function NextMeetupView(props) {
         )}
         {!props.trip && props.hasRoute && <a className="sub routeLink" href="#/route">See route →</a>}
         {props.trip && props.meetup.coord && (
-          <MapView
-            place={props.meetup}
-            start={tripStartPoint(props.trip)}
-            legs={props.trip.legs}
-            bounds={mapBounds(props.meetup, props.trip)}
-          />
+          <MapView place={props.meetup} progress={props.progress} onSelectLeg={props.onSelectLeg} />
         )}
         <a className="btn light" href="#/meetup" onClick={openClickACB} >Open meetup →</a>
       </div>

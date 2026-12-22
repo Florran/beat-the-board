@@ -20,6 +20,9 @@ const Home = observer(
   function HomeRenderer(props) {
     if (!props.model.profile) return null;
 
+    function selectLegACB(index) {
+      props.model.selectLeg(index);
+    }
     function answerInviteACB(meetupId, answer) {
       props.model.answerInvite(meetupId, answer);
 
@@ -80,8 +83,16 @@ const Home = observer(
           />
         )}
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
-        {next && (trip || arrived || !tripState.promise || tripState.error
-          ? <NextMeetupView meetup={next} trip={trip} hasRoute={!!next.coord && !arrived} now={props.model.now} onMeetupSelect={meetupSelectACB} />
+        {next && (props.model.tripOptions || arrived || !tripState.promise || tripState.error
+          ? <NextMeetupView
+              meetup={next}
+              trip={trip}
+              progress={props.model.progressFor(trip)}
+              onSelectLeg={selectLegACB}
+              hasRoute={!!next.coord && !arrived}
+              now={props.model.now}
+              onMeetupSelect={meetupSelectACB}
+            />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {upcoming.length > 0 && (

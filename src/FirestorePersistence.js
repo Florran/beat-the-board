@@ -43,7 +43,7 @@ export function connectToPersistence(model, watchFunction) {
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
     model.setHomeStop(data.homeStop || null);
-    model.setTripStarts(data.tripStarts || {});
+    model.setTripStarts(data.tripStarts || {}, data.defaultStart);
 
     model.setReady(true); // last, so nothing is saved before everything is read
 
@@ -98,11 +98,11 @@ export function connectToPersistence(model, watchFunction) {
   }
 
   function tripStartsACB() {
-    return model.tripStarts;
+    return [model.tripStarts, model.defaultStart];
   }
 
   // Only what changed is written, so another open tab or device can't erase a start it doesn't know about
-  function saveTripStartsACB(starts, previous) {
+  function saveTripStartsACB([starts, defaultStart], [previous, oldDefault]) {
     if (!model.user || !model.ready) return;
 
     function isChangedCB(meetupId) {
@@ -112,8 +112,10 @@ export function connectToPersistence(model, watchFunction) {
       return [meetupId, starts[meetupId] || deleteField()];
     }
     const changes = Object.keys({ ...previous, ...starts }).filter(isChangedCB).map(toChangeCB);
-    if (changes.length === 0) return;
-    setDoc(doc(db, COLLECTION, model.user.uid), { tripStarts: Object.fromEntries(changes) }, { merge: true }).catch(saveErrorACB);
+    const fields = {};
+    if (defaultStart !== oldDefault) fields.defaultStart = defaultStart;
+    if (changes.length) fields.tripStarts = Object.fromEntries(changes);
+    if (Object.keys(fields).length) setDoc(doc(db, COLLECTION, model.user.uid), fields, { merge: true }).catch(saveErrorACB);
   }
 
   function signInAttemptACB() {

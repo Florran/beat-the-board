@@ -1,7 +1,9 @@
 import { formatTime, leaveText } from "../utilities";
 
 export function MeetupTripView(props) {
-  const leave = leaveText(props.trip.departure, props.now);
+  const leave = props.progress?.offRoute
+    ? { label: "Location", value: "Off route" }
+    : leaveText(props.trip.departure, props.now);
 
   return (
     <section className="hero" aria-label="Your trip">
@@ -9,7 +11,7 @@ export function MeetupTripView(props) {
       <div className="panel">
         <div className="between cap">
           <span>{leave.label}</span>
-          <span>Arrive</span>
+          <span>{props.progress?.offRoute ? "SL arrival" : "Arrive"}</span>
         </div>
         <div className="between">
           <span className="num">{leave.value}</span>

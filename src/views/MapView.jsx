@@ -1,17 +1,27 @@
 import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip } from "react-leaflet"
-import { lineColor } from "../utilities";
+import { lineColor, mapBounds, tripStartPoint } from "../utilities";
 import { FitBoundsView } from "./FitBoundsView";
 
 export function MapView(props) {
   const url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
   const attribution = "&copy; OpenStreetMap contributors"
 
+  const route = props.progress;
+  const start = route?.current || route?.completed.length ? null : props.start || tripStartPoint(route);
+  const bounds = mapBounds(props.place, route, start, props.people);
+
   function legToPolyLineCB(leg, index) {
+    function legClickACB() {
+      props.onSelectLeg(route.completed.length + index);
+    }
     const walk = leg.kind === "ride" ? "" : " walk";
+    const current = leg === route.current ? " current" : "";
+    const style = lineColor(leg) + walk + current;
     return <Polyline
-      key={index}
+      key={index + style}
       positions={leg.path}
-      className={"mapRoute " + lineColor(leg) + walk}
+      eventHandlers={{ click: legClickACB }}
+      className={"mapRoute " + style}
     />
   }
 
@@ -26,10 +36,10 @@ export function MapView(props) {
   return (
     <MapContainer className="map">
       <TileLayer url={url} attribution={attribution} />
-      <FitBoundsView bounds={props.bounds} place={props.place} />
-      {props.legs.map(legToPolyLineCB)}
+      <FitBoundsView bounds={bounds} place={props.place} />
+      {route?.legs.map(legToPolyLineCB)}
       <CircleMarker center={props.place.coord} className="mapDestination" />
-      {props.start && <CircleMarker center={props.start} className="mapStart" />}
+      {start && <CircleMarker center={start} className="mapStart" />}
       {(props.people || []).map(personMarkerCB)}
     </MapContainer>
   )
