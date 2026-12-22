@@ -1,0 +1,15 @@
+## course labs, literature and documentation
+- The course grading criteria can be found here `C:\REDACTED\REDACTED\REDACTED\REDACTED\REDACTED\grading_criteria_gdoc.txt`, the group is trying to reach A+
+- A simple example app following the course conventions can be found here: `C:\REDACTED\REDACTED\REDACTED\REDACTED\REDACTED\antonflo-ht26-web` THIS FOLDER IS READ ONLY
+- Before recommending anything make sure it somewhat aligns with how the example app tries to do things
+- If the example app does not have a good matching example note it in the answer and response with a suitable way to implement what is requested.
+
+## git
+- Never commit on your own, the user always needs to provide written confirmation for you to be allowed to commit
+- If you ever do commit follow common conventions with fix:, docs:, feat:, etc... like the user always does.
+
+# code style and inline comments
+- comments should never reference any feature ids
+- comments should never use ; in flowing text
+- Never use a excessive amount of comments
+- em dashes are never allowed
