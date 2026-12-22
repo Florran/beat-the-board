@@ -54,13 +54,13 @@ export function TimePickerView(props) {
   return (
     <>
       <button type="button" className="input between meetupTime" aria-haspopup="dialog"
-        aria-label={"Start time " + props.time} onClick={openACB}>
+        aria-label={"Meetup time " + props.time} onClick={openACB}>
         {props.time}<Clock size={18} />
       </button>
-      <dialog className="timePicker" ref={dialog} aria-label="Start time">
+      <dialog className="timePicker" ref={dialog} aria-label="Meetup time">
         <form onSubmit={saveACB}>
           <div className="between">
-            <span className="t2">Start time</span>
+            <span className="t2">Meetup time</span>
             <span className="sub" role="status" aria-atomic="true">{announcement || "24-hour"}</span>
           </div>
           <div className="row">
@@ -69,7 +69,7 @@ export function TimePickerView(props) {
             {timePart("minutes", minute, 60, "[0-5]?[0-9]")}
           </div>
           <div className="row">
-            <button type="button" className="btn light" onClick={cancelACB}>Cancel</button>
+            <button type="button" className="btn cancelButton" onClick={cancelACB}>Cancel</button>
             <button type="submit" className="btn">Done</button>
           </div>
         </form>

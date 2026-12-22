@@ -613,6 +613,15 @@ button {
   color: var(--ink);
 }
 
+/* filled and outlined, so Cancel doesn't look like plain text on a card */
+.cancelButton, .pill.sm.cancelButton {
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  background: var(--chip);
+  color: var(--ink);
+}
+
+.cancelButton:is(:hover, :active), .pill.sm.cancelButton:is(:hover, :active) { border-color: var(--ink); }
+
 a.btn {
   display: flex;
   align-items: center;

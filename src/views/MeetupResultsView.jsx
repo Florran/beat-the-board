@@ -93,5 +93,5 @@ function timingText(difference) {
   if (difference === 0) return "Right on time";
   const minutes = Math.floor(Math.abs(difference) / 60000);
   const duration = minutes === 0 ? "<1 min" : minutes + " min";
-  return duration + (difference < 0 ? " early" : " after start");
+  return duration + (difference < 0 ? " early" : " after meetup time");
 }

@@ -81,7 +81,7 @@ export function DatePickerView(props) {
             {Array.from({ length: count }, dayCB)}
           </div>
           <div className="row">
-            <button type="button" className="btn light" onClick={cancelACB}>Cancel</button>
+            <button type="button" className="btn cancelButton" onClick={cancelACB}>Cancel</button>
             <button type="submit" className="btn" disabled={selected < props.today}>Done</button>
           </div>
         </form>
