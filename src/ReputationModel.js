@@ -1,4 +1,4 @@
-import { excuseWindowOpen, meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
+import { excuseWindowOpen, lateVoteWindowOpen, meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
 import { goingPeople, pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
@@ -9,6 +9,7 @@ import { goingPeople, pastMeetups } from "./utilities";
 // 3. On time                                                 -> +1
 // 4. Late, but no more than the SL delay explains            -> 0 (if SL delays are excused)
 // 5. Later than that, or not checked in when others did      -> -1
+// 6. Checked in, but the group voted that it wasn't in time  -> -1
 // Older meetups have no check-in, there the reports decide who was late.
 export function reputationChange(meetup, now, uid) {
   return reputationResult(meetup, now, uid).rep;
@@ -22,17 +23,39 @@ export function reputationResult(meetup, now, uid) {
   const open = excuseWindowOpen(meetup, now);
   if (!request) return { ...result, canRequest: open };
 
-  function otherJoinedCB(other) {
-    return other !== uid && meetup.answers[other] === "join";
-  }
   function approvesCB(other) {
     return request.votes[other] === true;
   }
-  const voters = Object.keys(meetup.answers).filter(otherJoinedCB);
-  const needed = Math.floor(voters.length / 2) + 1;
+  const { voters, needed } = votersAbout(meetup, uid);
   const approvals = voters.filter(approvesCB).length;
   const approved = approvals >= needed;
   return { rep: approved ? 0 : -1, request, approvals, needed, approved, voting: open && !approved };
+}
+
+// Everyone else who joined, and how many of them it takes to decide something about uid
+function votersAbout(meetup, uid) {
+  function otherJoinedCB(other) {
+    return other !== uid && meetup.answers[other] === "join";
+  }
+  const voters = Object.keys(meetup.answers).filter(otherJoinedCB);
+  return { voters, needed: Math.floor(voters.length / 2) + 1 };
+}
+
+// The votes that someone who checked in was not there in time
+function lateVotesAbout(meetup, uid) {
+  function votedLateCB(voter) {
+    return !!meetup.lateVotes?.[voter]?.includes(uid);
+  }
+  const { voters, needed } = votersAbout(meetup, uid);
+  const count = voters.filter(votedLateCB).length;
+  return { count, needed, decided: count >= needed };
+}
+
+// Only a check-in that would count can be questioned, by someone else who joined
+export function canVoteLate(meetup, now, me, uid) {
+  return me !== uid && meetup.answers[me] === "join" && meetup.answers[uid] === "join"
+    && lateVoteWindowOpen(meetup, now) && hasArrived(meetup, uid)
+    && meetup.progress[uid].arrivedAt <= excusedUntil(meetup, uid);
 }
 
 function arrivalResult(meetup, now, uid) {
@@ -74,12 +97,13 @@ function arrivalResult(meetup, now, uid) {
     // the host finished while I still had time to get there, so I never got the chance to check in
     return meetup.finishedAt <= excused ? { rep: 0, endedEarly: true } : { rep: -1 };
   }
+  if (arrivedAt <= excused && lateVotesAbout(meetup, uid).decided) return { rep: -1, votedLate: true };
   if (arrivedAt <= onTime) return { rep: 1 };
   return arrivedAt <= excused ? { rep: 0, slExcused: true } : { rep: -1 };
 }
 
 // Only check-ins earn a place. Equal timestamps share the same place.
-// canRequest and canVote say what the person me can do with each excuse
+// canRequest, canVote and canVoteLate say what the person me can do about each of them
 export function meetupResults(meetup, now, me) {
   function resultCB(person) {
     const result = reputationResult(meetup, now, person.uid);
@@ -90,6 +114,9 @@ export function meetupResults(meetup, now, me) {
       ...result,
       canRequest: isMe && !!result.canRequest,
       canVote: !isMe && !!result.voting && meetup.answers[me] === "join" && !(me in result.request.votes),
+      canVoteLate: canVoteLate(meetup, now, me, person.uid),
+      lateVotes: lateVotesAbout(meetup, person.uid),
+      iVotedLate: !!meetup.lateVotes?.[me]?.includes(person.uid),
       arrivedAt: arrivedAt || null,
       withinGrace: arrivedAt > meetup.startTime && arrivedAt <= onTimeUntil(meetup),
       place: null,
@@ -198,7 +225,7 @@ export function punctualityStats(meetups, now, uid) {
   }
   function addEarlyCB(sum, meetup) {
     const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
-    return arrivedAt ? sum + Math.max(0, meetup.startTime - arrivedAt) : sum;
+    return arrivedAt && !lateVotesAbout(meetup, uid).decided ? sum + Math.max(0, meetup.startTime - arrivedAt) : sum;
   }
 
   const counted = pastMeetups(meetups, now, uid).filter(isCountedCB);

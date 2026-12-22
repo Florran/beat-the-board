@@ -1,13 +1,13 @@
 import {
-  journeyKey, tripWithArrival, canShareProgress, canStartTrip, isTooEarlyForTrip,
-  canCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, excusableDelay,
+  journeyKey, tripWithArrival, canShareProgress, canStartTrip, isTooEarlyForTrip, tripOpensAt,
+  canCheckIn, canUndoCheckIn, canFinish, canCancel, canLeave, isOver, meetupPhase, hasArrived, currentProgress, excusableDelay,
 } from "./LiveMeetupModel";
 import { STALE_AFTER } from "./LiveArrivalsModel";
 import { resolvePromise } from "./resolvePromise";
 import { cancelTripSearch, searchTrips, searchPlaces } from "./slService";
 import { tripDeparted, tripProgress, nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
-import { reputationResult } from "./ReputationModel";
+import { canVoteLate, reputationResult } from "./ReputationModel";
 
 const MINUTE = 60 * 1000;
 const EARLY_REFRESH = 5 * MINUTE;
@@ -243,7 +243,10 @@ export const model = {
   },
 
   setCurrentPath(path) {
-    if (path !== this.currentPath) this.editRouteStart(null);
+    if (path !== this.currentPath) {
+      this.editRouteStart(null);
+      if (this.joinMessage?.type === "success") this.joinMessage = null; // the form is on every page on desktop
+    }
     this.currentPath = path;
     this.copyAttempt = null;
   },
@@ -376,7 +379,7 @@ export const model = {
   nextSharingStart() {
     if (!this.autoShareLocation || !this.profile) return null;
     const next = nextMeetup(this.meetups, this.now, this.profile.uid);
-    return next && next.startTime > this.now ? next.startTime : null;
+    return next && tripOpensAt(next) > this.now ? tripOpensAt(next) : null;
   },
 
   needsMyLocation() {
@@ -647,6 +650,20 @@ export const model = {
     });
   },
 
+  // Votes that someone who checked in was not there in time, or takes the vote back
+  toggleLateVote(meetupId, uid) {
+    const me = this.profile.uid;
+    const meetup = this.findMeetup(meetupId);
+    this.tick();
+    if (!meetup || !canVoteLate(meetup, this.now, me, uid)) return;
+    function isOtherCB(other) {
+      return other !== uid;
+    }
+    const mine = meetup.lateVotes?.[me] || [];
+    const votes = mine.includes(uid) ? mine.filter(isOtherCB) : [...mine, uid];
+    this.updateMeetup(meetupId, { lateVotes: { ...meetup.lateVotes, [me]: votes } });
+  },
+
   // The host invites someone who said no again, so the invite shows up for them again
   inviteAgain(meetupId, uid) {
     this.tick(); // the rules in Firestore use the exact time, now can be 30 seconds old
@@ -688,7 +705,7 @@ export const model = {
 
     const trip = this.chosenTrip();
     const early = Date.parse(trip?.departure) - this.now > NEAR_DEPARTURE;
-    const waitingForEstimate = !next.progress?.[this.profile.uid] || trip?.updatedAt < this.lastTripSearch;
+    const waitingForEstimate = !currentProgress(next, this.profile.uid) || trip?.updatedAt < this.lastTripSearch;
     const interval = early && !waitingForEstimate ? EARLY_REFRESH : MINUTE;
     if (elapsed >= interval) this.searchNextTrip(next);
   },
@@ -742,16 +759,17 @@ export const model = {
     this.tripOptions[this.chosenTripIndex] = tripWithArrival(match, chosen);
   },
 
-  // Opening the sharing window can make an already planned trip eligible.
+  // The planned arrival is shared right away. Closer to the meetup only a recent answer from SL counts
   tripToShare() {
     const meetup = this.findMeetup(this.plannedMeetupId);
     const uid = this.profile?.uid;
     if (!meetup || this.signingOut || meetup.answers[uid] !== "join") return null;
-    if (isTooEarlyForTrip(meetup, this.now) || !canShareProgress(meetup, uid, this.now)) return null;
+    if (!canShareProgress(meetup, uid, this.now)) return null;
     const trip = this.chosenTrip();
+    if (trip && isTooEarlyForTrip(meetup, this.now)) return trip;
     if (!trip || trip.updatedAt < this.lastTripSearch || this.now - trip.updatedAt >= MINUTE) return null;
-    // After a reload or GPS replan, a timetable alone cannot cancel a recorded delay.
-    if (!trip.hasEstimate && this.delayFor(meetup) > 0) return null;
+    // After a reload or GPS replan, a timetable alone cannot cancel a recorded delay, unless it is locked in anyway.
+    if (!trip.hasEstimate && this.delayFor(meetup) > this.delayFloorFor(meetup)) return null;
     return trip;
   },
 
@@ -795,9 +813,13 @@ export const model = {
   shareTripProgress(trip) {
     const meetup = this.findMeetup(this.plannedMeetupId);
     const uid = this.profile.uid;
-    const minutes = Math.max(this.delayFloorFor(meetup), excusableDelay(trip.delay));
-    this.tripDelay = { meetupId: meetup.id, minutes };
-    const changes = { delays: { ...meetup.delays, [uid]: minutes } };
+    const changes = {};
+    // a delay hours ahead says nothing about the trip, so it can't excuse anyone
+    if (!isTooEarlyForTrip(meetup, this.now)) {
+      const minutes = Math.max(this.delayFloorFor(meetup), excusableDelay(trip.delay));
+      this.tripDelay = { meetupId: meetup.id, minutes };
+      changes.delays = { ...meetup.delays, [uid]: minutes };
+    }
     if (meetup.liveEnabled) {
       const progress = { eta: Date.parse(trip.arrival), delay: trip.delay, updatedAt: trip.updatedAt, arrivedAt: null };
       changes.progress = { ...meetup.progress, [uid]: progress };
@@ -810,8 +832,8 @@ export const model = {
     this.stoppedLocationIds = stoppedIds;
   },
 
-  // The meetup my location belongs to right now. The one that is live goes first, so opening another
-  // meetup never moves it. Before the start it is only shared while the meetup's map is open
+  // The meetup my location belongs to right now. From 2 hours before the start the next one goes first, so
+  // opening another meetup never moves it. Earlier than that it is only shared while the meetup's map is open
   meetupToShareWith() {
     const uid = this.profile?.uid;
     if (!uid || this.signingOut || !this.autoShareLocation || !this.historyReady) return null;
@@ -821,7 +843,7 @@ export const model = {
     }
 
     const next = nextMeetup(this.meetups, now, uid);
-    if (canShareCB(next) && meetupPhase(next, now) === "live") return next;
+    if (canShareCB(next) && canStartTrip(next, uid, now)) return next;
 
     let open = null;
     if (this.currentPath === "/meetup") open = this.findMeetup(this.currentMeetupId);
@@ -859,7 +881,7 @@ export const model = {
   // When I arrive according to the trip I chose, null without a recent ETA
   myEta(meetupId = this.plannedMeetupId) {
     const meetup = this.findMeetup(meetupId);
-    const progress = meetup?.progress?.[this.profile?.uid];
+    const progress = meetup && currentProgress(meetup, this.profile?.uid);
     if (!progress || progress.arrivedAt || this.now - progress.updatedAt > STALE_AFTER) return null;
     return new Date(progress.eta).toISOString();
   },
@@ -929,6 +951,21 @@ export const model = {
       progress: { ...meetup.progress, [uid]: arrived },
       delays: { ...meetup.delays, [uid]: delay },
     });
+  },
+
+  // Goes back to being on the way, so the trip can be planned again
+  undoCheckIn(meetupId) {
+    this.tick();
+    const meetup = this.findMeetup(meetupId);
+    const uid = this.profile?.uid;
+    if (!meetup || !canUndoCheckIn(meetup, uid, this.now)) return;
+    this.updateMeetup(meetupId, { progress: { ...meetup.progress, [uid]: { ...meetup.progress[uid], arrivedAt: 0 } } });
+
+    // The trip is gone after a reload or if the next meetup was planned meanwhile, but the delay so far still counts
+    const trip = this.tripTo(meetupId);
+    const minutes = excusableDelay(meetup.delays[uid]);
+    if (minutes > 0 && (!trip || this.tripDeparted())) this.setDelayFloor({ meetupId, minutes });
+    if (!trip && this.now >= meetup.startTime) this.planNextTrip(this.findMeetup(meetupId), this.now);
   },
 
   finishMeetup(meetupId) {

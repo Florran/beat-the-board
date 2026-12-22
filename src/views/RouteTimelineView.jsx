@@ -32,7 +32,7 @@ export function RouteTimelineView(props) {
           </div>
         </div>
       </div>
-      {props.tooEarly && <p className="sub">Your ETA is shared automatically from 2 hours before the meetup while the app is open.</p>}
+      {props.tooEarly && <p className="sub">The others can see your planned arrival. From 2 hours before the meetup it follows SL's delays while the app is open.</p>}
       {props.sharing && <p role="status">{props.hasEta ? "Your ETA is being shared." : "No current ETA."} Open the meetup to check in.</p>}
     </>
   );

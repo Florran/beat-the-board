@@ -41,6 +41,7 @@ export function NavView(props) {
           {props.meetups.map(meetupLinkCB)}
         </div>
       )}
+      <div className="navJoin">{props.children}</div>
     </nav>
   );
 }

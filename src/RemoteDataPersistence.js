@@ -33,8 +33,12 @@ export function repairedMeetup(meetup) {
   function addNameCB(names, uid) {
     return { ...names, [uid]: isText(meetup.names[uid]) ? meetup.names[uid] : "Unknown" };
   }
+  function hasVotesCB([, uids]) {
+    return Array.isArray(uids);
+  }
   return {
     ...meetup,
+    lateVotes: Object.fromEntries(Object.entries(meetup.lateVotes || {}).filter(hasVotesCB)),
     names: [...meetup.members, meetup.host].reduce(addNameCB, {}),
     icon: isText(meetup.icon) ? meetup.icon : "calendar-days",
     coord: isCoord(meetup.coord) ? meetup.coord : null,

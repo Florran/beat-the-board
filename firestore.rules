@@ -78,12 +78,17 @@ service cloud.firestore {
       function isOver() {
         return "finishedAt" in resource.data || "cancelledAt" in resource.data;
       }
-      // a check-in gets the real time, from 30 minutes before the start, and can't be changed afterwards
+      // 0 is a check-in that was undone. Only that value undoes it, so an old tab can't by mistake
+      function isCheckedIn() {
+        return !(resource.data.get("progress", {}).get(request.auth.uid, {}).get("arrivedAt", null) in [null, 0]);
+      }
+      // a check-in gets the real time, from 30 minutes before the start, and can't be moved afterwards
       function validArrival() {
         let before = resource.data.progress.get(request.auth.uid, {}).get("arrivedAt", null);
         let after = request.resource.data.progress[request.auth.uid].arrivedAt;
-        return after == before
-          || (before == null && isRecent(after) && isAfter(resource.data.startTime - 30 * 60 * 1000)
+        return after == before || after == 0
+          || (!isCheckedIn() && after == null)
+          || (!isCheckedIn() && isRecent(after) && isAfter(resource.data.startTime - 30 * 60 * 1000)
             && after >= resource.data.startTime - 31 * 60 * 1000);
       }
 
@@ -94,7 +99,7 @@ service cloud.firestore {
         return delay is number && delay <= 60
           && !isOver()
           && isBefore(resource.data.startTime + 3 * 60 * 60 * 1000)
-          && resource.data.get("progress", {}).get(request.auth.uid, {}).get("arrivedAt", null) == null;
+          && !isCheckedIn();
       }
 
       // the id is the join code, so knowing it is enough to read the meetup
@@ -113,6 +118,7 @@ service cloud.firestore {
         && request.resource.data.answers.keys().hasOnly([request.auth.uid])
         && request.resource.data.reports == []
         && request.resource.data.get("excuseRequests", {}) == {}
+        && request.resource.data.get("lateVotes", {}) == {}
         && !("excuseUid" in request.resource.data)
         && request.resource.data.delays == {}
         && request.resource.data.get("progress", {}) == {}
@@ -146,7 +152,7 @@ service cloud.firestore {
       function clearedEstimate() {
         let uid = request.auth.uid;
         return uid in resource.data.progress && !(uid in request.resource.data.progress)
-          && resource.data.progress.get(uid, {}).get("arrivedAt", null) == null
+          && !isCheckedIn()
           && (request.resource.data.delays == resource.data.delays || request.resource.data.delays[uid] == 0);
       }
 
@@ -157,6 +163,29 @@ service cloud.firestore {
         && request.resource.data.progress[request.auth.uid].updatedAt is number
         && validArrival();
       }
+      // excuses and votes about them, by those who joined and some hours after the end
+      function inVotingWindow(hours) {
+        let me = request.auth.uid;
+        let end = resource.data.get("finishedAt", resource.data.startTime + 3 * 60 * 60 * 1000);
+        return resource.data.liveEnabled == true && resource.data.get("repOn", true) == true
+          && !("cancelledAt" in resource.data)
+          && isAfter(end) && now() < end + hours * 60 * 60 * 1000
+          && me in resource.data.members && resource.data.answers[me] == "join";
+      }
+      // everyone has one list of the people they think were not there in time
+      function validLateVotes() {
+        let votes = request.resource.data.lateVotes;
+        let mine = votes[request.auth.uid];
+        return votes.diff(resource.data.get("lateVotes", {})).affectedKeys().hasOnly([request.auth.uid])
+          && mine is list
+          && mine.size() <= resource.data.members.size()
+          && resource.data.members.hasAll(mine)
+          && !(request.auth.uid in mine);
+      }
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lateVotes"])
+        && inVotingWindow(12)
+        && validLateVotes();
       // excuseUid identifies the one entry whose nested changes the rules must check.
       function validExcuseChange() {
         let me = request.auth.uid;
@@ -164,11 +193,7 @@ service cloud.firestore {
         let before = resource.data.get("excuseRequests", {});
         let after = request.resource.data.excuseRequests;
         let entry = after[uid];
-        let end = resource.data.get("finishedAt", resource.data.startTime + 3 * 60 * 60 * 1000);
-        return resource.data.liveEnabled == true && resource.data.get("repOn", true) == true
-          && !("cancelledAt" in resource.data)
-          && now() >= end && now() < end + 24 * 60 * 60 * 1000
-          && me in resource.data.members && resource.data.answers[me] == "join"
+        return inVotingWindow(24)
           && uid in resource.data.members && resource.data.answers[uid] == "join"
           && after.diff(before).affectedKeys().hasOnly([uid])
           && ((uid == me && !(uid in before)

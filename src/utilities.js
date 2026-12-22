@@ -1,4 +1,4 @@
-import { isOver, hasArrived, plannedDuration } from "./LiveMeetupModel";
+import { isOver, hasArrived, currentProgress, plannedDuration } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -456,7 +456,7 @@ export function sharedPositions(entries, meetup, me, now) {
   }
   function withNameCB(entry) {
     const username = entry.uid === me ? "You" : meetup.names[entry.uid];
-    const eta = meetup.progress?.[entry.uid]?.eta ?? null; // the same ETA as in the list
+    const eta = currentProgress(meetup, entry.uid)?.eta ?? null; // the same ETA as in the list
     return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
   }
   return entries.filter(isShownCB).map(withNameCB);

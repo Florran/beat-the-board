@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { canStartTrip, isTooEarlyForTrip, hasArrived, tripDisruption } from "../LiveMeetupModel";
+import { canStartTrip, canUndoCheckIn, isTooEarlyForTrip, hasArrived, tripDisruption } from "../LiveMeetupModel";
 import { mapLayout, tripStatusText, nextMeetup, cancelledMeetups, routeOptions } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
@@ -54,6 +54,9 @@ const Route = observer(
     function meetupSelectACB(meetupId) {
       props.model.setCurrentMeetupId(meetupId);
     }
+    function undoCheckInACB() {
+      props.model.undoCheckIn(meetup.id);
+    }
     const trip = arrived ? null : props.model.chosenTrip();
     const started = !arrived && props.model.tripDeparted();
     const sharing = canStartTrip(meetup, props.model.profile.uid, props.model.now);
@@ -101,7 +104,14 @@ const Route = observer(
           />
         )}
         {!trip && !waitingForLocation && (trips || arrived || needsStart || !meetup.coord
-          ? <NoTripView place={meetup.place} arrived={arrived} needsStart={needsStart} noPosition={!meetup.coord} />
+          ? <NoTripView
+              place={meetup.place}
+              arrived={arrived}
+              canUndoCheckIn={!props.besideMeetup && canUndoCheckIn(meetup, me, props.model.now)}
+              onUndoCheckIn={undoCheckInACB}
+              needsStart={needsStart}
+              noPosition={!meetup.coord}
+            />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
       </PageLayoutView>
     );

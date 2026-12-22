@@ -1,6 +1,6 @@
 const MINUTE = 60 * 1000;
 const CHECK_IN_OPENS = 30 * MINUTE; // "I'm here" works from 30 minutes before the start
-const TRIP_OPENS = 2 * 60 * MINUTE; // ETA sharing starts from 2 hours before the start
+const TRIP_OPENS = 2 * 60 * MINUTE; // from 2 hours before the start the ETA is live and positions are shared without opening the map
 const AUTO_FINISH = 3 * 60 * MINUTE; // a meetup the host never finishes is over 3 hours after the start
 const MAX_EXCUSE = 60; // minutes, the same limit as in firestore.rules
 
@@ -13,10 +13,16 @@ export function meetupPhase(meetup, now) {
   return meetup.startTime <= now ? "live" : "planned";
 }
 
-export function excuseWindowOpen(meetup, now) {
+// Excuses can be asked for and voted on until a day after the end
+export function excuseWindowOpen(meetup, now, hours = 24) {
   const end = meetup.finishedAt ?? meetup.startTime + AUTO_FINISH;
   return meetup.liveEnabled && meetup.repOn !== false && meetupPhase(meetup, now) === "finished"
-    && now < end + 24 * 60 * MINUTE;
+    && now < end + hours * 60 * MINUTE;
+}
+
+// Votes about who was late close earlier, so there is time left to ask for an excuse
+export function lateVoteWindowOpen(meetup, now) {
+  return excuseWindowOpen(meetup, now, 12);
 }
 
 export function isOver(meetup, now) {
@@ -42,6 +48,17 @@ export function excusedUntil(meetup, uid) {
 
 export function hasArrived(meetup, uid) {
   return !!meetup.progress?.[uid]?.arrivedAt;
+}
+
+// Someone's ETA or check-in. After an undone check-in there is none until SL gives a new ETA
+export function currentProgress(meetup, uid) {
+  const progress = meetup.progress?.[uid];
+  return progress?.arrivedAt === 0 ? undefined : progress;
+}
+
+// For someone who checked in by mistake. The server still knows the check-in as 0, so an old tab can't remove a real one
+export function canUndoCheckIn(meetup, uid, now) {
+  return meetup.answers[uid] === "join" && hasArrived(meetup, uid) && !isOver(meetup, now);
 }
 
 export function canCheckIn(meetup, uid, now) {
@@ -74,8 +91,12 @@ export function canShareProgress(meetup, uid, now) {
   return !isOver(meetup, now) && !hasArrived(meetup, uid);
 }
 
+export function tripOpensAt(meetup) {
+  return meetup.startTime - TRIP_OPENS;
+}
+
 export function isTooEarlyForTrip(meetup, now) {
-  return !!meetup.liveEnabled && now < meetup.startTime - TRIP_OPENS;
+  return !!meetup.liveEnabled && now < tripOpensAt(meetup);
 }
 
 export function canStartTrip(meetup, uid, now) {

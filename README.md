@@ -27,13 +27,13 @@ Run `npm run lint` to check the code and `npm run build` to build the app. Use `
 - On the **You** page, set your home stop, add friends by username or code and see how you rank.
 - **Create a meetup** by picking a time and a meeting spot. Search for a stop or address, or tap the map. Invite friends directly or give them the meetup code.
 - **Plan your trip** to your next meetup. On the route page, each person can use their current location, pick their home stop or search for a different stop or address. Compare SL trips and follow the route on the map.
-- **Meet up** with your friends. See who's coming, send messages and check in when you arrive. From two hours before the meetup, the app shares your SL arrival time and delay with the group while the app is open. Sharing your position on the map is optional.
+- **Meet up** with your friends. See who's coming, send messages and check in when you arrive. The app shares your planned SL arrival time with the group, and from two hours before the meetup it also follows SL's delays while the app is open. Sharing your position on the map is optional.
 
 ## How rep works
 
 The host chooses whether a meetup counts for rep and how much time you have to check in after it starts. For meetups that count, checking in on time earns **+1**. A late or missed check-in normally gives you **−1**. If nobody checks in or you're the only one going, everyone gets **0**.
 
-If the host allows SL excuses, a delay that covers how late you are gives you **0** instead of **−1**. You can also ask the group to excuse a penalty. More than half of the other people who joined need to approve.
+If the host allows SL excuses, a delay that covers how late you are gives you **0** instead of **−1**. You can also ask the group to excuse a penalty. More than half of the other people who joined need to approve. In the same way, the group can vote that someone who checked in was not there in time, which gives them **−1**.
 
 ## How the code is organized
 

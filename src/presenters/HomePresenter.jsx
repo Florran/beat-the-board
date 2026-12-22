@@ -12,7 +12,7 @@ import { NextMeetupView } from "../views/NextMeetupView";
 import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
 import { ErrorsView } from "../views/ErrorsView";
-import { JoinMeetupView } from "../views/JoinMeetupView";
+import { JoinMeetup } from "./JoinMeetupPresenter";
 import { PageLayoutView } from "../views/PageLayoutView";
 import { HomeAside } from "./HomeAsidePresenter";
 
@@ -35,14 +35,6 @@ const Home = observer(
 
     function togglePastACB() {
       props.model.togglePastExpanded();
-    }
-
-    function joinCodeTextACB(text) {
-      props.model.setJoinCodeText(text);
-    }
-
-    function joinMeetupACB() {
-      props.model.joinMeetup();
     }
 
     const me = props.model.profile.uid;
@@ -101,13 +93,7 @@ const Home = observer(
             onMeetupSelect={meetupSelectACB}
           />
         )}
-        <JoinMeetupView
-          text={props.model.joinCodeText}
-          joining={!!props.model.joinCode}
-          message={props.model.joinMessage || props.model.leaveMessage()}
-          onTextChange={joinCodeTextACB}
-          onJoin={joinMeetupACB}
-        />
+        <JoinMeetup model={props.model} inputId="homeJoinCode" />
         {past.length > 0 && (
           <PastMeetupsView
             meetups={pastWithReputation}

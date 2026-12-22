@@ -13,11 +13,11 @@ export function JoinMeetupView(props) {
 
     return (
         <div className="col joinMeetup">
-            <label htmlFor="meetupCode" className="label">Join with code</label>
+            <label htmlFor={props.inputId} className="label">Join with code</label>
             <div className="card col">
                 <div className="row">
                     <input
-                        id="meetupCode"
+                        id={props.inputId}
                         className="field"
                         value={props.text}
                         onChange={textChangeACB}

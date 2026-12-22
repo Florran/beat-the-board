@@ -1,7 +1,7 @@
 import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
-import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
+import { meetupPhase, canCheckIn, canUndoCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
 import { mapLayout, tripStatusText, nextMeetup, sharedPositions, declinedPeople } from "../utilities";
 import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
@@ -46,6 +46,12 @@ const Meetup = observer(
     }
     function checkInACB() {
       props.model.checkIn(meetup.id);
+    }
+    function undoCheckInACB() {
+      props.model.undoCheckIn(meetup.id);
+    }
+    function lateVoteACB(uid) {
+      props.model.toggleLateVote(meetup.id, uid);
     }
     function finishACB() {
       props.model.finishMeetup(meetup.id);
@@ -127,6 +133,7 @@ const Meetup = observer(
             onReportLate={reportLateACB}
             onRequestExcuse={requestExcuseACB}
             onVote={voteACB}
+            onLateVote={lateVoteACB}
             errors={[meetups, meetupsListener, positions]}
           />
         )}
@@ -144,9 +151,11 @@ const Meetup = observer(
             summary={arrivalSummary(arrivals, phase)}
             canCheckIn={canCheckIn(meetup, me, now)}
             waitingToCheckIn={phase === "planned" && meetup.answers[me] === "join" && !hasArrived(meetup, me)}
+            canUndoCheckIn={canUndoCheckIn(meetup, me, now)}
             canFinish={canFinish(meetup, me, now)}
             waitingToFinish={phase === "live" && meetup.host === me}
             onCheckIn={checkInACB}
+            onUndoCheckIn={undoCheckInACB}
             onFinish={finishACB}
             errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaErrorFor(meetup.id)]}
           />
