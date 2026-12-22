@@ -10,7 +10,7 @@ export function connectSharingPreference(model, watchFunction) {
   }
 
   function preferenceACB() {
-    return JSON.stringify({ enabled: model.autoShareLocation, stopped: model.stoppedLocationIds });
+    return JSON.stringify({ enabled: model.autoShareLocation, twoHours: !model.sharingChanged, stopped: model.stoppedLocationIds });
   }
 
   function rememberFailure() {
@@ -33,7 +33,9 @@ export function connectSharingPreference(model, watchFunction) {
     const before = JSON.parse(previous);
     const after = JSON.parse(value);
     try {
-      if (before.enabled !== after.enabled) localStorage.setItem(key, JSON.stringify({ enabled: after.enabled }));
+      if (before.enabled !== after.enabled || before.twoHours !== after.twoHours) {
+        localStorage.setItem(key, JSON.stringify({ enabled: after.enabled, twoHours: after.twoHours }));
+      }
       for (const id of after.stopped) {
         if (!before.stopped.includes(id)) localStorage.setItem(stopPrefix() + id, "1");
       }
@@ -48,9 +50,9 @@ export function connectSharingPreference(model, watchFunction) {
     }
   }
 
-  function applyPreference(enabled, stopped) {
+  function applyPreference(enabled, stopped, changed) {
     if (stopSaving) stopSaving();
-    model.setAutoShareLocation(enabled, stopped);
+    model.setAutoShareLocation(enabled, stopped, changed);
     stopSaving = watchFunction(preferenceACB, saveACB);
   }
 
@@ -70,6 +72,8 @@ export function connectSharingPreference(model, watchFunction) {
       const value = saved === null ? fallback : JSON.parse(saved);
       // Older versions saved stopped IDs alongside the switch.
       const enabled = value?.enabled === true;
+      // Turned on when sharing only started at the meetup, which is not a yes to 2 hours before it
+      const changed = enabled && value.twoHours !== true;
       const legacy = Array.isArray(value) ? value : value?.stopped ?? [];
       if (!Array.isArray(legacy) || !legacy.every(id => typeof id === "string")) {
         throw new Error("Invalid location choice");
@@ -92,7 +96,7 @@ export function connectSharingPreference(model, watchFunction) {
         if (localStorage.getItem(name) === "0") stopped.delete(id);
         else stopped.add(id);
       }
-      applyPreference(enabled, [...stopped]);
+      applyPreference(enabled && !changed, [...stopped], changed);
       sessionStorage.setItem(key, preferenceACB());
       model.clearSyncError("sharingPreference");
     } catch {
