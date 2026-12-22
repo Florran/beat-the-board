@@ -14,7 +14,10 @@ import { connectMeetupFeedToPersistence } from "./MeetupFeedPersistence";
 // This is the default, and the recommended strictness mode in non-trivial applications.
 // https://mobx.js.org/configuration.html#enforceactions
 configure({ enforceActions: "observed" });
-export const reactiveModel = observable(model);
+export const reactiveModel = observable({
+  ...model,
+  darkMode: document.documentElement.dataset.theme === "dark",
+});
 
 // hashChangedACB keeps the model up to date on the current hash path
 // using a event listener on the hashchange event.
@@ -129,9 +132,15 @@ function darkModeACB() {
   return reactiveModel.darkMode;
 }
 function applyThemeACB(darkMode) {
-  document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+  const theme = darkMode ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem("btb.theme", theme);
+  } catch {
+    // Keep the switch usable when storage is disabled.
+  }
 }
-reaction(darkModeACB, applyThemeACB, { fireImmediately: true });
+reaction(darkModeACB, applyThemeACB);
 
 // Copy a friend or meetup code during the click.
 function copyAttemptACB() {
