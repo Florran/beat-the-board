@@ -59,6 +59,7 @@ export function connectSharingPreference(model, watchFunction) {
     if (!key) return;
     try {
       const backup = sessionStorage.getItem(key);
+      if (backup === "off") throw new Error("Unstored location choice");
       const fallback = JSON.parse(backup);
       if (fallback?.failed && Array.isArray(fallback.stopped)) {
         applyPreference(false, fallback.stopped);
@@ -67,10 +68,23 @@ export function connectSharingPreference(model, watchFunction) {
       }
       const saved = localStorage.getItem(key);
       const value = saved === null ? fallback : JSON.parse(saved);
-      // off until I turn it on myself
+      // Older versions saved stopped IDs alongside the switch.
       const enabled = value?.enabled === true;
-      const stopped = new Set(Array.isArray(fallback?.stopped) ? fallback.stopped : []);
+      const legacy = Array.isArray(value) ? value : value?.stopped ?? [];
+      if (!Array.isArray(legacy) || !legacy.every(id => typeof id === "string")) {
+        throw new Error("Invalid location choice");
+      }
+      const stopped = new Set(legacy);
+      if (Array.isArray(fallback?.stopped)) {
+        for (const id of fallback.stopped) stopped.add(id);
+      }
       const prefix = stopPrefix();
+      // Keep old Stop choices when the account switch is later saved on its own.
+      if (saved !== null) {
+        for (const id of legacy) {
+          if (localStorage.getItem(prefix + id) === null) localStorage.setItem(prefix + id, "1");
+        }
+      }
       for (let i = 0; i < localStorage.length; i++) {
         const name = localStorage.key(i);
         if (!name?.startsWith(prefix)) continue;

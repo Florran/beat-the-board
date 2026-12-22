@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { canStartTrip, isTooEarlyForTrip, hasArrived, tripDisruption } from "../LiveMeetupModel";
-import { nextMeetup, cancelledMeetups, routeOptions, mapBounds, tripStartPoint } from "../utilities";
+import { mapLayout, tripStatusText, nextMeetup, cancelledMeetups, routeOptions } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
@@ -11,7 +11,6 @@ import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { RouteStart } from "./RouteStartPresenter";
 import { PageLayoutView } from "../views/PageLayoutView";
-import { MissedTripView } from "../views/MissedTripView";
 import { NoTripView } from "../views/NoTripView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
 import { NothingChosenView } from "../views/NothingChosenView";
@@ -38,11 +37,11 @@ const Route = observer(
     const arrived = hasArrived(meetup, props.model.profile.uid);
     const trips = arrived ? null : props.model.tripOptions;
 
+    function selectLegACB(index) {
+      props.model.selectLeg(index);
+    }
     function chooseTripACB(index) {
       props.model.chooseTrip(index);
-    }
-    function findNewTripACB() {
-      props.model.findNewTrip(meetup.id);
     }
     function meetupSelectACB(meetupId) {
       props.model.setCurrentMeetupId(meetupId);
@@ -50,12 +49,11 @@ const Route = observer(
     const trip = arrived ? null : props.model.chosenTrip();
     const started = !arrived && props.model.tripDeparted();
     const sharing = canStartTrip(meetup, props.model.profile.uid, props.model.now);
-    // a home stop saved before it had a coordinate shows where the trip starts instead
-    const start = props.model.startCoord() || tripStartPoint(trip);
+    const progress = props.model.progressFor(trip);
     const people = props.model.sharingMeetupId() === meetup.id && props.model.myLocation
       ? [{ uid: me, username: "You", coord: props.model.myLocation }] : [];
     const needsStart = !!meetup.coord && !arrived && !props.model.tripStart();
-    const bounds = mapBounds(meetup, trip, start, people);
+    const waitingForLocation = needsStart && props.model.routeStart() === "gps";
     const disruption = trip ? tripDisruption(trip, meetup, me) : null;
 
     // the map is shown even without a trip, so you still see where you are and where you are going.
@@ -63,9 +61,8 @@ const Route = observer(
     return (
       <PageLayoutView>
         {notice}
-        <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
+        <RouteHeaderView meetup={meetup} status={tripStatusText(trip, progress, props.model.now)} onMeetupSelect={meetupSelectACB} />
         {meetup.coord && !arrived && <RouteStart model={props.model} meetupId={meetup.id} />}
-        {trip && started && sharing && <MissedTripView onFindNewTrip={findNewTripACB} />}
         {trip && <RouteDisruptionView disruption={disruption} />}
         {trip && !started && (
           <RouteOptionsView
@@ -78,16 +75,24 @@ const Route = observer(
         {meetup.coord && !props.besideMeetup && (
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
-            start={start}
-            legs={trip ? trip.legs : []}
-            bounds={bounds}
-            people={people}
+            layout={mapLayout(meetup, progress, props.model.startCoord(), people, me)}
+            onSelectLeg={started ? selectLegACB : undefined}
           />
         )}
         {errors}
         {!props.besideMeetup && <Sharing model={props.model} meetupId={meetup.id} />}
-        {trip && <RouteTimelineView trip={trip} meetup={meetup} sharing={sharing} hasEta={sharing && !!props.model.myEta() && !etaError} tooEarly={isTooEarlyForTrip(meetup, props.model.now)} />}
-        {!trip && (trips || arrived || needsStart
+        {trip && (
+          <RouteTimelineView
+            trip={trip}
+            progress={progress}
+            onSelectLeg={started ? selectLegACB : undefined}
+            meetup={meetup}
+            sharing={sharing}
+            hasEta={sharing && !!props.model.myEta() && !etaError}
+            tooEarly={isTooEarlyForTrip(meetup, props.model.now)}
+          />
+        )}
+        {!trip && !waitingForLocation && (trips || arrived || needsStart
           ? <NoTripView place={meetup.place} arrived={arrived} needsStart={needsStart} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
       </PageLayoutView>

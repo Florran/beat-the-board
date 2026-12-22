@@ -91,7 +91,7 @@ export function journeyKey(trip) {
 }
 
 // How long a leg is meant to take, from SL's planned times, so short walks aren't rounded to whole minutes
-function plannedDuration(leg) {
+export function plannedDuration(leg) {
   const planned = new Date(leg.to.plannedTime).getTime() - new Date(leg.from.plannedTime).getTime();
   return Number.isFinite(planned) ? planned : (leg.minutes || 0) * MINUTE;
 }

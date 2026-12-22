@@ -11,29 +11,35 @@ const RouteStart = observer(
     function textChangeACB(text) {
       props.model.setRouteStartText(text);
     }
-    function selectACB(place) {
-      props.model.chooseRouteStart(place);
+    function selectACB(start, remember) {
+      props.model.chooseRouteStart(start, remember);
     }
-    function resetACB() {
-      props.model.resetRouteStart();
+    function retryACB() {
+      props.model.replanTrip();
     }
 
-    const chosen = props.model.tripStartFor(props.meetupId);
-    const usualName = props.model.usualStartName();
-    const locating = props.model.useMyLocation && !props.model.myLocation && !props.model.myLocationError;
-
+    const start = props.model.routeStart(props.meetupId);
+    const gps = start === "gps";
+    const choice = props.model.tripStarts[props.meetupId] || props.model.defaultStart;
+    const { error } = props.model.nextTripPromiseState;
     return (
       <RouteStartView
-        name={chosen ? chosen.name : usualName || (locating ? "Finding your location…" : null)}
-        chosen={!!chosen}
-        usualName={usualName}
+        name={gps ? "My location" : start?.name}
+        chosen={!!props.model.tripStarts[props.meetupId]}
+        home={props.model.homeStop?.name}
+        gps={gps}
+        homeSelected={choice === "home"}
+        started={props.model.tripDeparted()}
+        retrySearch={!!error || props.model.tripOptions?.length === 0}
+        locating={gps && !props.model.myLocation && !props.model.myLocationError}
+        failed={gps && !!props.model.myLocationError}
+        onRetry={retryACB}
         editing={props.model.routeStartMeetupId === props.meetupId}
         text={props.model.routeStartText}
         search={placeSearch(props.model.routeStartPromiseState)}
         onEditToggle={editToggleACB}
         onTextChange={textChangeACB}
         onSelect={selectACB}
-        onReset={resetACB}
       />
     );
   }

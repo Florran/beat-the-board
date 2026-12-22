@@ -141,11 +141,22 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["progress", "delays"])
         && onlyMine("progress") && onlyMine("delays")
         && (request.resource.data.delays == resource.data.delays || validDelay())
-        && request.resource.data.progress[request.auth.uid].keys().hasOnly(["eta", "delay", "updatedAt", "arrivedAt"])
+        && (clearedEstimate() || validProgress());
+
+      function clearedEstimate() {
+        let uid = request.auth.uid;
+        return uid in resource.data.progress && !(uid in request.resource.data.progress)
+          && resource.data.progress.get(uid, {}).get("arrivedAt", null) == null
+          && (request.resource.data.delays == resource.data.delays || request.resource.data.delays[uid] == 0);
+      }
+
+      function validProgress() {
+        return request.resource.data.progress[request.auth.uid].keys().hasOnly(["eta", "delay", "updatedAt", "arrivedAt"])
         && request.resource.data.progress[request.auth.uid].eta is number
         && request.resource.data.progress[request.auth.uid].delay is number
         && request.resource.data.progress[request.auth.uid].updatedAt is number
         && validArrival();
+      }
       // excuseUid identifies the one entry whose nested changes the rules must check.
       function validExcuseChange() {
         let me = request.auth.uid;

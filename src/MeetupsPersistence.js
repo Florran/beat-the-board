@@ -154,6 +154,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             // only my own fields, so two members answering at once don't overwrite each other
             const changes = {};
             const myProgress = meetup.progress?.[me];
+            if (!myProgress && remote.progress?.[me]) changes["progress." + me] = deleteField();
             if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remote.progress?.[me])) changes["progress." + me] = myProgress;
             if (meetup.host === me && meetup.finishedAt && !remote.finishedAt) changes.finishedAt = meetup.finishedAt;
             if (meetup.host === me && meetup.cancelledAt && !remote.cancelledAt) changes.cancelledAt = meetup.cancelledAt;
@@ -174,7 +175,7 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 
             function toSaveCB(field) {
-                if (field === "progress." + me && myProgress.arrivedAt) return checkIn;
+                if (field === "progress." + me && myProgress?.arrivedAt) return checkIn;
                 return field === "progress." + me || field === "delays." + me ? eta : meetup.id + " " + field;
             }
             const checkIn = meetup.id + " check-in";

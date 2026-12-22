@@ -171,15 +171,31 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         return typeof id === "string" && id !== "" && !id.includes("/");
     }
 
+    // Older versions kept all removals of an account in one key, as one ID or a list
+    function oldRemovals(storage, uid) {
+        const saved = storage.getItem("btb.removePosition." + uid);
+        if (!saved) return [];
+        try {
+            return (saved.startsWith("[") ? JSON.parse(saved) : [saved]).filter(isMeetupIdCB);
+        } catch {
+            return [];
+        }
+    }
+
     function loadRemovals(uid) {
         const result = new Set();
         const prefix = removalPrefix(uid);
         function loadCB(storage) {
+            const old = oldRemovals(storage, uid);
+            for (const id of old) result.add(id);
             for (let i = 0; i < storage.length; i++) {
                 const key = storage.key(i);
                 const id = key?.startsWith(prefix) ? key.slice(prefix.length) : null;
                 if (isMeetupIdCB(id)) result.add(id);
             }
+            // the old key is only removed when every ID has been saved in the new way
+            for (const id of old) storage.setItem(prefix + id, "1");
+            storage.removeItem("btb.removePosition." + uid);
         }
         eachStorage(loadCB);
         return result;

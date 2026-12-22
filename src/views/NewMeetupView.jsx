@@ -53,7 +53,7 @@ export function NewMeetupView(props) {
   const count = props.invited.length;
   const createText = count === 0 ? "Create" : "Create & send " + count + (count === 1 ? " invite" : " invites");
 
-  let startHint = "Leave empty to start from your location or home stop. Only you can see this";
+  let startHint = "Leave empty to use your usual starting point. Only you can see this";
   if (props.startChosen) startHint = "Your route to this meetup starts here. Only you can see this";
   else if (props.start.trim() !== "") startHint = "Choose a place from the search to start there";
 

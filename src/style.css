@@ -64,6 +64,7 @@ body {
 }
 
 .mapRoute { stroke-width: 5; }
+.mapRoute.current { stroke-width: 8; }
 .mapRoute.walk { stroke-dasharray: 2 8; }
 
 .mapRoute.red { stroke: var(--sl-red); }
@@ -1266,6 +1267,32 @@ button.routeOption:last-child { border-radius: 0 0 16px 16px; }
   grid-template-columns: 40px 14px 1fr;
   column-gap: 10px;
   padding-bottom: 16px;
+}
+
+.legHint { margin-bottom: 14px; }
+
+button.timelineRow {
+  padding: 0 0 16px;
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
+
+button.timelineRow:disabled { cursor: default; }
+button.timelineRow .t2 { display: block; }
+button.timelineRow:enabled:hover .t2 { text-decoration: underline; }
+
+.completedLegs summary {
+  cursor: pointer;
+  padding-bottom: 14px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.completedLegs .timelineRow { color: var(--muted); }
+.timelineRow[aria-current="step"] .timelineDot {
+  background: var(--amber);
+  box-shadow: 0 0 0 4px var(--chip);
 }
 
 .timelineTime {
