@@ -68,3 +68,33 @@ I learned to work in a team and what it is like to be a developer, which I enjoy
 I also learned that passing checks and AI reviews do not prove that a feature works. I had to try it in the app myself.
 
 During the course I also learned about MVP and JavaScript in general.
+
+
+
+# AI use in Beat the Board
+
+This draft covers Fredrik's work on the project.
+
+## Tools and setup
+
+I used Claude, connected to a project with notes about the course, our plan and our prototype. For some tasks it could also read and edit files in my local copy of the repository.
+I had a strict rule that the AI was never allowed to make commits or edit in our codebase without permission and made all commits myself.
+
+## What I used AI for and what I did myself
+
+I used AI a bit, more as the project went on. For the friends part (requests, profiles, search and blocking) most of the code was handwritten with some help from Claude. From the GPS start and onwards Claude helped me with most of the code for my features: live location, the meetup chat, the SL delay card and so on, here only some code was handwritten
+I decided what to build, based on our prototype and what the group needed, and chose based on our group discussions. I used claude to plan for some features, solve merge problems and review pull requests, both mine and the others.
+
+## How I checked the output
+
+I ran the app locally and tried all the features before I committed.
+For some test I had separate AI agents review plans and code without seeing the earlier conversation. They found real problems, for example that sending a chat message offline would have locked the input field.
+The reviews from my group were also important. On the delay card they found that it could say SL excused you even though you would lose rep.
+I found some things by just using the app, like getting +1 rep for planning a meetup with only myself.
+
+## What I learned
+
+I learned that code from AI can look finished and still be wrong. The first versions of the chat and the delay card both had bugs that only showed up in review, so one check was not enough.
+
+I also learned more about working in a project group with a git, creating issues doing and reviewing pullrequests, aswell as organizing workloads.
+
