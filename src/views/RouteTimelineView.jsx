@@ -3,7 +3,7 @@ import { formatTime, lineColor } from "../utilities";
 
 export function RouteTimelineView(props) {
   const { completed, legs, current } = props.progress;
-  const last = props.trip.legs.at(-1);
+  const last = legs.at(-1);
 
   return (
     <>
@@ -27,7 +27,7 @@ export function RouteTimelineView(props) {
           <span className="timelineTime">{formatTime(props.trip.arrival)}</span>
           <span className="timelineDot"></span>
           <div>
-            <div className="t2">{last.to.name}</div>
+            <div className="t2">{props.meetup.place}</div>
             <div className="sub">Arrive · meetup starts {formatTime(props.meetup.startTime)}</div>
           </div>
         </div>
@@ -71,11 +71,12 @@ export function RouteTimelineView(props) {
 
     if (leg.kind === "transfer") return <span className="sub">Transfer · {leg.minutes} min</span>;
 
+    const destination = leg === last ? props.meetup.place : leg.to.name;
     const distance = leg.distance ? " · " + leg.distance + " m" : "";
     return (
       <span className="row sub">
         <Footprints size={14} />
-        <span>Walk {leg.minutes} min to {leg.to.name}{distance}</span>
+        <span>Walk {leg.minutes} min to {destination}{distance}</span>
       </span>
     );
   }
