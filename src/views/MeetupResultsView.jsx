@@ -1,5 +1,7 @@
 import { AttendeeView } from "./AttendeeView";
 import { ErrorsView } from "./ErrorsView";
+import { LateVoteView } from "./LateVoteView";
+import { LateVoteHintView } from "./LateVoteHintView";
 import { formatRepChange, formatTime } from "../utilities";
 
 export function MeetupResultsView(props) {
@@ -52,10 +54,6 @@ export function MeetupResultsView(props) {
       props.onReportLate(person.uid);
     }
 
-    function lateVoteClickACB() {
-      props.onLateVote(person.uid);
-    }
-
     const showReport = !props.meetup.liveEnabled && person.uid !== props.me;
     return (
       <li key={person.uid} className="resultRow">
@@ -70,18 +68,9 @@ export function MeetupResultsView(props) {
               {person.endedEarly && " · Meetup ended before deadline"}
             </div>
           )}
-          {person.votedLate
-            ? <div className="sub">The group voted not in time</div>
-            : person.lateVotes.count > 0 && (
-              <div className="sub">{person.lateVotes.count} voted not in time, {person.lateVotes.needed} required</div>
-            )}
+          <LateVoteView person={{ ...person, name: person.username }} onVote={props.onLateVote} />
           {person.approved && <div className="sub">Excused by the group</div>}
           {person.slExcused && <div className="sub">Excused by SL delay</div>}
-          {person.canVoteLate && (
-            <button className="pill sm voteButton" aria-label={(person.iVotedLate ? "Undo vote about " : "Not in time: ") + person.username} onClick={lateVoteClickACB}>
-              {person.iVotedLate ? "Undo vote" : "Not in time"}
-            </button>
-          )}
         </AttendeeView>
         {showReport && (props.reported.includes(person.uid)
           ? <span className="sub">Reported</span>
@@ -92,7 +81,7 @@ export function MeetupResultsView(props) {
   }
 
   function canVoteLateCB(person) {
-    return person.canVoteLate;
+    return person.lateVotes.canVote;
   }
 
   return (
@@ -102,9 +91,7 @@ export function MeetupResultsView(props) {
       <ol className="col resultList" aria-label={props.meetup.liveEnabled ? "Arrival order" : "Participants"}>
         {props.results.map(attendeeRowCB)}
       </ol>
-      {props.results.some(canVoteLateCB) && (
-        <p className="sub">Did someone check in without being there? Vote "Not in time" within 12 hours of the meetup ending. If more than half of the others who joined agree, they get −1 rep.</p>
-      )}
+      {props.results.some(canVoteLateCB) && <LateVoteHintView />}
       {props.results.map(excuseCB)}
     </section>
   );

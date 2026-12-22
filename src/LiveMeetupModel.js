@@ -2,6 +2,7 @@ const MINUTE = 60 * 1000;
 const CHECK_IN_OPENS = 30 * MINUTE; // "I'm here" works from 30 minutes before the start
 const TRIP_OPENS = 2 * 60 * MINUTE; // from 2 hours before the start the ETA is live and positions are shared without opening the map
 const AUTO_FINISH = 3 * 60 * MINUTE; // a meetup the host never finishes is over 3 hours after the start
+const LATE_VOTE_TIME = 30 * MINUTE; // the same limit as in firestore.rules
 const MAX_EXCUSE = 60; // minutes, the same limit as in firestore.rules
 
 // "planned", "live", "finished" or "cancelled". Meetups without liveEnabled are over when they start
@@ -14,15 +15,18 @@ export function meetupPhase(meetup, now) {
 }
 
 // Excuses can be asked for and voted on until a day after the end
-export function excuseWindowOpen(meetup, now, hours = 24) {
+export function excuseWindowOpen(meetup, now) {
   const end = meetup.finishedAt ?? meetup.startTime + AUTO_FINISH;
   return meetup.liveEnabled && meetup.repOn !== false && meetupPhase(meetup, now) === "finished"
-    && now < end + hours * 60 * MINUTE;
+    && now < end + 24 * 60 * MINUTE;
 }
 
-// Votes about who was late close earlier, so there is time left to ask for an excuse
-export function lateVoteWindowOpen(meetup, now) {
-  return excuseWindowOpen(meetup, now, 12);
+// A check-in can be voted on right away, until half an hour after the grace period.
+// Someone who checks in after the grace period can be voted on for half an hour too
+export function lateVoteWindowOpen(meetup, uid, now) {
+  const arrivedAt = meetup.progress?.[uid]?.arrivedAt;
+  return !!meetup.liveEnabled && meetup.repOn !== false && !meetup.cancelledAt && !!arrivedAt
+    && now < Math.max(onTimeUntil(meetup), arrivedAt) + LATE_VOTE_TIME;
 }
 
 export function isOver(meetup, now) {
@@ -59,6 +63,12 @@ export function currentProgress(meetup, uid) {
 // For someone who checked in by mistake. The server still knows the check-in as 0, so an old tab can't remove a real one
 export function canUndoCheckIn(meetup, uid, now) {
   return meetup.answers[uid] === "join" && hasArrived(meetup, uid) && !isOver(meetup, now);
+}
+
+// Too late, and nothing says that they are still on the way
+export function hasMissed(meetup, uid, now) {
+  const eta = currentProgress(meetup, uid)?.eta;
+  return !hasArrived(meetup, uid) && now > excusedUntil(meetup, uid) && !(eta >= now);
 }
 
 export function canCheckIn(meetup, uid, now) {

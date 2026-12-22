@@ -1,4 +1,4 @@
-import { tripWithArrival } from "./LiveMeetupModel";
+import { journeyKey, tripWithArrival } from "./LiveMeetupModel";
 
 const TIMEOUT = 15 * 1000; // ms
 const BUSY = "SL is busy. Try again later.";
@@ -41,8 +41,9 @@ export function cancelTripSearch() {
   journeyRequest?.abort();
 }
 
-// from is either a stop {id} or a GPS position {coord}
-export async function searchTrips(from, toCoord, arriveBy, departAt) {
+// from is either a stop {id} or a GPS position {coord}.
+// Finds trips that arrive in time, or that leave after each of the given departures
+export async function searchTrips(from, toCoord, arriveBy, departures) {
   cancelTripSearch();
   journeyRequest = new AbortController();
   const { signal } = journeyRequest;
@@ -54,18 +55,34 @@ export async function searchTrips(from, toCoord, arriveBy, departAt) {
   await new Promise(waitACB);
   signal.throwIfAborted();
 
-  const date = new Date(departAt ?? arriveBy);
-  const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
-    type_origin: from.coord ? "coord" : "any",
-    name_origin: from.coord ? toSlCoord(from.coord) : from.id,
-    type_destination: "coord",
-    name_destination: toSlCoord(toCoord),
-    calc_number_of_trips: 3,
-    itd_date: toSlDate(date),
-    itd_time: toSlTime(date),
-    itd_trip_date_time_dep_arr: departAt ? "dep" : "arr",
-  })
-  return request(url, signal).then(getJourneysACB);
+  const searches = departures.length > 0 ? departures.map(leaveAfterCB) : [searchAt(arriveBy, "arr")];
+  const trips = (await Promise.all(searches)).flat();
+  return trips.filter(isFirstCB);
+
+  function leaveAfterCB(time) {
+    return searchAt(time, "dep");
+  }
+  function isFirstCB(trip, index) {
+    function isSameCB(other) {
+      return journeyKey(other) === journeyKey(trip);
+    }
+    return trips.findIndex(isSameCB) === index;
+  }
+
+  function searchAt(time, timeIs) {
+    const date = new Date(time);
+    const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
+      type_origin: from.coord ? "coord" : "any",
+      name_origin: from.coord ? toSlCoord(from.coord) : from.id,
+      type_destination: "coord",
+      name_destination: toSlCoord(toCoord),
+      calc_number_of_trips: 3,
+      itd_date: toSlDate(date),
+      itd_time: toSlTime(date),
+      itd_trip_date_time_dep_arr: timeIs,
+    })
+    return request(url, signal).then(getJourneysACB);
+  }
 
   function getJourneysACB(body) {
     // SL leaves out journeys and sends a message instead, e.g. when the date is too far ahead or nothing connects

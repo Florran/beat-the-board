@@ -1,7 +1,6 @@
 import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
-import { nextMeetup } from "./utilities";
 import { connectLocationWatch, scheduleLocationSharing } from "./locationService";
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
@@ -48,8 +47,8 @@ connectLocationWatch(reactiveModel, reaction);
 
 // The timer and changes to my starting point use the same planning rules.
 function tripInputsACB() {
-  const { profile, meetups, now, homeStop, tripStarts, defaultStart, myLocation } = reactiveModel;
-  const next = profile && nextMeetup(meetups, now, profile.uid);
+  const { profile, now, homeStop, tripStarts, defaultStart, myLocation } = reactiveModel;
+  const next = profile && reactiveModel.nextMeetup();
   return [next, now, homeStop, tripStarts, defaultStart, myLocation, reactiveModel.chosenTripIndex];
 }
 function updateTripACB([next]) {

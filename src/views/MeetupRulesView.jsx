@@ -20,13 +20,23 @@ export function MeetupRulesView(props) {
       </summary>
       <div className="ruleDetails">
         <div>
+          <strong>Rep</strong>
+          <p className="sub">On time: +1. Late{meetup.liveEnabled && " or no check-in"}: −1. Excused by SL or the group: 0.</p>
+        </div>
+        <div>
           <strong>SL delays</strong>
           <p className="sub">{slRuleText(meetup)}</p>
         </div>
         {meetup.liveEnabled && (
           <div>
             <strong>Missed check-in</strong>
-            <p className="sub">Missing check-in counts as late. If nobody checks in, everyone gets 0 rep. Up to 12 hours after the meetup, the others can vote that someone who checked in wasn't there in time.</p>
+            <p className="sub">Missing check-in counts as late. If nobody checks in, everyone gets 0 rep.</p>
+          </div>
+        )}
+        {meetup.liveEnabled && (
+          <div>
+            <strong>Not in time</strong>
+            <p className="sub">When someone checks in, the others can vote that they aren't here. It takes more than half, until 30 minutes after the grace period, or after a later check-in. Otherwise the check-in counts.</p>
           </div>
         )}
       </div>

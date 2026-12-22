@@ -271,7 +271,7 @@ button {
   background: var(--card);
 }
 
-.pill.on {
+.pill.on, .pill[aria-pressed="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--card);

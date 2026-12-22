@@ -1,4 +1,5 @@
 import { onTimeUntil, excusedUntil, excusableDelay, isTooEarlyForTrip, currentProgress } from "./LiveMeetupModel";
+import { lateVotesAbout } from "./ReputationModel";
 import { formatTime } from "./utilities";
 
 const MINUTE = 60 * 1000;
@@ -39,7 +40,7 @@ export function arrivalStatus(meetup, uid, now) {
   const time = progress ? "ETA " + formatTime(progress.eta) : "";
   // too late and nothing says they are still coming. Someone on the way keeps their ETA
   if (now > excused && !(progress?.eta >= now)) return { key: "missed", tone: lateTone, label: "not checked in", time, detail };
-  if (!progress) return { key: "notSharing", tone: "neutral", label: "not sharing ETA", time, detail: "" };
+  if (!progress) return { key: "notSharing", tone: "neutral", label: "no ETA yet", time, detail: "" };
 
   // hours ahead the ETA is the planned trip, which SL isn't asked about again until later
   if (!isTooEarlyForTrip(meetup, now) && now - progress.updatedAt > STALE_AFTER) {
@@ -72,8 +73,14 @@ export function arrivalRows(meetup, me, now, positions = []) {
       if (status.key === "missed") status.time = "";
       status.gps = "GPS " + formatTime(gps.updatedAt);
     }
+    const lateVotes = lateVotesAbout(meetup, now, uid, me);
+    if (lateVotes.decided) {
+      status.label = "voted not in time";
+      status.tone = "late";
+    }
     return {
       uid,
+      lateVotes,
       name: meetup.names?.[uid] || "Someone",
       isMe: uid === me,
       isHost: uid === meetup.host,
