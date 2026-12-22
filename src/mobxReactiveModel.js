@@ -96,20 +96,6 @@ function placeChangedACB() {
 }
 reaction(placeSearchTextACB, placeChangedACB);
 
-// Same as above for the starting location
-let startSearchTimer = null;
-function startSearchTextACB() {
-  return reactiveModel.startSearchText;
-}
-function searchStartsACB() {
-  reactiveModel.searchStarts();
-}
-function startTextChangedACB() {
-  clearTimeout(startSearchTimer);
-  startSearchTimer = setTimeout(searchStartsACB, 400);
-}
-reaction(startSearchTextACB, startTextChangedACB);
-
 // Same as above for changing the start on the route page
 let routeStartTimer = null;
 function routeStartTextACB() {

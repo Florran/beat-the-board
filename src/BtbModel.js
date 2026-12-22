@@ -23,7 +23,6 @@ function emptyMeetupDraft() {
     coordFromSearch: false, // true while coord belongs to the chosen search hit
     showProblems: false, // true after trying to create the meetup too early
     problemsOpen: false, // the popup about it, which can be closed while the fields stay marked
-    startText: "", start: null, // where I travel from, set by choosing a place from the search
     graceMinutes: 0,
     slExcuse: true,
     repOn: true, // false for casual meetups that don't change anyone's reputation
@@ -112,8 +111,6 @@ export const model = {
   nextTripPromiseState: {},
   placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
   placeSearchPromiseState: {},
-  startSearchText: "", // the same for the starting location
-  startSearchPromiseState: {},
   routeStartMeetupId: null, // the meetup I am changing the start for on the route page, null when not changing it
   routeStartText: "",
   routeStartPromiseState: {},
@@ -206,7 +203,6 @@ export const model = {
     this.chosenTripIndex = 0;
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
-    this.startSearchText = "";
     this.tripStarts = {};
     this.editRouteStart(null);
     this.upcomingExpanded = false;
@@ -219,7 +215,6 @@ export const model = {
     cancelTripSearch();
     resolvePromise(null, this.nextTripPromiseState);
     resolvePromise(null, this.placeSearchPromiseState);
-    resolvePromise(null, this.startSearchPromiseState);
     resolvePromise(null, this.homeStopSearchPromiseState);
     this.meetupFeed = [];
     this.meetupFeedLoaded = false;
@@ -281,23 +276,6 @@ export const model = {
     }
 
     resolvePromise(searchPlaces(text), this.placeSearchPromiseState);
-  },
-
-  // A changed text no longer matches the chosen place
-  setNewMeetupStart(text) {
-    this.newMeetup = { ...this.newMeetup, startText: text, start: null };
-    this.startSearchText = text;
-  },
-
-  chooseNewMeetupStart(place) {
-    this.newMeetup = { ...this.newMeetup, startText: place.name, start: savedPlace(place) };
-    this.startSearchText = "";
-    resolvePromise(null, this.startSearchPromiseState);
-  },
-
-  searchStarts() {
-    const text = this.startSearchText.trim();
-    resolvePromise(text.length < 2 ? null : searchPlaces(text), this.startSearchPromiseState);
   },
 
   // Opens the search for another start of the route to a meetup, null closes it
@@ -484,8 +462,6 @@ export const model = {
   resetNewMeetup() {
     this.newMeetup = emptyMeetupDraft();
     this.placeSearchText = "";
-    this.startSearchText = "";
-    resolvePromise(null, this.startSearchPromiseState);
   },
 
   closeMeetupProblems() {
@@ -535,8 +511,6 @@ export const model = {
       slExcuse: draft.slExcuse,
     };
 
-    // kept outside the meetup, since the other members can read everything in it
-    if (draft.start) this.tripStarts = { ...this.neededTripStarts(), [meetup.id]: draft.start };
     this.meetups = [...this.meetups, meetup];
     this.resetNewMeetup();
     return true;

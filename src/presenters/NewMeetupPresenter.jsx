@@ -15,12 +15,6 @@ const NewMeetup = observer(
     function placeSelectACB(place) {
       props.model.chooseNewMeetupPlace(place);
     }
-    function startChangeACB(text) {
-      props.model.setNewMeetupStart(text);
-    }
-    function startSelectACB(place) {
-      props.model.chooseNewMeetupStart(place);
-    }
     function coordSelectACB(coord) {
       props.model.setNewMeetupCoord(coord);
     }
@@ -65,9 +59,6 @@ const NewMeetup = observer(
         place={draft.place}
         placeSearch={placeSearch(props.model.placeSearchPromiseState)}
         coord={draft.coord}
-        start={draft.startText}
-        startSearch={placeSearch(props.model.startSearchPromiseState)}
-        startChosen={!!draft.start}
         date={draft.date}
         today={toDateInput(now)}
         tomorrow={toDateInput(addDays(now, 1))}
@@ -86,8 +77,6 @@ const NewMeetup = observer(
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
         onPlaceSelect={placeSelectACB}
-        onStartChange={startChangeACB}
-        onStartSelect={startSelectACB}
         onCoordSelect={coordSelectACB}
         onDateChange={dateChangeACB}
         onTimeChange={timeChangeACB}

@@ -91,7 +91,6 @@ export function PlaceSearchView(props) {
         autoComplete="off"
         autoFocus={props.autoFocus}
         aria-label={props.label}
-        aria-describedby={props.describedBy}
         aria-invalid={props.invalid}
         aria-autocomplete="list"
         aria-expanded={showList}
