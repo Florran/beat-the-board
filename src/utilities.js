@@ -186,7 +186,6 @@ export function meetupDraftProblems(draft, now) {
   if (draft.place.trim() === "") problems.place = draft.coord ? "A name for the place" : "A location";
   else if (!draft.coord) problems.place = "The exact location, from the search or by tapping the map";
   if (!(meetupStartTime(draft.date, draft.time) > now)) problems.time = "A start time later than now";
-  if (draft.startText.trim() !== "" && !draft.start) problems.start = "A starting location from the search, or leave it empty";
   if (!isValidGrace(draft.graceMinutes)) problems.grace = "A grace period of 0 to 60 whole minutes";
   return problems;
 }

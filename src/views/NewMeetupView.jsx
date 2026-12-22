@@ -53,10 +53,6 @@ export function NewMeetupView(props) {
   const count = props.invited.length;
   const createText = count === 0 ? "Create" : "Create & send " + count + (count === 1 ? " invite" : " invites");
 
-  let startHint = "Leave empty to use your usual starting point. Only you can see this";
-  if (props.startChosen) startHint = "Your route to this meetup starts here. Only you can see this";
-  else if (props.start.trim() !== "") startHint = "Choose a place from the search to start there";
-
   const details = (
     <div className="col meetupForm">
       <div className="between">
@@ -69,8 +65,6 @@ export function NewMeetupView(props) {
 
       <div className="label">Where & when</div>
       <PlaceSearchView label="Location" placeholder="Search for a stop or an address" invalid={!!props.problems.place} text={props.place} search={props.placeSearch} onTextChange={props.onPlaceChange} onSelect={props.onPlaceSelect} />
-      <PlaceSearchView label="Starting location" describedBy="startHint" invalid={!!props.problems.start} placeholder="Starting location (optional)" text={props.start} search={props.startSearch} onTextChange={props.onStartChange} onSelect={props.onStartSelect} />
-      <div id="startHint" className="sub">{startHint}</div>
       <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
       <div className="sub">
         {props.coord ? "Tap the map to adjust the position" : "Search for the place or tap the map to set the position"}
