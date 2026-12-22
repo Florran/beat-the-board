@@ -2,7 +2,7 @@ import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
-import { nextMeetup, mapBounds, tripStartPoint, sharedPositions, declinedPeople } from "../utilities";
+import { mapLayout, tripStatusText, nextMeetup, sharedPositions, declinedPeople } from "../utilities";
 import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
@@ -28,6 +28,9 @@ const Meetup = observer(
     const meetup = props.model.findMeetup(props.model.currentMeetupId);
     if (!meetup) return <NothingChosenView page="meetup" />;
 
+    function selectLegACB(index) {
+      props.model.selectLeg(index);
+    }
     function requestExcuseACB(reason) {
       props.model.requestExcuse(meetup.id, reason);
     }
@@ -82,7 +85,7 @@ const Meetup = observer(
     // Past meetups only show the venue, never today's start or live positions.
     const isNext = !over && nextMeetup(props.model.meetups, now, me)?.id === meetup.id;
     const trip = over || hasArrived(meetup, me) ? null : props.model.tripTo(meetup.id);
-    const start = over ? null : props.model.startCoord(meetup.id) || tripStartPoint(trip);
+    const progress = props.model.progressFor(trip);
     const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
     const arrivals = arrivalRows(meetup, me, now, live);
     const aside = isNext ? <Route model={props.model} besideMeetup /> : feed;
@@ -97,7 +100,7 @@ const Meetup = observer(
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
         >
-          {trip && <MeetupTripView trip={trip} now={now} hasRoute={isNext} />}
+          {trip && <MeetupTripView trip={trip} status={tripStatusText(trip, progress, now)} hasRoute={isNext} />}
           {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
           {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
         </MeetupHeaderView>
@@ -126,10 +129,8 @@ const Meetup = observer(
         {meetup.coord && (
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
-            start={start}
-            legs={trip ? trip.legs : []}
-            bounds={mapBounds(meetup, trip, start, live)}
-            people={live}
+            layout={mapLayout(meetup, progress, over ? null : props.model.startCoord(meetup.id), live, me)}
+            onSelectLeg={props.model.tripDeparted() ? selectLegACB : undefined}
           />
         )}
         {!over && (meetup.liveEnabled ? (

@@ -24,9 +24,24 @@ function responseJsonACB(r) {
   return r.json()
 }
 
+export function cancelTripSearch() {
+  journeyRequest?.abort();
+}
+
 // from is either a stop {id} or a GPS position {coord}
-export function searchTrips(from, toCoord, arriveBy) {
-  const date = new Date(arriveBy);
+export async function searchTrips(from, toCoord, arriveBy, departAt) {
+  cancelTripSearch();
+  journeyRequest = new AbortController();
+  const { signal } = journeyRequest;
+
+  // Give rapid changes of starting point time to settle before contacting SL.
+  function waitACB(resolve) {
+    setTimeout(resolve, 400);
+  }
+  await new Promise(waitACB);
+  signal.throwIfAborted();
+
+  const date = new Date(departAt ?? arriveBy);
   const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
     type_origin: from.coord ? "coord" : "any",
     name_origin: from.coord ? toSlCoord(from.coord) : from.id,
@@ -35,15 +50,13 @@ export function searchTrips(from, toCoord, arriveBy) {
     calc_number_of_trips: 3,
     itd_date: toSlDate(date),
     itd_time: toSlTime(date),
-    itd_trip_date_time_dep_arr: "arr", // This makes SL treat it as arrival time, default is departure
+    itd_trip_date_time_dep_arr: departAt ? "dep" : "arr",
   })
-  journeyRequest?.abort();
-  journeyRequest = new AbortController();
-  return request(url, journeyRequest.signal).then(getJourneysACB);
+  return request(url, signal).then(getJourneysACB);
 
   function getJourneysACB(body) {
     // SL leaves out journeys and sends a message instead, e.g. when the date is too far ahead or nothing connects
-    if (!body.journeys?.length) throw new Error("SL found no trip for this meetup");
+    if (!body.journeys?.length) return [];
     return body.journeys.map(journeyToTripCB)
   }
 
@@ -129,21 +142,6 @@ export function searchPlaces(text, onlyStops) {
       detail: location.parent?.name,
       coord: location.coord,
     };
-  }
-}
-
-// Finds the name of the address or place at a coordinate, where the user is right now
-export function placeAt(coord) {
-  const url = JOURNEY_BASE_URL + "/stop-finder" + "?" + new URLSearchParams({
-    name_sf: toSlCoord(coord),
-    type_sf: "coord",
-  })
-  return request(url).then(placeNameACB);
-
-  function placeNameACB(body) {
-    const location = body.locations && body.locations[0];
-    if (!location) throw new Error("SL knows no place at this position");
-    return location.disassembledName || location.name;
   }
 }
 

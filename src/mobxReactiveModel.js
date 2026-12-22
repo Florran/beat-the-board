@@ -1,7 +1,7 @@
 import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
-import { nextMeetup, roundedLocation } from "./utilities";
+import { nextMeetup } from "./utilities";
 import { connectLocationWatch, scheduleLocationSharing } from "./locationService";
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
@@ -45,9 +45,9 @@ connectLocationWatch(reactiveModel, reaction);
 
 // The timer and changes to my starting point use the same planning rules.
 function tripInputsACB() {
-  const { profile, meetups, now, homeStop, tripStarts, useMyLocation, myLocation } = reactiveModel;
+  const { profile, meetups, now, homeStop, tripStarts, defaultStart, myLocation } = reactiveModel;
   const next = profile && nextMeetup(meetups, now, profile.uid);
-  return [next, now, homeStop, tripStarts, useMyLocation, myLocation, reactiveModel.chosenTripIndex];
+  return [next, now, homeStop, tripStarts, defaultStart, myLocation, reactiveModel.chosenTripIndex];
 }
 function updateTripACB([next]) {
   if (!document.hidden) reactiveModel.updateTrip(next);
@@ -71,16 +71,6 @@ function shareTripACB(trip) {
   if (trip) reactiveModel.shareTripProgress(trip);
 }
 reaction(chosenTripACB, shareTripACB);
-
-// Look up the name of where I am while the You page shows it, again after moving about 100 m
-function myPlaceACB() {
-  const location = reactiveModel.myLocation;
-  return !document.hidden && reactiveModel.currentPath === "/you" && reactiveModel.useMyLocation && location ? roundedLocation(location) : "";
-}
-function lookUpMyPlaceACB(key) {
-  if (key) reactiveModel.lookUpMyPlace();
-}
-reaction(myPlaceACB, lookUpMyPlaceACB);
 
 // When the New meetup page is opened, make sure the draft's date isn't in the past
 function currentPathACB() {

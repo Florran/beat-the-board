@@ -1,7 +1,7 @@
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
+import { mapLayout, tripStatusText, pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
 import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
@@ -63,6 +63,7 @@ const Home = observer(
     const tripState = props.model.nextTripPromiseState;
     const arrived = next && hasArrived(next, me);
     const trip = arrived ? null : props.model.chosenTrip();
+    const progress = props.model.progressFor(trip);
     const { meetups, meetupsListener, reputation, positions, sharingPreference } = props.model.syncErrors;
 
     return (
@@ -80,8 +81,15 @@ const Home = observer(
           />
         )}
         {/* without a trip, e.g. when SL found none, the meetup is still shown */}
-        {next && (trip || arrived || !tripState.promise || tripState.error
-          ? <NextMeetupView meetup={next} trip={trip} hasRoute={!!next.coord && !arrived} now={props.model.now} onMeetupSelect={meetupSelectACB} />
+        {next && (props.model.tripOptions || arrived || !tripState.promise || tripState.error
+          ? <NextMeetupView
+              meetup={next}
+              trip={trip}
+              status={tripStatusText(trip, progress, props.model.now)}
+              layout={trip && mapLayout(next, progress)}
+              hasRoute={!!next.coord && !arrived}
+              onMeetupSelect={meetupSelectACB}
+            />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {upcoming.length > 0 && (
