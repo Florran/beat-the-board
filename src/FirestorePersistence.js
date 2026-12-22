@@ -45,6 +45,7 @@ export function connectToPersistence(model, watchFunction) {
     model.setHomeStop(data.homeStop || null);
     model.setTripStarts(data.tripStarts || {}, data.defaultStart);
     model.setDelayFloor(data.delayFloor || null);
+    model.setReplan(data.replan || null);
 
     model.setReady(true); // last, so nothing is saved before everything is read
 
@@ -114,11 +115,11 @@ export function connectToPersistence(model, watchFunction) {
   function tripStartsACB() {
     const delay = model.delayToKeep();
     if (!document.hidden) delayToSave = delay;
-    return [model.tripStarts, model.defaultStart, delayToSave];
+    return [model.tripStarts, model.defaultStart, delayToSave, model.replan];
   }
 
   // Only what changed is written, so another open tab or device can't erase a start it doesn't know about
-  function saveTripStartsACB([starts, defaultStart, floor], [previous, oldDefault, oldFloor]) {
+  function saveTripStartsACB([starts, defaultStart, floor, replan], [previous, oldDefault, oldFloor, oldReplan]) {
     if (!model.user || !model.ready) return;
 
     function isChangedCB(meetupId) {
@@ -131,6 +132,8 @@ export function connectToPersistence(model, watchFunction) {
     const fields = {};
     if (defaultStart !== oldDefault) fields.defaultStart = defaultStart;
     if (floor?.meetupId !== oldFloor?.meetupId || floor?.minutes !== oldFloor?.minutes) fields.delayFloor = floor || deleteField();
+    // one for another meetup is ignored when it is read, and it can come from another tab
+    if (replan && replan.at !== oldReplan?.at) fields.replan = replan;
     if (changes.length) fields.tripStarts = Object.fromEntries(changes);
     if (Object.keys(fields).length) setDoc(doc(db, COLLECTION, model.user.uid), fields, { merge: true }).catch(saveErrorACB);
   }

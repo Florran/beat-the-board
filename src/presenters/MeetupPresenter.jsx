@@ -2,7 +2,7 @@ import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canUndoCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
-import { mapLayout, tripStatusText, nextMeetup, sharedPositions, declinedPeople } from "../utilities";
+import { mapLayout, tripStatusText, sharedPositions, declinedPeople } from "../utilities";
 import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
@@ -56,6 +56,12 @@ const Meetup = observer(
     function finishACB() {
       props.model.finishMeetup(meetup.id);
     }
+    function askFinishACB() {
+      props.model.setMeetupToFinish(meetup.id);
+    }
+    function notFinishACB() {
+      props.model.setMeetupToFinish(null);
+    }
     function copyJoinCodeACB() {
       props.model.copyCode(meetup.id);
     }
@@ -93,7 +99,7 @@ const Meetup = observer(
     const myResult = results && results.find(isMeCB);
 
     // Past meetups only show the venue, never today's start or live positions.
-    const isNext = !over && nextMeetup(props.model.meetups, now, me)?.id === meetup.id;
+    const isNext = !over && props.model.nextMeetup()?.id === meetup.id;
     const trip = over || hasArrived(meetup, me) ? null : props.model.tripTo(meetup.id);
     const progress = props.model.progressFor(trip);
     const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
@@ -156,7 +162,12 @@ const Meetup = observer(
             waitingToFinish={phase === "live" && meetup.host === me}
             onCheckIn={checkInACB}
             onUndoCheckIn={undoCheckInACB}
+            repOn={meetup.repOn !== false}
+            askingToFinish={props.model.meetupToFinish === meetup.id}
+            onAskFinish={askFinishACB}
+            onStay={notFinishACB}
             onFinish={finishACB}
+            onLateVote={lateVoteACB}
             errors={[meetups, meetupsListener, positions, positionsListener, props.model.liveEtaErrorFor(meetup.id)]}
           />
         ) : (

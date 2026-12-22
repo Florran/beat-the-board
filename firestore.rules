@@ -163,29 +163,38 @@ service cloud.firestore {
         && request.resource.data.progress[request.auth.uid].updatedAt is number
         && validArrival();
       }
-      // excuses and votes about them, by those who joined and some hours after the end
-      function inVotingWindow(hours) {
+      // excuses and votes about them, by those who joined and up to a day after the end
+      function inVotingWindow() {
         let me = request.auth.uid;
         let end = resource.data.get("finishedAt", resource.data.startTime + 3 * 60 * 60 * 1000);
         return resource.data.liveEnabled == true && resource.data.get("repOn", true) == true
           && !("cancelledAt" in resource.data)
-          && isAfter(end) && now() < end + hours * 60 * 60 * 1000
+          && isAfter(end) && now() < end + 24 * 60 * 60 * 1000
           && me in resource.data.members && resource.data.answers[me] == "join";
       }
-      // everyone has one list of the people they think were not there in time
-      function validLateVotes() {
+      // lateVoteUid is the one person whose check-in I vote on. The vote is the time of that check-in
+      function validLateVote() {
+        let me = request.auth.uid;
+        let uid = request.resource.data.lateVoteUid;
+        let before = resource.data.get("lateVotes", {});
         let votes = request.resource.data.lateVotes;
-        let mine = votes[request.auth.uid];
-        return votes.diff(resource.data.get("lateVotes", {})).affectedKeys().hasOnly([request.auth.uid])
-          && mine is list
-          && mine.size() <= resource.data.members.size()
-          && resource.data.members.hasAll(mine)
-          && !(request.auth.uid in mine);
+        let old = before.get(me, {}) is map ? before.get(me, {}) : {};
+        let arrivedAt = resource.data.progress[uid].arrivedAt;
+        return resource.data.liveEnabled == true && resource.data.get("repOn", true) == true
+          && !("cancelledAt" in resource.data)
+          && uid != me
+          && me in resource.data.members && resource.data.answers[me] == "join"
+          && uid in resource.data.members && resource.data.answers[uid] == "join"
+          && arrivedAt is number && arrivedAt > 0
+          && (isBefore(resource.data.startTime + (resource.data.get("graceMinutes", 0) + 30) * 60 * 1000)
+            || isBefore(arrivedAt + 30 * 60 * 1000))
+          && votes.diff(before).affectedKeys().hasOnly([me])
+          && votes[me].diff(old).affectedKeys().hasOnly([uid])
+          && votes[me].get(uid, arrivedAt) == arrivedAt;
       }
       allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lateVotes"])
-        && inVotingWindow(12)
-        && validLateVotes();
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lateVotes", "lateVoteUid"])
+        && validLateVote();
       // excuseUid identifies the one entry whose nested changes the rules must check.
       function validExcuseChange() {
         let me = request.auth.uid;
@@ -193,7 +202,7 @@ service cloud.firestore {
         let before = resource.data.get("excuseRequests", {});
         let after = request.resource.data.excuseRequests;
         let entry = after[uid];
-        return inVotingWindow(24)
+        return inVotingWindow()
           && uid in resource.data.members && resource.data.answers[uid] == "join"
           && after.diff(before).affectedKeys().hasOnly([uid])
           && ((uid == me && !(uid in before)

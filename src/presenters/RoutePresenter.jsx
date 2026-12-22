@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { canStartTrip, canUndoCheckIn, isTooEarlyForTrip, hasArrived, tripDisruption } from "../LiveMeetupModel";
-import { mapLayout, tripStatusText, nextMeetup, cancelledMeetups, routeOptions } from "../utilities";
+import { mapLayout, tripStatusText, hasLeft, cancelledMeetups, routeOptions } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
@@ -18,7 +18,7 @@ import { NothingChosenView } from "../views/NothingChosenView";
 const Route = observer(
   function RouteRenderer(props) {
     const me = props.model.profile.uid;
-    const meetup = nextMeetup(props.model.meetups, props.model.now, me);
+    const meetup = props.model.nextMeetup();
 
     // someone can already be on the way to a meetup that is cancelled
     function couldBeOnTheWayCB(cancelled) {
@@ -58,7 +58,7 @@ const Route = observer(
       props.model.undoCheckIn(meetup.id);
     }
     const trip = arrived ? null : props.model.chosenTrip();
-    const started = !arrived && props.model.tripDeparted();
+    const started = !!trip && hasLeft(trip, props.model.now);
     const sharing = canStartTrip(meetup, props.model.profile.uid, props.model.now);
     const progress = props.model.progressFor(trip);
     const people = props.model.sharingMeetupId() === meetup.id && props.model.myLocation

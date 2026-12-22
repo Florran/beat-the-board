@@ -1,7 +1,7 @@
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { mapLayout, tripStatusText, pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
+import { mapLayout, tripStatusText, pendingInvites, pastMeetups, upcomingMeetups, cancelledMeetups } from "../utilities";
 import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
@@ -46,7 +46,7 @@ const Home = observer(
     }
     const pastWithReputation = past.map(withReputationCB);
 
-    const next = nextMeetup(props.model.meetups, props.model.now, me);
+    const next = props.model.nextMeetup();
     function isNotNextCB(meetup) {
       return meetup.id !== next.id;
     }

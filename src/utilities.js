@@ -1,4 +1,4 @@
-import { isOver, hasArrived, currentProgress, plannedDuration } from "./LiveMeetupModel";
+import { isOver, hasArrived, hasMissed, tripOpensAt, currentProgress, plannedDuration } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -81,12 +81,19 @@ export function upcomingMeetups(meetups, now, me) {
 }
 
 // The one to travel to next. After checking in that is the following meetup, even if the first one isn't finished
-export function nextMeetup(meetups, now, me) {
+// Someone who has just replanned is still on their way, even before SL has given them a new ETA
+export function nextMeetup(meetups, now, me, replan) {
   function isNotThereYetCB(meetup) {
     return !hasArrived(meetup, me);
   }
+  // a missed meetup is over in 3 hours at most, so it must not hold up one that starts soon
+  function isStillNextCB(meetup, index, waiting) {
+    const following = waiting[index + 1];
+    const replanned = replan?.meetupId === meetup.id && now < replan.at + 5 * 60 * 1000;
+    return !following || replanned || now < tripOpensAt(following) || !hasMissed(meetup, me, now);
+  }
   const upcoming = upcomingMeetups(meetups, now, me);
-  return upcoming.find(isNotThereYetCB) || upcoming[0];
+  return upcoming.filter(isNotThereYetCB).find(isStillNextCB) || upcoming[0];
 }
 
 // What the meetup's rules say about SL delays
@@ -194,21 +201,48 @@ export function isValidMeetupDraft(draft, now) {
   return Object.keys(meetupDraftProblems(draft, now)).length === 0;
 }
 
-export function leaveText(departureIso, now) {
+// The last moment to leave and still catch the first ride, which can be delayed. null when there is only a walk
+export function lastDeparture(trip) {
+  function isRideCB(leg) {
+    return leg.kind === "ride";
+  }
+  function addDurationCB(sum, leg) {
+    return sum + plannedDuration(leg);
+  }
+  const first = trip.legs.findIndex(isRideCB);
+  if (first === -1) return null;
+  return Date.parse(trip.legs[first].from.time) - trip.legs.slice(0, first).reduce(addDurationCB, 0);
+}
+
+export function canCatch(trip, now) {
+  const last = lastDeparture(trip);
+  if (last !== null) return last > now;
+  return Date.parse(trip.departure) > now - 60 * 1000; // SL searches in whole minutes, so a walk from now can start a bit earlier
+}
+
+// tripDeparted uses the timetable, this one waits for a delayed ride
+export function hasLeft(trip, now) {
+  return tripDeparted(trip, now) && (lastDeparture(trip) ?? 0) <= now;
+}
+
+function leaveText(trip, now) {
+  const departureIso = trip.departure;
+  if (hasLeft(trip, now)) return { label: "Left", value: formatTime(lastDeparture(trip) ?? departureIso) };
   const minutes = Math.round((new Date(departureIso) - now) / 60000);
   if (minutes <= 0) return { label: "Leave", value: "NOW" };
   if (minutes < 60) return { label: "Leave in", value: minutes + " MIN" };
-  return { label: "Leave " + formatDay(departureIso), value: formatTime(departureIso) };;
+  return { label: "Leave " + formatDay(departureIso), value: formatTime(departureIso) };
 }
 
 export function tripStatusText(trip, progress, now) {
   if (!trip) return null;
   if (progress.offRoute) return { label: "Location", value: "Off route", arrival: "SL arrival", pill: "Off route" };
-  const leave = leaveText(trip.departure, now);
+  const leave = leaveText(trip, now);
+  const left = hasLeft(trip, now);
   let pill = leave.label + " " + leave.value.toLowerCase();
-  if (tripDeparted(trip, now)) pill = progress.matched ? "Near route" : "Planned route";
+  if (left) pill = progress.matched ? "Near route" : "Planned route";
   if (progress.stale) pill = "Location out of date";
-  if (progress.manual && tripDeparted(trip, now)) pill = "Manual progress";
+  if (progress.manual && left) pill = "Manual progress";
   return { ...leave, arrival: "Arrive", pill };
 }
 

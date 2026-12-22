@@ -33,8 +33,8 @@ export function repairedMeetup(meetup) {
   function addNameCB(names, uid) {
     return { ...names, [uid]: isText(meetup.names[uid]) ? meetup.names[uid] : "Unknown" };
   }
-  function hasVotesCB([, uids]) {
-    return Array.isArray(uids);
+  function hasVotesCB([, votes]) {
+    return isMap(votes);
   }
   return {
     ...meetup,

@@ -177,8 +177,14 @@ export function connectMeetupsToPersistence(model, watchFunction) {
                     changes.excuseUid = uid;
                 }
             }
-            const myLateVotes = meetup.lateVotes?.[me];
-            if (myLateVotes && JSON.stringify(myLateVotes) !== JSON.stringify(remote.lateVotes?.[me])) changes["lateVotes." + me] = myLateVotes;
+            // the same for the votes about check-ins, one is changed at a time
+            const myLateVotes = meetup.lateVotes?.[me] || {};
+            const savedLateVotes = remote.lateVotes?.[me] || {};
+            for (const uid of Object.keys({ ...savedLateVotes, ...myLateVotes })) {
+                if (myLateVotes[uid] === savedLateVotes[uid]) continue;
+                changes["lateVotes." + me + "." + uid] = myLateVotes[uid] ?? deleteField();
+                changes.lateVoteUid = uid;
+            }
             const newReports = meetup.reports.filter(isMyNewReportCB);
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 
