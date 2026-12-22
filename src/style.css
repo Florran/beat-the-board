@@ -22,21 +22,24 @@
 
 /* dark mode: the same variables with dark colors */
 [data-theme="dark"] {
-    --bg: #0B0F17;
-    --card: #161B26;
-    --ink: #E5E7EB;
-    --muted: #94A3B8;
-    --line: #263041;
-    --chip: #1F2735;
-        --hero: radial-gradient(140% 120% at 0% 85%, #B5B5B2 0%, #E1E1DF 38%, #FAFAFA 75%);
-}
-[data-theme="dark"] .hero {
-    color: #0F172A;
+    --bg: #101010;
+    --card: #1C1C1C;
+    --ink: #F2F2F2;
+    --muted: #B5B5B5;
+    --line: #393939;
+    --chip: #2C2C2C;
+    --hero: radial-gradient(140% 120% at 0% 85%, #383838 0%, #292929 38%, #222222 75%);
 }
 
 [data-theme="dark"] .hero .sub {
-    color: #475569;
+    color: #C4C4C4;
 }
+
+[data-theme="dark"] .hero .btn.light {
+    background: var(--ink);
+    color: var(--bg);
+}
+
 /* reset all paddings etc to make elements always have their true widths */
 * {
     box-sizing: border-box;
@@ -1038,6 +1041,7 @@ a.btn {
       color: var(--card);
     }
 
+    [data-theme="dark"] .friendCode .card { color: var(--ink); }
     .friendCode .t2 { font-size: 24px; }
     .friendCode .sub:not(.error) { color: inherit; }
     .friendCode .pill { color: var(--ink); }
@@ -1122,9 +1126,8 @@ a.btn {
 }
 
 [data-theme="dark"] .repCard {
-  --soft: #364052;
-  --fire: #aa4000;
-  background: radial-gradient(ellipse 105% 135% at 0% 100%, #bdbdbb, #e1e1df 40%, #fafafa 88%);
+  --soft: #C4C4C4;
+  background: radial-gradient(ellipse 105% 135% at 0% 100%, #383838, #292929 40%, #222222 88%);
 }
 
 .repIdentity, .repStreak .repTitle {
