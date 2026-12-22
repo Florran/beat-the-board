@@ -10,16 +10,18 @@ import { Route } from "./RoutePresenter";
 import { GoogleAuth } from "./GoogleAuthPresenter";
 import { SuspenseView } from "../views/SuspenseView";
 import { ShellView } from "../views/ShellView";
+import { PageErrorView } from "../views/PageErrorView";
 
 function createRouter(model) {
-  return createHashRouter([
+  return createHashRouter([{ errorElement: <PageErrorView />, children: [
     { path: "/", element: <Home model={model} /> },
     { path: "/meetup", element: <Meetup model={model} /> },
     { path: "/new", element: <NewMeetup model={model} /> },
     { path: "/you", element: <You model={model} /> },
     { path: "/friend", element: <FriendProfile model={model} /> },
     { path: "/route", element: <Route model={model} /> },
-  ]);
+    { path: "*", element: <PageErrorView /> },
+  ] }]);
 }
 
 const ReactRoot = observer(

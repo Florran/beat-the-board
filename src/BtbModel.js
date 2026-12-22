@@ -78,7 +78,7 @@ export const model = {
   currentMeetupId: null,
   meetupToExit: null, // the meetup I am asked to confirm cancelling or leaving
   meetupToFinish: null, // the meetup I am asked to confirm finishing
-  leftMeetupId: null, // the meetup I last left, Home tells how to join it again
+  leftMeetupId: null, // the meetup I last left or said no to, Home tells how to join it again
   unsentMeetupIds: [], // meetups with changes that Firestore has not got yet, e.g. when offline
   joinCodeText: "",
   joinCode: null, // the code the persistence should join, null when not joining
@@ -333,6 +333,12 @@ export const model = {
     const changed = this.plannedStart?.id !== this.tripStart()?.id;
     const now = Date.now();
     const trip = this.chosenTrip();
+    if (this.routeStart() === "gps" && this.myLocationError) this.retryMyLocation();
+    // only the refresh failed, so keep the trip while SL is asked again
+    if (trip && this.nextTripPromiseState.error && !changed && !tripDeparted(trip, now)) {
+      this.searchNextTrip(meetup);
+      return;
+    }
     const late = tripDeparted(trip, now) || this.replan || now >= meetup.startTime;
     function isDelayedCB(option) {
       return Date.parse(option.legs[0].from.plannedTime) < now && lastDeparture(option) > now;
@@ -346,7 +352,6 @@ export const model = {
     const from = changed ? now : Math.min(now, ...(trip ? delayed : [this.replan?.from ?? now]));
     // A retry invalidates the old ETA, but is not evidence that an SL delay ended.
     this.clearTripProgress(meetup, !changed);
-    if (this.routeStart() === "gps" && this.myLocationError) this.retryMyLocation();
     this.planNextTrip(meetup, late ? { meetupId: meetup.id, at: now, from } : null);
   },
 
@@ -603,15 +608,15 @@ export const model = {
   setJoinCodeText(text) {
     this.joinCodeText = text;
     this.joinMessage = null;
-    this.leftMeetupId = null;
   },
 
   joinMeetup() {
-    const code = this.joinCodeText.trim().toUpperCase();
-    if (!code) {
+    const letters = this.joinCodeText.toUpperCase().replace(/[^A-Z0-9]/g, ""); // so K7Q2MX works like K7Q-2MX
+    if (!letters) {
       this.joinMessage = { type: "error", text: "Type a join code" };
       return;
     }
+    const code = letters.slice(0, 3) + "-" + letters.slice(3);
     const meetup = this.findMeetup(code);
     if (meetup?.cancelledAt) {
       this.joinMessage = { type: "error", text: "That meetup is cancelled" };
@@ -637,6 +642,9 @@ export const model = {
     const meetup = this.findMeetup(meetupId);
     if (!meetup || isOver(meetup, this.now) || meetup.startTime <= this.now) return;
     this.updateMeetup(meetupId, { answers: { ...meetup.answers, [this.profile.uid]: answer } });
+    if (answer !== "cant") return;
+    this.joinMessage = null;
+    this.leftMeetupId = meetupId;
   },
 
   requestExcuse(meetupId, text) {
@@ -749,18 +757,36 @@ export const model = {
     resolvePromise(search, this.nextTripPromiseState);
   },
 
+  // True when I have shared a trip. Without live ETAs only the delay is saved, 0 when there is none
+  mayBeOnTheWay(meetup) {
+    const uid = this.profile.uid;
+    return meetup.liveEnabled ? !!currentProgress(meetup, uid) : uid in meetup.delays;
+  },
+
   // SL can return different options on refresh. Only update the journey I picked.
   receiveTrips() {
     const { data, error } = this.nextTripPromiseState;
     if (!data && !error) return;
     const chosen = this.chosenTrip();
     if (!chosen) {
-      // SL can include trips that had already left when I replanned
       const { replan } = this;
+      const now = Date.now();
+      const meetup = this.findMeetup(this.plannedMeetupId);
       function canCatchCB(trip) {
-        return canCatch(trip, replan.at);
+        return canCatch(trip, replan ? replan.at : now);
       }
-      this.tripOptions = replan && data ? data.filter(canCatchCB) : data;
+      // After a reload I can already be on a trip that has left
+      if (!data || !meetup || (!replan && this.mayBeOnTheWay(meetup))) {
+        this.tripOptions = data;
+        return;
+      }
+      const options = data.filter(canCatchCB);
+      // When the meetup starts sooner than the trip takes, SL only finds trips that have left, so look for the next ones
+      if (!replan && data.length > 0 && options.length === 0) {
+        this.planNextTrip(meetup, { meetupId: meetup.id, at: now, from: now });
+        return;
+      }
+      this.tripOptions = options;
       return;
     }
 
@@ -1029,8 +1055,6 @@ export const model = {
       return;
     }
     this.answerInvite(meetupId, "cant");
-    this.joinMessage = null;
-    this.leftMeetupId = meetupId;
   },
 
   // Shown as long as it is true, so not when I have joined again or Firestore refused my answer
@@ -1038,9 +1062,9 @@ export const model = {
     const meetup = this.findMeetup(this.leftMeetupId);
     if (!meetup || meetup.answers[this.profile?.uid] !== "cant" || meetupPhase(meetup, this.now) !== "planned") return null;
     if (this.unsentMeetupIds.includes(meetup.id)) {
-      return { type: "pending", text: "Leaving " + meetup.title + ". Not sent yet, keep the app open" };
+      return { type: "pending", text: "Your answer to " + meetup.title + " is not sent yet, keep the app open" };
     }
-    return { type: "success", text: "You left " + meetup.title + ". Join again with the code " + meetup.id };
+    return { type: "success", text: "You are not going to " + meetup.title + ". Changed your mind? Join with the code " + meetup.id };
   },
 
   setUnsentMeetupIds(ids) {

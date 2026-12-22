@@ -22,10 +22,18 @@ export function lineColor(line) {
   return MODE_COLORS[line.mode] || "gray";
 }
 
+// An invite I haven't answered from someone I have blocked
+function isBlockedInvite(meetup, me, blockedUsers) {
+  function isHostCB(user) {
+    return user.uid === meetup.host;
+  }
+  return !meetup.answers[me] && blockedUsers.some(isHostCB);
+}
+
 // Meetups I am invited to but have not answered, until they start
-export function pendingInvites(meetups, now, me) {
+export function pendingInvites(meetups, now, me, blockedUsers) {
   function isOpenInviteCB(meetup) {
-    return !meetup.answers[me] && meetup.startTime > now && !isOver(meetup, now);
+    return !meetup.answers[me] && meetup.startTime > now && !isOver(meetup, now) && !isBlockedInvite(meetup, me, blockedUsers);
   }
   return meetups.filter(isOpenInviteCB);
 }
@@ -35,9 +43,9 @@ function isCancelledAhead(meetup, now) {
 }
 
 // Cancelled meetups I could have gone to, shown until they would have started so nobody goes there
-export function cancelledMeetups(meetups, now, me) {
+export function cancelledMeetups(meetups, now, me, blockedUsers) {
   function isNewsCB(meetup) {
-    return isCancelledAhead(meetup, now) && meetup.answers[me] !== "cant";
+    return isCancelledAhead(meetup, now) && meetup.answers[me] !== "cant" && !isBlockedInvite(meetup, me, blockedUsers);
   }
   return meetups.filter(isNewsCB);
 }

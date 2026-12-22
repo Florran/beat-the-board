@@ -39,6 +39,7 @@ export function NextMeetupView(props) {
             <a className="sub routeLink" href="#/route">See route →</a>
           </div>
         )}
+        {props.tripLoading && <div className="sub" role="status">Finding your SL trip…</div>}
         {!props.trip && props.tripProblem && <div className="sub" role="status">{props.tripProblem}</div>}
         {!props.trip && props.hasRoute && <a className="sub routeLink" href="#/route">See route →</a>}
         {props.trip && props.meetup.coord && (
