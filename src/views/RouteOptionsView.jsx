@@ -48,7 +48,7 @@ export function RouteOptionsView(props) {
 
 function tripInfo(option) {
   const offset = option.minutesFromStart;
-  const margin = offset === 0 ? "At start" : Math.abs(offset) + (offset < 0 ? " min before start" : " min after start");
+  const margin = offset === 0 ? "At meetup time" : Math.abs(offset) + (offset < 0 ? " min before meetup time" : " min after meetup time");
 
   return (
     <>

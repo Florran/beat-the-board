@@ -32,7 +32,7 @@ export function MeetupLiveView(props) {
         <p className="sub">{props.summary.caption} · Keep the app open to update your SL arrival time. Your arrival time is shared with the others. Your position is only shared if you turn it on.</p>
         {props.people.map(personRowCB)}
         {props.canCheckIn && <button className="btn" onClick={checkInClickACB}>I'm here</button>}
-        {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the start.</p>}
+        {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the meetup time.</p>}
         {props.canFinish && <button className="btn" onClick={finishClickACB}>Finish meetup · show results</button>}
         {!props.canFinish && props.waitingToFinish && <p className="sub">You can finish when everyone is here or the grace period is over.</p>}
         <ErrorsView errors={props.errors} />

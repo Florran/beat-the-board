@@ -13,7 +13,7 @@ export function SentRequestsView(props) {
                         <div className="sub">Waiting for answer</div>
                     </div>
                 </div>
-                <button className="pill sm" onClick={cancelACB}>Cancel</button>
+                <button className="pill sm cancelButton" onClick={cancelACB}>Cancel</button>
             </div>
         );
     }
