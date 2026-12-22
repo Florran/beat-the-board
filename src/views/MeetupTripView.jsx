@@ -2,6 +2,7 @@ import { formatTime } from "../utilities";
 
 export function MeetupTripView(props) {
   const { status } = props;
+  if (!props.trip) return <a className="btn routeLink" href="#/meetup/route">See route &rarr;</a>;
 
   return (
     <section className="hero" aria-label="Your trip">
@@ -16,7 +17,7 @@ export function MeetupTripView(props) {
           <span className="num2">{formatTime(props.trip.arrival)}</span>
         </div>
       </div>
-      {props.hasRoute && <a className="btn light routeLink" href="#/route">See route →</a>}
+      <a className="btn light routeLink" href="#/meetup/route">See route →</a>
     </section>
   );
 }

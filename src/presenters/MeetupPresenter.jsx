@@ -33,7 +33,7 @@ const Meetup = observer(
     if (!meetup) return <NothingChosenView page="meetup" />;
 
     function selectLegACB(index) {
-      props.model.selectLeg(index);
+      props.model.selectLeg(index, meetup.id);
     }
     function requestExcuseACB(reason) {
       props.model.requestExcuse(meetup.id, reason);
@@ -99,15 +99,15 @@ const Meetup = observer(
     const myResult = results && results.find(isMeCB);
 
     // Past meetups only show the venue, never today's start or live positions.
-    const isNext = !over && props.model.nextMeetup()?.id === meetup.id;
-    const trip = over || hasArrived(meetup, me) ? null : props.model.tripTo(meetup.id);
-    const progress = props.model.progressFor(trip);
+    const hasRoute = !over && meetup.answers[me] === "join";
+    const trip = hasRoute && !hasArrived(meetup, me) && props.model.routeFor(meetup.id).trip;
+    const progress = props.model.progressFor(trip, meetup.id);
     const live = over ? [] : sharedPositions(props.model.meetupLive, meetup, me, now);
     const arrivals = arrivalRows(meetup, me, now, live);
-    const aside = isNext ? <Route model={props.model} besideMeetup /> : feed;
+    const aside = hasRoute ? <Route model={props.model} selectedMeetup besideMeetup /> : feed;
 
     return (
-      <PageLayoutView aside={aside} stackOnMobile={!isNext}>
+      <PageLayoutView aside={aside} stackOnMobile={!hasRoute}>
         <MeetupHeaderView
           key={meetup.id}
           meetup={meetup}
@@ -116,7 +116,9 @@ const Meetup = observer(
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
         >
-          {trip && <MeetupTripView trip={trip} status={tripStatusText(trip, progress, now)} hasRoute={isNext} />}
+          {hasRoute && !hasArrived(meetup, me) && meetup.coord && (
+            <MeetupTripView trip={trip} status={tripStatusText(trip, progress, now)} />
+          )}
           {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
           {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
         </MeetupHeaderView>
@@ -186,7 +188,7 @@ const Meetup = observer(
             onStay={stayACB}
           />
         )}
-        {isNext && feed}
+        {hasRoute && feed}
       </PageLayoutView>
     );
   }

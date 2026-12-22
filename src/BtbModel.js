@@ -4,7 +4,7 @@ import {
 } from "./LiveMeetupModel";
 import { STALE_AFTER } from "./LiveArrivalsModel";
 import { resolvePromise } from "./resolvePromise";
-import { cancelTripSearch, searchTrips, searchPlaces } from "./slService";
+import { cancelTripSearch, requestTrips, searchTrips, searchPlaces } from "./slService";
 import { tripDeparted, canCatch, lastDeparture, tripProgress, nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
 import { canVoteLate, reputationResult } from "./ReputationModel";
@@ -118,6 +118,7 @@ export const model = {
   pastExpanded: false, // the same for past meetups
   darkMode: false,
   nextTripPromiseState: {},
+  routePreview: null,
   placeSearchText: "", // what the user typed in the place field, empty when there is nothing to search for
   placeSearchPromiseState: {},
   routeStartMeetupId: null, // the meetup I am changing the start for on the route page, null when not changing it
@@ -206,6 +207,8 @@ export const model = {
     this.joinCodeText = "";
     this.joinCode = null;
     this.joinMessage = null;
+    this.routePreview?.controller.abort();
+    this.routePreview = null;
     this.plannedMeetupId = null;
     this.plannedStart = null;
     this.lastTripSearch = 0;
@@ -324,10 +327,15 @@ export const model = {
     else starts[id] = choice;
     this.tripStarts = starts;
     this.editRouteStart(null);
-    if (id === this.plannedMeetupId) this.replanTrip();
+    this.replanTrip(id);
   },
 
-  replanTrip() {
+  replanTrip(id = this.plannedMeetupId) {
+    if (id !== this.plannedMeetupId) {
+      if (this.routeStart(id) === "gps" && this.myLocationError) this.retryMyLocation();
+      this.updateRoutePreview(true);
+      return;
+    }
     const meetup = this.findMeetup(this.plannedMeetupId);
     if (!meetup || !canShareProgress(meetup, this.profile.uid, this.now)) return;
     const changed = this.plannedStart?.id !== this.tripStart()?.id;
@@ -404,10 +412,11 @@ export const model = {
 
   needsMyLocation() {
     if (this.sharingMeetupId()) return true;
+    const open = this.openRouteMeetup();
+    if (open?.coord && this.routeStart(open.id) === "gps" && !hasArrived(open, this.profile.uid)) return true;
     const meetup = this.findMeetup(this.plannedMeetupId);
     if (!this.profile || !meetup?.coord || this.routeStart() !== "gps" || this.signingOut) return false;
-    const viewing = this.currentPath === "/route" ||
-      (this.currentPath === "/meetup" && this.currentMeetupId === meetup.id);
+    const viewing = this.currentPath === "/route";
     return canShareProgress(meetup, this.profile.uid, this.now) &&
       (viewing || canStartTrip(meetup, this.profile.uid, this.now));
   },
@@ -417,8 +426,8 @@ export const model = {
     this.myLocationAttempt = this.myLocationAttempt + 1;
   },
 
-  tripStart() {
-    const start = this.routeStart();
+  tripStart(meetupId) {
+    const start = this.routeStart(meetupId);
     if (start === "gps") return this.myLocation ? { coord: this.myLocation } : null;
     return start ? { id: start.id } : null;
   },
@@ -440,7 +449,10 @@ export const model = {
   // where I start on the way to a meetup, for showing on the map
   startCoord(meetupId = this.plannedMeetupId) {
     const start = this.routeStart(meetupId);
-    if (start === "gps") return meetupId === this.plannedMeetupId ? this.plannedStart?.coord : null;
+    if (start === "gps") {
+      if (meetupId === this.plannedMeetupId) return this.plannedStart?.coord;
+      return this.routePreview?.id === meetupId ? this.routePreview.origin : null;
+    }
     return start?.coord || null;
   },
 
@@ -711,6 +723,46 @@ export const model = {
     this.updateMeetup(meetupId, { reports: [...meetup.reports, { from: me, about: uid }] });
   },
 
+  openRouteMeetup() {
+    if (!this.profile || this.signingOut || !["/meetup", "/meetup/route"].includes(this.currentPath)) return null;
+    const meetup = this.findMeetup(this.currentMeetupId);
+    return meetup?.answers[this.profile.uid] === "join" && !isOver(meetup, this.now) ? meetup : null;
+  },
+
+  // Browsing another meetup must not replace the journey used for live ETA and check-in.
+  updateRoutePreview(retry = false) {
+    const meetup = this.openRouteMeetup();
+    const old = this.routePreview;
+    const from = meetup && this.tripStart(meetup.id);
+    if (!meetup?.coord || !from || meetup.id === this.plannedMeetupId || hasArrived(meetup, this.profile.uid)) {
+      old?.controller.abort();
+      this.routePreview = null;
+      return;
+    }
+    const key = JSON.stringify([meetup.id, meetup.coord, meetup.startTime, from.id]);
+    const sameStart = !from.coord || (old?.origin && distanceInMeters(from.coord, old.origin) < 100);
+    if (!retry && old?.key === key && sameStart) return;
+
+    const now = Date.now();
+    const departed = old?.id === meetup.id && tripDeparted(this.routeFor(meetup.id).trip, now);
+    const departures = departed || now >= meetup.startTime ? [now] : [];
+    old?.controller.abort();
+    const controller = new AbortController();
+    this.routePreview = { id: meetup.id, key, origin: from.coord, controller, state: {}, index: 0, manualLegIndex: null };
+    const search = requestTrips(from, meetup.coord, meetup.startTime, departures, controller.signal);
+    resolvePromise(search, this.routePreview.state);
+  },
+
+  routeFor(id) {
+    if (id === this.plannedMeetupId) {
+      return { state: this.nextTripPromiseState, trips: this.tripOptions, trip: this.chosenTrip() };
+    }
+    const preview = this.routePreview;
+    if (preview?.id !== id) return { state: {} };
+    const trips = preview.state.data;
+    return { state: preview.state, trips, trip: trips?.[preview.index] };
+  },
+
   // Plan again when the meetup or starting point changes. Once under way, keep the same journey.
   updateTrip(next) {
     if (this.signingOut) return;
@@ -897,7 +949,7 @@ export const model = {
     if (canShareCB(next) && canStartTrip(next, uid, now)) return next;
 
     let open = null;
-    if (this.currentPath === "/meetup") open = this.findMeetup(this.currentMeetupId);
+    if (this.currentPath === "/meetup" || this.currentPath === "/meetup/route") open = this.findMeetup(this.currentMeetupId);
     if (this.currentPath === "/route") open = next;
     return canShareCB(open) && open.coord && open.liveEnabled ? open : null;
   },
@@ -941,15 +993,26 @@ export const model = {
     this.meetupLive = entries;
   },
 
-  progressFor(trip) {
+  progressFor(trip, id = this.plannedMeetupId) {
+    if (id !== this.plannedMeetupId) {
+      return tripProgress(trip, this.now, null, this.routePreview?.manualLegIndex);
+    }
     return tripProgress(trip, this.now, this.locationFix, this.manualLegIndex);
   },
 
-  selectLeg(index) {
-    this.manualLegIndex = index === this.manualLegIndex ? null : index;
+  selectLeg(index, id = this.plannedMeetupId) {
+    const plan = id === this.plannedMeetupId ? this : this.routePreview;
+    if (plan) plan.manualLegIndex = index === plan.manualLegIndex ? null : index;
   },
 
-  chooseTrip(index) {
+  chooseTrip(index, id = this.plannedMeetupId) {
+    if (id !== this.plannedMeetupId) {
+      if (this.routePreview?.id === id) {
+        this.routePreview.index = index;
+        this.routePreview.manualLegIndex = null;
+      }
+      return;
+    }
     if (index === this.chosenTripIndex) return;
     this.clearTripProgress(this.findMeetup(this.plannedMeetupId));
     this.manualLegIndex = null;

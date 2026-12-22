@@ -1,11 +1,9 @@
-import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip } from "react-leaflet"
+import { CircleMarker, Polyline, Tooltip } from "react-leaflet";
+import { BaseMapView } from "./BaseMapView";
 import { lineColor } from "../utilities";
 import { FitBoundsView } from "./FitBoundsView";
 
 export function MapView(props) {
-  const url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-  const attribution = "&copy; OpenStreetMap contributors"
-
   const { progress: route, start, bounds, people } = props.layout;
 
   function legToPolyLineCB(leg, index) {
@@ -33,13 +31,12 @@ export function MapView(props) {
   }
 
   return (
-    <MapContainer className="map">
-      <TileLayer url={url} attribution={attribution} />
+    <BaseMapView>
       <FitBoundsView bounds={bounds} place={props.place} />
       {route?.legs.map(legToPolyLineCB)}
       <CircleMarker center={props.place.coord} className="mapDestination" />
       {start && <CircleMarker center={start} className="mapStart" />}
       {people.map(personMarkerCB)}
-    </MapContainer>
+    </BaseMapView>
   )
 }

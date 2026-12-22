@@ -56,6 +56,15 @@ function updateTripACB([next]) {
 }
 reaction(tripInputsACB, updateTripACB);
 
+function previewInputsACB() {
+  const meetup = reactiveModel.openRouteMeetup();
+  return [meetup, reactiveModel.plannedMeetupId, meetup && reactiveModel.tripStart(meetup.id), meetup?.progress];
+}
+function updatePreviewACB() {
+  reactiveModel.updateRoutePreview();
+}
+reaction(previewInputsACB, updatePreviewACB);
+
 function tripAnswerACB() {
   const { data, error } = reactiveModel.nextTripPromiseState;
   return [data, error];

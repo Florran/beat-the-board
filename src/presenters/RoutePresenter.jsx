@@ -18,7 +18,7 @@ import { NothingChosenView } from "../views/NothingChosenView";
 const Route = observer(
   function RouteRenderer(props) {
     const me = props.model.profile.uid;
-    const meetup = props.model.nextMeetup();
+    const meetup = props.selectedMeetup ? props.model.openRouteMeetup() : props.model.nextMeetup();
 
     // someone can already be on the way to a meetup that is cancelled
     function couldBeOnTheWayCB(cancelled) {
@@ -41,15 +41,15 @@ const Route = observer(
       );
     }
 
-    const tripState = props.model.nextTripPromiseState;
+    const active = meetup.id === props.model.plannedMeetupId;
+    const { state: tripState, trips, trip: selected } = props.model.routeFor(meetup.id);
     const arrived = hasArrived(meetup, props.model.profile.uid);
-    const trips = arrived ? null : props.model.tripOptions;
 
     function selectLegACB(index) {
-      props.model.selectLeg(index);
+      props.model.selectLeg(index, meetup.id);
     }
     function chooseTripACB(index) {
-      props.model.chooseTrip(index);
+      props.model.chooseTrip(index, meetup.id);
     }
     function meetupSelectACB(meetupId) {
       props.model.setCurrentMeetupId(meetupId);
@@ -57,14 +57,14 @@ const Route = observer(
     function undoCheckInACB() {
       props.model.undoCheckIn(meetup.id);
     }
-    const trip = arrived ? null : props.model.chosenTrip();
+    const trip = arrived ? null : selected;
     const started = !!trip && hasLeft(trip, props.model.now);
-    const sharing = canStartTrip(meetup, props.model.profile.uid, props.model.now);
-    const progress = props.model.progressFor(trip);
+    const sharing = active && canStartTrip(meetup, props.model.profile.uid, props.model.now);
+    const progress = props.model.progressFor(trip, meetup.id);
     const people = props.model.sharingMeetupId() === meetup.id && props.model.myLocation
       ? [{ uid: me, username: "You", coord: props.model.myLocation }] : [];
-    const needsStart = !!meetup.coord && !arrived && !props.model.tripStart();
-    const waitingForLocation = needsStart && props.model.routeStart() === "gps";
+    const needsStart = !!meetup.coord && !arrived && !props.model.tripStart(meetup.id);
+    const waitingForLocation = needsStart && props.model.routeStart(meetup.id) === "gps";
     const disruption = trip ? tripDisruption(trip, meetup, me) : null;
 
     // the map is shown even without a trip, so you still see where you are and where you are going.
@@ -86,7 +86,7 @@ const Route = observer(
         {meetup.coord && !props.besideMeetup && (
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
-            layout={mapLayout(meetup, progress, props.model.startCoord(), people, me)}
+            layout={mapLayout(meetup, progress, props.model.startCoord(meetup.id), people, me)}
             onSelectLeg={selectLegACB}
           />
         )}
@@ -100,7 +100,7 @@ const Route = observer(
             meetup={meetup}
             sharing={sharing}
             hasEta={sharing && !!props.model.myEta() && !etaError}
-            tooEarly={isTooEarlyForTrip(meetup, props.model.now)}
+            tooEarly={active && isTooEarlyForTrip(meetup, props.model.now)}
           />
         )}
         {!trip && !waitingForLocation && (trips || arrived || needsStart || !meetup.coord

@@ -15,7 +15,7 @@ const RouteStart = observer(
       props.model.chooseRouteStart(start, remember);
     }
     function retryACB() {
-      props.model.replanTrip();
+      props.model.replanTrip(props.meetupId);
     }
     function replanFromHereACB() {
       props.model.editRouteStart(props.meetupId);
@@ -25,7 +25,7 @@ const RouteStart = observer(
     const start = props.model.routeStart(props.meetupId);
     const gps = start === "gps";
     const choice = props.model.tripStarts[props.meetupId] || props.model.defaultStart;
-    const { error } = props.model.nextTripPromiseState;
+    const { state, trips } = props.model.routeFor(props.meetupId);
     return (
       <RouteStartView
         name={gps ? "My location" : start?.name}
@@ -33,8 +33,8 @@ const RouteStart = observer(
         home={props.model.homeStop?.name}
         gps={gps}
         homeSelected={choice === "home"}
-        started={props.model.tripDeparted()}
-        retrySearch={!!error || props.model.tripOptions?.length === 0}
+        started={props.meetupId === props.model.plannedMeetupId && props.model.tripDeparted()}
+        retrySearch={!!state.error || trips?.length === 0}
         locating={gps && !props.model.myLocation && !props.model.myLocationError}
         failed={gps && !!props.model.myLocationError}
         onRetry={retryACB}
