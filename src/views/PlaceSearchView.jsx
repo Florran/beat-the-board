@@ -7,6 +7,7 @@ export function PlaceSearchView(props) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [markedId, setMarkedId] = useState(null);
+  const [oldPlaces, setOldPlaces] = useState(null); // hits for the text before the last change, until a new search starts
 
   const { places, searching, error } = props.search;
   const hits = places || [];
@@ -19,6 +20,7 @@ export function PlaceSearchView(props) {
   function textInputACB(event) {
     setOpen(true);
     setMarkedId(null);
+    setOldPlaces(places);
     props.onTextChange(event.target.value);
   }
   function openACB() {
@@ -51,9 +53,9 @@ export function PlaceSearchView(props) {
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       mark(markedIndex <= 0 ? hits.length - 1 : markedIndex - 1);
-    } else if (event.key === "Enter" && markedIndex >= 0) {
+    } else if (event.key === "Enter" && (markedIndex >= 0 || places !== oldPlaces)) {
       event.preventDefault();
-      select(hits[markedIndex]);
+      select(hits[Math.max(markedIndex, 0)]); // the first hit when none is marked
     }
   }
 

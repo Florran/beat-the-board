@@ -17,6 +17,10 @@ const RouteStart = observer(
     function retryACB() {
       props.model.replanTrip();
     }
+    function replanFromHereACB() {
+      props.model.editRouteStart(props.meetupId);
+      props.model.chooseRouteStart("gps", false);
+    }
 
     const start = props.model.routeStart(props.meetupId);
     const gps = start === "gps";
@@ -34,6 +38,7 @@ const RouteStart = observer(
         locating={gps && !props.model.myLocation && !props.model.myLocationError}
         failed={gps && !!props.model.myLocationError}
         onRetry={retryACB}
+        onReplanFromHere={replanFromHereACB}
         editing={props.model.routeStartMeetupId === props.meetupId}
         text={props.model.routeStartText}
         search={placeSearch(props.model.routeStartPromiseState)}

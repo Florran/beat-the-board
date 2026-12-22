@@ -15,6 +15,9 @@ export function RouteStartView(props) {
   function retryClickACB() {
     props.onRetry();
   }
+  function replanFromHereClickACB() {
+    props.onReplanFromHere();
+  }
   function selectACB(start) {
     changeButton.current.focus();
     props.onSelect(start, !!start && remember);
@@ -49,6 +52,9 @@ export function RouteStartView(props) {
       )}
       {!props.failed && !props.locating && !props.editing && (props.started || props.retrySearch) && (
         <button className="pill" onClick={retryClickACB}>{props.started ? "Replan from now" : "Try again"}</button>
+      )}
+      {props.started && !props.gps && !props.editing && (
+        <button className="pill" onClick={replanFromHereClickACB}>Replan from my location</button>
       )}
       {props.editing && (
         <div className="col">

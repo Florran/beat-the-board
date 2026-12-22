@@ -24,7 +24,7 @@ const Route = observer(
     function couldBeOnTheWayCB(cancelled) {
       return !isTooEarlyForTrip(cancelled, props.model.now);
     }
-    const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me).filter(couldBeOnTheWayCB);
+    const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me, props.model.blockedUsers).filter(couldBeOnTheWayCB);
     const notice = cancelled.length > 0 && (
       <CancelledMeetupsView meetups={cancelled} me={me} unsentIds={props.model.unsentMeetupIds} onMeetupSelect={meetupSelectACB} />
     );

@@ -313,7 +313,7 @@ button {
 }
 
 /* "Show all" / "Show less" under a list, as wide as its text instead of the whole column */
-.showMore {
+.showMore, .col > button.pill {
   align-self: flex-start;
 }
 

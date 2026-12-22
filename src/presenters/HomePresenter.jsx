@@ -9,7 +9,6 @@ import { PastMeetupsView } from "../views/PastMeetupsView";
 import { Reputation } from "./ReputationPresenter";
 import { reputationChange } from "../ReputationModel";
 import { NextMeetupView } from "../views/NextMeetupView";
-import { SuspenseView } from "../views/SuspenseView";
 import { UpcomingMeetupsView } from "../views/UpcomingMeetupsView";
 import { ErrorsView } from "../views/ErrorsView";
 import { JoinMeetup } from "./JoinMeetupPresenter";
@@ -38,8 +37,8 @@ const Home = observer(
     }
 
     const me = props.model.profile.uid;
-    const invites = pendingInvites(props.model.meetups, props.model.now, me);
-    const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me);
+    const invites = pendingInvites(props.model.meetups, props.model.now, me, props.model.blockedUsers);
+    const cancelled = cancelledMeetups(props.model.meetups, props.model.now, me, props.model.blockedUsers);
     const past = pastMeetups(props.model.meetups, props.model.now, me);
     function withReputationCB(meetup) {
       return { ...meetup, reputation: reputationChange(meetup, props.model.now, me) };
@@ -72,18 +71,19 @@ const Home = observer(
             onMeetupSelect={meetupSelectACB}
           />
         )}
-        {/* without a trip, e.g. when SL found none, the meetup is still shown */}
-        {next && (props.model.tripOptions || arrived || !tripState.promise || tripState.error
-          ? <NextMeetupView
-              meetup={next}
-              trip={trip}
-              tripProblem={arrived ? null : props.model.tripProblem()}
-              status={tripStatusText(trip, progress, props.model.now)}
-              layout={trip && mapLayout(next, progress)}
-              hasRoute={!!next.coord && !arrived}
-              onMeetupSelect={meetupSelectACB}
-            />
-          : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
+        {/* without a trip, e.g. while SL is searching or when it found none, the meetup is still shown */}
+        {next && (
+          <NextMeetupView
+            meetup={next}
+            trip={trip}
+            tripLoading={!arrived && !props.model.tripOptions && !!tripState.promise && !tripState.error}
+            tripProblem={arrived ? null : props.model.tripProblem()}
+            status={tripStatusText(trip, progress, props.model.now)}
+            layout={trip && mapLayout(next, progress)}
+            hasRoute={!!next.coord && !arrived}
+            onMeetupSelect={meetupSelectACB}
+          />
+        )}
         {invites.length > 0 && <InvitesView invites={invites} onAnswer={answerInviteACB} />}
         {upcoming.length > 0 && (
           <UpcomingMeetupsView
