@@ -6,6 +6,8 @@ We've all been there. You're at the café on time, and your friends show up fift
 
 Plan a meetup, see when you need to leave with SL and check in when you arrive. Afterwards, you can see who got there first and how everyone's reputation ("rep") changed.
 
+Beat the Board is designed for students and young people in Stockholm who travel by SL and meet up with friends after school or work.
+
 This is our group project in DH2642 Interaction Programming and the Dynamic Web at KTH.
 
 ## Getting started
