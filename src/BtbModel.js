@@ -83,6 +83,7 @@ export const model = {
   departAt: null, // explicit late replans keep the same departure search on refresh
   plannedStart: null, // where the SL trips were planned from, see tripStart
   tripDelay: null, // {meetupId, minutes}, my latest SL delay, also kept if Firestore could not save it
+  delayFloor: null, // minutes already earned on a departed journey before replanning
   manualLegIndex: null,
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   autoShareLocation: false,
@@ -197,6 +198,7 @@ export const model = {
     this.lastTripSearch = 0;
     this.departAt = null;
     this.tripDelay = null;
+    this.delayFloor = null;
     this.manualLegIndex = null;
     this.chosenTripIndex = 0;
     this.newMeetup = emptyMeetupDraft();
@@ -697,6 +699,7 @@ export const model = {
   },
 
   planNextTrip(next, departAt = null) {
+    if (this.delayFloor && this.delayFloor.meetupId !== next?.id) this.delayFloor = null;
     this.departAt = departAt;
     cancelTripSearch();
     this.plannedMeetupId = next?.id ?? null;
@@ -752,15 +755,29 @@ export const model = {
     return trip;
   },
 
+  setDelayFloor(floor) {
+    this.delayFloor = floor;
+  },
+
+  delayFloorFor(meetup) {
+    return this.delayFloor?.meetupId === meetup.id ? excusableDelay(this.delayFloor.minutes) : 0;
+  },
+
   delayFor(meetup) {
     if (this.tripDelay?.meetupId === meetup.id) return this.tripDelay.minutes;
-    return meetup.delays[this.profile.uid] || 0;
+    return Math.max(this.delayFloorFor(meetup), meetup.delays[this.profile.uid] || 0);
   },
 
   clearTripProgress(meetup, keepDelay = false) {
     if (!meetup) return;
     const uid = this.profile.uid;
     if (meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now)) return;
+    // Lock in the delay only when leaving a departed journey, not on ordinary SL refreshes.
+    const minutes = this.delayFor(meetup);
+    if (tripDeparted(this.chosenTrip(), Date.now()) && minutes > this.delayFloorFor(meetup)) {
+      this.delayFloor = { meetupId: meetup.id, minutes };
+    }
+    if (this.delayFloorFor(meetup) > 0) keepDelay = true;
     if (!keepDelay && this.tripDelay?.meetupId === meetup.id) this.tripDelay = null;
     if (!meetup.progress?.[uid] && (keepDelay || !meetup.delays[uid])) return;
     const progress = { ...meetup.progress };
@@ -772,7 +789,7 @@ export const model = {
   shareTripProgress(trip) {
     const meetup = this.findMeetup(this.plannedMeetupId);
     const uid = this.profile.uid;
-    const minutes = excusableDelay(trip.delay);
+    const minutes = Math.max(this.delayFloorFor(meetup), excusableDelay(trip.delay));
     this.tripDelay = { meetupId: meetup.id, minutes };
     const changes = { delays: { ...meetup.delays, [uid]: minutes } };
     if (meetup.liveEnabled) {
