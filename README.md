@@ -31,7 +31,7 @@ Run `npm run lint` to check the code and `npm run build` to build the app. Use `
 
 ## How rep works
 
-The host chooses whether a meetup counts for rep and how much time you have to check in after it starts. For meetups that count, checking in on time earns **+1**. A late or missed check-in normally gives you **?1**. If nobody checks in or you're the only one going, everyone gets **0**.
+The host chooses whether a meetup counts for rep and how much time you have to check in after it starts. For meetups that count, checking in on time earns **+1**. A late or missed check-in normally gives you **−1**. If nobody checks in or you're the only one going, everyone gets **0**.
 
 If the host allows SL excuses, a delay that covers how late you are gives you **0** instead of **−1**. You can also ask the group to excuse a penalty. More than half of the other people who joined need to approve.
 

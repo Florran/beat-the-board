@@ -47,7 +47,7 @@ export function AddFriendView(props) {
                 </div>
                 {props.suggestions.map(suggestionCB)}
                 {props.message && (
-                    <div className={props.message.type === "error" ? "sub error" : "sub success"}>
+                    <div role="status" className={"sub " + props.message.type}>
                         {props.message.text}
                     </div>
                 )}

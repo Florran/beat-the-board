@@ -85,6 +85,7 @@ const Home = observer(
           ? <NextMeetupView
               meetup={next}
               trip={trip}
+              tripProblem={arrived ? null : props.model.tripProblem()}
               status={tripStatusText(trip, progress, props.model.now)}
               layout={trip && mapLayout(next, progress)}
               hasRoute={!!next.coord && !arrived}

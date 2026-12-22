@@ -32,6 +32,11 @@ export function connectFriendsToPersistence(model, watchFunction) {
         console.error("Could not read friends from Firestore:", error);
     }
 
+    function friendsErrorACB(error) {
+        listenErrorACB(error);
+        model.setSyncError("friendsListener", "Could not load your friends. Reload to try again.");
+    }
+
     // Start listening when a user is logged in and their data is read, stop when they log out
     function loggedInUidACB() {
         return model.user && model.ready ? model.user.uid : null;
@@ -60,7 +65,7 @@ export function connectFriendsToPersistence(model, watchFunction) {
         unsubscribers = [
             onSnapshot(query(requests, where("toUid", "==", uid)), incomingACB, listenErrorACB),
             onSnapshot(query(requests, where("fromUid", "==", uid)), sentACB, listenErrorACB),
-            onSnapshot(query(friendships, where("uids", "array-contains", uid)), friendshipsACB, listenErrorACB),
+            onSnapshot(query(friendships, where("uids", "array-contains", uid)), { includeMetadataChanges: true }, friendshipsACB, friendsErrorACB),
         ];
     }
 
@@ -109,6 +114,7 @@ export function connectFriendsToPersistence(model, watchFunction) {
 
         remoteFriendships = snapshot.docs.map(toFriendshipCB).filter(isReadableCB);
         model.setFriends(remoteFriendships.map(toFriendCB));
+        if (!snapshot.metadata.fromCache) model.setFriendsLoaded();
     }
 
     // Send and cancel: compare my sent requests in the model with what Firestore has

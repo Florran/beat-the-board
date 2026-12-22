@@ -31,7 +31,15 @@ const Route = observer(
     const { positions, sharingPreference } = props.model.syncErrors;
     const etaError = meetup ? props.model.liveEtaErrorFor(meetup.id) : null;
     const errors = !props.besideMeetup && <ErrorsView errors={[positions, sharingPreference, etaError]} />;
-    if (!meetup) return <PageLayoutView>{notice}{errors}<NothingChosenView page="route" /></PageLayoutView>;
+    if (!meetup) {
+      return (
+        <PageLayoutView>
+          {notice}
+          {errors}
+          {props.model.historyReady ? <NothingChosenView page="route" /> : <SuspenseView promise="loading" error={props.model.meetupsError()} />}
+        </PageLayoutView>
+      );
+    }
 
     const tripState = props.model.nextTripPromiseState;
     const arrived = hasArrived(meetup, props.model.profile.uid);
@@ -92,8 +100,8 @@ const Route = observer(
             tooEarly={isTooEarlyForTrip(meetup, props.model.now)}
           />
         )}
-        {!trip && !waitingForLocation && (trips || arrived || needsStart
-          ? <NoTripView place={meetup.place} arrived={arrived} needsStart={needsStart} />
+        {!trip && !waitingForLocation && (trips || arrived || needsStart || !meetup.coord
+          ? <NoTripView place={meetup.place} arrived={arrived} needsStart={needsStart} noPosition={!meetup.coord} />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}
       </PageLayoutView>
     );

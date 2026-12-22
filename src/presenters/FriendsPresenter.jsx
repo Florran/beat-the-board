@@ -130,6 +130,8 @@ const Friends = observer(
                             friends={friendList.slice(0, 3)}
                             ranked={ranked}
                             searching={searching}
+                            loading={!props.model.friendsLoaded && !props.model.syncErrors.friendsListener}
+                            error={props.model.syncErrors.friendsListener}
                             onSelect={selectFriendACB}
                         />
                     }
@@ -138,6 +140,8 @@ const Friends = observer(
                         friends={friendList}
                         ranked={ranked}
                         searching={searching}
+                        loading={!props.model.friendsLoaded && !props.model.syncErrors.friendsListener}
+                        error={props.model.syncErrors.friendsListener}
                         onSelect={selectFriendACB}
                     />
                 </SectionView>
