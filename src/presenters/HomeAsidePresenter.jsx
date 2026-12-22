@@ -49,6 +49,8 @@ const HomeAside = observer(
             friends={visibleFriends(friends, me, "rep", "").slice(0, LEADERBOARD_SIZE)}
             ranked={true}
             searching={false}
+            loading={!props.model.friendsLoaded && !props.model.syncErrors.friendsListener}
+            error={props.model.syncErrors.friendsListener}
             onSelect={selectFriendACB}
           />
         </AsideSectionView>

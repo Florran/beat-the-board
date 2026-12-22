@@ -1,16 +1,23 @@
 import { tripWithArrival } from "./LiveMeetupModel";
 
 const TIMEOUT = 15 * 1000; // ms
+const BUSY = "SL is busy. Try again later.";
 let retryAt = 0;
 let journeyRequest = null;
 
 function request(url, signal) {
-  if (Date.now() < retryAt) return Promise.reject(new Error("SL is busy. Try again later."));
+  if (Date.now() < retryAt) return Promise.reject(new Error(BUSY));
   const timeout = AbortSignal.timeout(TIMEOUT);
   return fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }).then(responseJsonACB).catch(requestErrorACB);
 
+  // The technical error goes to the console, the user gets something they can act on
   function requestErrorACB(error) {
-    throw error.name === "TimeoutError" ? new Error("SL took too long to answer. Try again later.") : error;
+    if (error.name === "AbortError") throw error;
+    console.error("Request to SL failed:", error);
+    if (error.name === "TimeoutError") throw new Error("SL took too long to answer. Try again later.");
+    if (error.name === "TypeError") throw new Error("Could not reach SL. Check your internet connection and try again.");
+    if (Date.now() < retryAt) throw new Error(BUSY);
+    throw new Error("SL can't answer right now. Try again in a moment.");
   }
 }
 
@@ -25,7 +32,7 @@ function responseJsonACB(r) {
     retryAt = Math.max(retryAt, until || Date.now() + 2 * 60 * 1000);
   }
   if (!r.ok) {
-    throw new Error("API request to" + r.url + " failed with status code: " + r.status)
+    throw new Error("API request to " + r.url + " failed with status code: " + r.status)
   }
   return r.json()
 }
@@ -129,7 +136,7 @@ export function searchPlaces(text, onlyStops) {
   return request(url).then(getPlacesACB);
 
   function getPlacesACB(body) {
-    return body.locations.filter(hasCoordCB).sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+    return (body.locations || []).filter(hasCoordCB).sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
   }
 
   // SL can't plan trips to or from a hit without a coordinate, e.g. some suburbs

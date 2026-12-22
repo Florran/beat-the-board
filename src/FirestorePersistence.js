@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs, deleteField } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs, deleteField, arrayUnion, arrayRemove } from "firebase/firestore";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
@@ -69,7 +69,8 @@ export function connectToPersistence(model, watchFunction) {
   function readErrorACB(error) {
     // ignore errors from a read that no longer matters, e.g. after logout
     if (!model.user || model.ready) return;
-    model.setAuthError(error);
+    console.error("Could not read from Firestore:", error);
+    model.setAuthError(new Error("Could not load your data. Check your internet connection and reload the page."));
   }
 
   function saveErrorACB(error) {
@@ -84,22 +85,36 @@ export function connectToPersistence(model, watchFunction) {
     ];
   }
 
-  function saveModelACB() {
+  // Only what changed is written, so another open tab or device can't be overwritten with old values
+  function saveModelACB([blocked, meetupId, homeStop], [oldBlocked, oldMeetupId, oldHomeStop]) {
     if (!model.user || !model.ready) return; // don't overwrite data that isn't read yet
 
-    setDoc(
-      doc(db, COLLECTION, model.user.uid),
-      {
-        blockedUsers: model.blockedUsers,
-        currentMeetupId: model.currentMeetupId,
-        homeStop: model.homeStop,
-      },
-      { merge: true }
-    ).catch(saveErrorACB);
+    const fields = {};
+    if (blocked !== oldBlocked) fields.blockedUsers = blockedChange(blocked, oldBlocked);
+    if (meetupId !== oldMeetupId) fields.currentMeetupId = meetupId;
+    if (homeStop !== oldHomeStop) fields.homeStop = homeStop;
+    setDoc(doc(db, COLLECTION, model.user.uid), fields, { merge: true }).catch(saveErrorACB);
   }
 
+  // Someone is either blocked or unblocked, so people blocked in another tab stay blocked
+  function blockedChange(blocked, oldBlocked) {
+    function isNewCB(user) {
+      return !oldBlocked.includes(user);
+    }
+    function isRemovedCB(user) {
+      return !blocked.includes(user);
+    }
+    const added = blocked.filter(isNewCB);
+    return added.length > 0 ? arrayUnion(...added) : arrayRemove(...oldBlocked.filter(isRemovedCB));
+  }
+
+  let delayToSave = null;
+
+  // A hidden tab doesn't refresh SL, so its old delay must not replace a newer one from another tab
   function tripStartsACB() {
-    return [model.tripStarts, model.defaultStart, model.delayFloor];
+    const delay = model.delayToKeep();
+    if (!document.hidden) delayToSave = delay;
+    return [model.tripStarts, model.defaultStart, delayToSave];
   }
 
   // Only what changed is written, so another open tab or device can't erase a start it doesn't know about
@@ -115,7 +130,7 @@ export function connectToPersistence(model, watchFunction) {
     const changes = Object.keys({ ...previous, ...starts }).filter(isChangedCB).map(toChangeCB);
     const fields = {};
     if (defaultStart !== oldDefault) fields.defaultStart = defaultStart;
-    if (floor !== oldFloor) fields.delayFloor = floor || deleteField();
+    if (floor?.meetupId !== oldFloor?.meetupId || floor?.minutes !== oldFloor?.minutes) fields.delayFloor = floor || deleteField();
     if (changes.length) fields.tripStarts = Object.fromEntries(changes);
     if (Object.keys(fields).length) setDoc(doc(db, COLLECTION, model.user.uid), fields, { merge: true }).catch(saveErrorACB);
   }
@@ -130,7 +145,13 @@ export function connectToPersistence(model, watchFunction) {
   }
 
   function signInErrorACB(error) {
-    model.setAuthError(error);
+    // closing the popup is a choice and not an error
+    if (error.code === "auth/popup-closed-by-user" || error.code === "auth/cancelled-popup-request") return;
+    console.error("Could not sign in:", error);
+    const text = error.code === "auth/popup-blocked"
+      ? "The browser blocked the sign in window. Allow popups for this page and try again."
+      : "Could not sign in. Check your internet connection and try again.";
+    model.setAuthError(new Error(text));
   }
 
   function signingOutACB() {
@@ -179,6 +200,10 @@ export function connectToPersistence(model, watchFunction) {
 
     function gotUsersACB(results) {
       if (searchTextNow() !== text) return; // the user kept typing, a newer search is on its way
+      if (results[0].metadata.fromCache || results[1].metadata.fromCache) { // offline, so nothing was really searched
+        model.setFriendSearchFailed();
+        return;
+      }
 
       function toProfileCB(snapshot) {
         return { ...snapshot.data(), uid: snapshot.id };
@@ -196,10 +221,11 @@ export function connectToPersistence(model, watchFunction) {
       const users = [...results[0].docs, ...results[1].docs].map(toProfileCB);
       model.setFoundUsers(users.filter(isReadableUser).filter(notMeCB).filter(firstWithUidCB));
     }
-  }
 
-  function searchErrorACB(error) {
-    console.error("Could not search users:", error);
+    function searchErrorACB(error) {
+      console.error("Could not search users:", error);
+      if (searchTextNow() === text) model.setFriendSearchFailed();
+    }
   }
 
   onAuthStateChanged(auth, authStateChangedACB);

@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { FriendProfileView } from "../views/FriendProfileView";
+import { SuspenseView } from "../views/SuspenseView";
 import { NothingChosenView } from "../views/NothingChosenView";
 import { mutualFriends } from "../utilities";
 
@@ -13,6 +14,10 @@ const FriendProfile = observer(
         const request = props.model.friendRequests.find(isCurrentUserCB);
         const user = friend || request;
 
+        if (!user && props.model.currentFriendUid && !props.model.friendsLoaded) {
+            const error = props.model.syncErrors.friendsListener;
+            return <SuspenseView promise="loading" error={error && { message: error }} />;
+        }
         if (!user) return <NothingChosenView page="friend" />;
 
         function acceptACB() {

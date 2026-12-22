@@ -23,10 +23,14 @@ export function FriendRankingView(props) {
         return <a key={friend.uid} href="#/friend" className="between" onClick={selectACB}>{row}</a>;
     }
 
+    let emptyText = props.searching ? "No friends found" : "No friends yet";
+    if (props.loading) emptyText = "Loading friends…";
+
     return (
         <div className="col">
             <div className="col">{props.friends.map(friendRowCB)}</div>
-            {props.friends.length === 0 && <div className="sub">{props.searching ? "No friends found" : "No friends yet"}</div>}
+            {props.friends.length === 0 && !props.error && <div className="sub">{emptyText}</div>}
+            {props.error && <p className="sub error" role="alert">{props.error}</p>}
         </div>
     );
 }

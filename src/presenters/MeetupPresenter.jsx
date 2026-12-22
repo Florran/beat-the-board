@@ -6,6 +6,7 @@ import { mapLayout, tripStatusText, nextMeetup, sharedPositions, declinedPeople 
 import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
+import { SuspenseView } from "../views/SuspenseView";
 import { NothingChosenView } from "../views/NothingChosenView";
 import { MapView } from "../views/MapView";
 import { MeetupHeaderView } from "../views/MeetupHeaderView";
@@ -26,6 +27,9 @@ import { arrivalRows, arrivalSummary } from "../LiveArrivalsModel";
 const Meetup = observer(
   function MeetupRenderer(props) {
     const meetup = props.model.findMeetup(props.model.currentMeetupId);
+    if (!meetup && props.model.currentMeetupId && !props.model.historyReady) {
+      return <SuspenseView promise="loading" error={props.model.meetupsError()} />;
+    }
     if (!meetup) return <NothingChosenView page="meetup" />;
 
     function selectLegACB(index) {

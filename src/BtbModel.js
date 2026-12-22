@@ -34,9 +34,14 @@ function savedPlace(place) {
   return place.coord ? { id: place.id, name: place.name, coord: place.coord } : { id: place.id, name: place.name };
 }
 
+// "No places found" or an error belongs to the old text, so it goes away when the text changes. Hits stay until the new ones arrive
+function dropEmptySearch(promiseState) {
+  if (!promiseState.data?.length) resolvePromise(null, promiseState);
+}
+
 // What went wrong with Firestore, kept apart so that one error doesn't hide another
 function emptySyncErrors() {
-  return { meetups: null, meetupsListener: null, positions: null, sharingPreference: null, positionsListener: null, reputation: null, feedListener: null };
+  return { meetups: null, meetupsListener: null, positions: null, sharingPreference: null, positionsListener: null, reputation: null, feedListener: null, friendsListener: null };
 }
 
 export const model = {
@@ -49,10 +54,13 @@ export const model = {
 
   profile: null, // sub object like: {username, friendCode, ...}
   friends: [],
+  friendsLoaded: false,
   friendRequests: [],
   foundUsers: [], // profiles from the latest friend search, filled in by the persistence
   sentRequests: [],
   friendSearchText: "",
+  friendSearching: false, // true from typing until the search for that text is done
+  friendSearchFailed: false,
   addFriendMessage: null,
   copyAttempt: null, // the friend or meetup code and the clipboard result
   friendToRemove: null,
@@ -168,10 +176,13 @@ export const model = {
     this.removingPosition = false;
     this.profile = null;
     this.friends = [];
+    this.friendsLoaded = false;
     this.foundUsers = [];
     this.friendRequests = [];
     this.sentRequests = [];
     this.friendSearchText = "";
+    this.friendSearching = false;
+    this.friendSearchFailed = false;
     this.addFriendMessage = null;
     this.copyAttempt = null;
     this.friendToRemove = null;
@@ -255,6 +266,7 @@ export const model = {
     const { coord, coordFromSearch } = this.newMeetup;
     this.newMeetup = { ...this.newMeetup, place: place, coord: coordFromSearch ? null : coord, coordFromSearch: false };
     this.placeSearchText = place;
+    dropEmptySearch(this.placeSearchPromiseState);
   },
 
   // Choosing a search hit fills in its name, which should not start a new search
@@ -287,6 +299,7 @@ export const model = {
 
   setRouteStartText(text) {
     this.routeStartText = text;
+    dropEmptySearch(this.routeStartPromiseState);
   },
 
   searchRouteStarts() {
@@ -336,6 +349,7 @@ export const model = {
 
   setHomeStopSearchText(text) {
     this.homeStopSearchText = text;
+    dropEmptySearch(this.homeStopSearchPromiseState);
   },
 
   searchHomeStops() {
@@ -749,6 +763,12 @@ export const model = {
     return this.delayFloor?.meetupId === meetup.id ? excusableDelay(this.delayFloor.minutes) : 0;
   },
 
+  // The delay to remember after a reload. Once the trip has departed, a new trip from SL can't take it back
+  delayToKeep() {
+    const isPlanned = this.tripDelay && this.tripDelay.meetupId === this.plannedMeetupId;
+    return isPlanned && this.tripDelay.minutes > 0 && this.tripDeparted() ? this.tripDelay : this.delayFloor;
+  },
+
   delayFor(meetup) {
     if (this.tripDelay?.meetupId === meetup.id) return this.tripDelay.minutes;
     return Math.max(this.delayFloorFor(meetup), meetup.delays[this.profile.uid] || 0);
@@ -864,6 +884,22 @@ export const model = {
     this.liveEtaError = null;
   },
 
+  // Why the next meetup has no trip, null while searching or when there is one
+  tripProblem() {
+    const meetup = this.findMeetup(this.plannedMeetupId);
+    if (!meetup?.coord || this.chosenTrip()) return null;
+    if (this.nextTripPromiseState.error) return this.nextTripPromiseState.error.message;
+    if (this.tripOptions) return "SL found no route from your starting point";
+    if (!this.tripStart() && this.routeStart() !== "gps") return "Choose a starting location to see your trip";
+    return null;
+  },
+
+  // For when the meetups can't be shown at all
+  meetupsError() {
+    const message = this.syncErrors.meetupsListener;
+    return message ? new Error(message) : null;
+  },
+
   tripTo(meetupId) {
     return meetupId === this.plannedMeetupId ? this.chosenTrip() : null;
   },
@@ -955,6 +991,11 @@ export const model = {
     this.friends = friends;
   },
 
+  setFriendsLoaded() {
+    this.friendsLoaded = true;
+    this.clearSyncError("friendsListener");
+  },
+
   setFriendRequests(requests) {
     this.friendRequests = requests;
   },
@@ -980,10 +1021,22 @@ export const model = {
 
   setFoundUsers(users) {
     this.foundUsers = users;
+    this.friendSearching = false;
+    this.friendSearchFailed = false;
+    if (this.addFriendMessage?.type === "pending") this.addFriendMessage = null;
+  },
+
+  setFriendSearchFailed() {
+    this.foundUsers = [];
+    this.friendSearching = false;
+    this.friendSearchFailed = true;
+    this.addFriendMessage = { type: "error", text: "Could not search for users. Check your internet connection and try again" };
   },
 
   setFriendSearchText(text) {
     this.friendSearchText = text;
+    this.friendSearching = text.trim().replace("@", "").length >= 2;
+    this.friendSearchFailed = false;
     this.addFriendMessage = null;
   },
 
@@ -1003,6 +1056,17 @@ export const model = {
     // only the code counts since others can have the same username
     if ((this.profile.friendCode || "").toLowerCase() === search) {
       this.addFriendMessage = { type: "error", text: "That's your own code" };
+      return;
+    }
+
+    // the hits still belong to an older text
+    if (this.friendSearching) {
+      this.addFriendMessage = { type: "pending", text: "Still searching, try again in a moment" };
+      return;
+    }
+
+    if (this.friendSearchFailed) {
+      this.setFriendSearchFailed();
       return;
     }
 
