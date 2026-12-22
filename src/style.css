@@ -1288,9 +1288,8 @@ button.timelineRow {
   text-align: left;
 }
 
-button.timelineRow:disabled { cursor: default; }
 button.timelineRow .t2 { display: block; }
-button.timelineRow:enabled:hover .t2 { text-decoration: underline; }
+button.timelineRow:hover .t2 { text-decoration: underline; }
 
 .completedLegs summary {
   cursor: pointer;

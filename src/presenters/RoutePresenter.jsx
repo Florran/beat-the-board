@@ -87,7 +87,7 @@ const Route = observer(
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
             layout={mapLayout(meetup, progress, props.model.startCoord(), people, me)}
-            onSelectLeg={started ? selectLegACB : undefined}
+            onSelectLeg={selectLegACB}
           />
         )}
         {errors}
@@ -96,7 +96,7 @@ const Route = observer(
           <RouteTimelineView
             trip={trip}
             progress={progress}
-            onSelectLeg={started ? selectLegACB : undefined}
+            onSelectLeg={selectLegACB}
             meetup={meetup}
             sharing={sharing}
             hasEta={sharing && !!props.model.myEta() && !etaError}

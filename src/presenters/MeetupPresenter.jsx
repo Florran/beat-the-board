@@ -141,7 +141,7 @@ const Meetup = observer(
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
             layout={mapLayout(meetup, progress, over ? null : props.model.startCoord(meetup.id), live, me)}
-            onSelectLeg={props.model.tripDeparted() ? selectLegACB : undefined}
+            onSelectLeg={selectLegACB}
           />
         )}
         {!over && (meetup.liveEnabled ? (
