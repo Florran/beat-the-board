@@ -78,7 +78,7 @@ export function FriendProfileView(props) {
                     <div className="sub">They are removed and can't be found until you unblock them.</div>
                     <div className="row">
                         <a href="#/you" className="pill sm on" onClick={confirmBlockACB}>Block</a>
-                        <button className="pill sm" onClick={cancelBlockACB}>Cancel</button>
+                        <button className="pill sm cancelButton" onClick={cancelBlockACB}>Cancel</button>
                     </div>
                 </div>
             ) : (

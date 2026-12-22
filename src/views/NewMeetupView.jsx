@@ -61,7 +61,7 @@ export function NewMeetupView(props) {
     <div className="col meetupForm">
       <div className="between">
         <h1 className="pageTitle">New meetup</h1>
-        <a href="#/" className="pill" onClick={cancelClickACB}>Cancel</a>
+        <a href="#/" className="pill cancelButton" onClick={cancelClickACB}>Cancel</a>
       </div>
 
       <div className="label">What</div>
@@ -83,7 +83,7 @@ export function NewMeetupView(props) {
         <DatePickerView date={props.date} today={props.today} onDateChange={props.onDateChange} />
         <TimePickerView time={props.time} onTimeChange={props.onTimeChange} />
       </div>
-      {props.needsLaterStart && <div className="sub">Choose a start time later than now</div>}
+      {props.needsLaterStart && <div className="sub">Choose a meetup time later than now</div>}
     </div>
   );
 
