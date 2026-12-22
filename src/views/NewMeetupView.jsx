@@ -1,14 +1,13 @@
-import { MapPin } from "lucide-react";
+import { DatePickerView } from "./DatePickerView";
+import { TimePickerView } from "./TimePickerView";
 import { PlaceMapView } from "./PlaceMapView";
+import { PlaceSearchView } from "./PlaceSearchView";
 import { PageLayoutView } from "./PageLayoutView";
+import { MissingDetailsView } from "./MissingDetailsView";
 
-// The "New meetup" form. Only uses props, all values live in the model.
 export function NewMeetupView(props) {
   function titleInputACB(event) {
     props.onTitleChange(event.target.value);
-  }
-  function placeInputACB(event) {
-    props.onPlaceChange(event.target.value);
   }
   function coordSelectACB(coord) {
     props.onCoordSelect(coord);
@@ -18,12 +17,6 @@ export function NewMeetupView(props) {
   }
   function tomorrowClickACB() {
     props.onDateChange(props.tomorrow);
-  }
-  function dateInputACB(event) {
-    props.onDateChange(event.target.value);
-  }
-  function timeInputACB(event) {
-    props.onTimeChange(event.target.value);
   }
   function graceInputACB(event) {
     props.onGraceChange(event.target.value);
@@ -36,26 +29,9 @@ export function NewMeetupView(props) {
   }
   function createClickACB() {
     props.onCreate();
-    window.location.hash = "#/";
   }
   function cancelClickACB() {
     props.onCancel();
-  }
-
-  function placeRowCB(place) {
-    function placeClickACB() {
-      props.onPlaceSelect(place);
-    }
-
-    return (
-      <button key={place.id} className="placeRow" onClick={placeClickACB}>
-        <MapPin size={16} />
-        <span className="col">
-          <span className="t2">{place.name}</span>
-          <span className="sub">{place.detail}</span>
-        </span>
-      </button>
-    );
   }
 
   function friendRowCB(friend) {
@@ -81,30 +57,27 @@ export function NewMeetupView(props) {
     <div className="col meetupForm">
       <div className="between">
         <h1 className="pageTitle">New meetup</h1>
-        <a href="#/" className="pill" onClick={cancelClickACB}>Cancel</a>
+        <a href="#/" className="pill cancelButton" onClick={cancelClickACB}>Cancel</a>
       </div>
 
       <div className="label">What</div>
-      <input className="input" placeholder="Fika" value={props.title} onChange={titleInputACB} />
+      <input className="input" placeholder="Fika" aria-label="What" aria-invalid={!!props.problems.title} value={props.title} onChange={titleInputACB} />
 
       <div className="label">Where & when</div>
-      <input className="input" placeholder="Search for a stop or an address" value={props.place} onChange={placeInputACB} />
-      {props.places && (props.places.length > 0
-        ? <div className="card col">{props.places.map(placeRowCB)}</div>
-        : <div className="sub">No places found</div>)}
+      <PlaceSearchView label="Location" placeholder="Search for a stop or an address" invalid={!!props.problems.place} text={props.place} search={props.placeSearch} onTextChange={props.onPlaceChange} onSelect={props.onPlaceSelect} />
       <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
       <div className="sub">
-        {props.coord ? "Tap the map to adjust the position" : "Search above or tap the map to set the position"}
+        {props.coord ? "Tap the map to adjust the position" : "Search for the place or tap the map to set the position"}
       </div>
       <div className="row">
         <button className={props.date === props.today ? "pill on" : "pill"} onClick={todayClickACB}>Today</button>
         <button className={props.date === props.tomorrow ? "pill on" : "pill"} onClick={tomorrowClickACB}>Tomorrow</button>
       </div>
-      <div className="row">
-        <input className="input" type="date" min={props.today} value={props.date} onChange={dateInputACB} />
-        <input className="input" type="time" value={props.time} onChange={timeInputACB} />
+      <div className="row meetupDateTime">
+        <DatePickerView date={props.date} today={props.today} onDateChange={props.onDateChange} />
+        <TimePickerView time={props.time} onTimeChange={props.onTimeChange} />
       </div>
-      {props.needsLaterStart && <div className="sub">Choose a start time later than now</div>}
+      {props.needsLaterStart && <div className="sub">Choose a meetup time later than now</div>}
     </div>
   );
 
@@ -141,9 +114,8 @@ export function NewMeetupView(props) {
         {props.friends.map(friendRowCB)}
       </div>
 
-      <button className="btn" disabled={!props.canCreate} onClick={createClickACB}>
-        {createText}
-      </button>
+      <button className="btn" aria-disabled={!props.canCreate} onClick={createClickACB}>{createText}</button>
+      {props.problemsOpen && <MissingDetailsView details={Object.values(props.problems)} onClose={props.onProblemsClose} />}
     </>
   );
 

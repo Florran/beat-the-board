@@ -1,4 +1,4 @@
-import { isOver, hasArrived } from "./LiveMeetupModel";
+import { isOver, hasArrived, plannedDuration } from "./LiveMeetupModel";
 
 const METRO_COLORS = {
   "10": "blue",
@@ -54,7 +54,7 @@ export function pastMeetups(meetups, now, me) {
 }
 
 export function formatDay(ms) {
-  return new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return toDateInput(ms);
 }
 
 export function formatDayTime(ms) {
@@ -62,7 +62,7 @@ export function formatDayTime(ms) {
 }
 
 export function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("sv-SE", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
 }
 
 export function formatRepChange(change) {
@@ -93,7 +93,7 @@ export function nextMeetup(meetups, now, me) {
 export function slRuleText(meetup) {
   if (meetup.slExcuse === false) return "SL delays don't excuse a late arrival.";
   if (!meetup.liveEnabled) return "If SL delays you and you're late, you get 0 rep.";
-  return "A 5-minute SL delay covers up to 5 minutes of lateness for 0 rep. The limit is 60 minutes.";
+  return "A 5-minute SL delay covers up to 5 minutes of lateness for 0 rep. The limit is 60 minutes. Keep the app open on your way so SL can update your delay.";
 }
 
 // members that answered join
@@ -178,11 +178,20 @@ export function isValidGrace(minutes) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
 }
 
-// True if the "New meetup" draft has a title, a place and a start time in the future
+// What has to be fixed in the "New meetup" draft before it can be created, by field. Empty when it is ready
+export function meetupDraftProblems(draft, now) {
+  const problems = {};
+  if (draft.title.trim() === "") problems.title = "What you're going to do";
+  // without a position there is no map and no route to the meetup
+  if (draft.place.trim() === "") problems.place = draft.coord ? "A name for the place" : "A location";
+  else if (!draft.coord) problems.place = "The exact location, from the search or by tapping the map";
+  if (!(meetupStartTime(draft.date, draft.time) > now)) problems.time = "A meetup time later than now";
+  if (!isValidGrace(draft.graceMinutes)) problems.grace = "A grace period of 0 to 60 whole minutes";
+  return problems;
+}
+
 export function isValidMeetupDraft(draft, now) {
-  const start = meetupStartTime(draft.date, draft.time);
-  return draft.title.trim() !== "" && draft.place.trim() !== "" && start > now
-    && isValidGrace(draft.graceMinutes);
+  return Object.keys(meetupDraftProblems(draft, now)).length === 0;
 }
 
 export function leaveText(departureIso, now) {
@@ -190,6 +199,21 @@ export function leaveText(departureIso, now) {
   if (minutes <= 0) return { label: "Leave", value: "NOW" };
   if (minutes < 60) return { label: "Leave in", value: minutes + " MIN" };
   return { label: "Leave " + formatDay(departureIso), value: formatTime(departureIso) };;
+}
+
+export function tripStatusText(trip, progress, now) {
+  if (!trip) return null;
+  if (progress.offRoute) return { label: "Location", value: "Off route", arrival: "SL arrival", pill: "Off route" };
+  const leave = leaveText(trip.departure, now);
+  let pill = leave.label + " " + leave.value.toLowerCase();
+  if (tripDeparted(trip, now)) pill = progress.matched ? "Near route" : "Planned route";
+  if (progress.stale) pill = "Location out of date";
+  if (progress.manual) pill = "Manual progress";
+  return { ...leave, arrival: "Arrive", pill };
+}
+
+export function tripDeparted(trip, now) {
+  return Date.parse(trip?.legs[0]?.from.plannedTime || trip?.departure) <= now;
 }
 
 export function mutualFriends(user, myFriends) {
@@ -226,19 +250,6 @@ function filterFriends(friends, text) {
   }
 
   return friends.filter(matchesCB);
-}
-
-// Where routes start, for the "Start from my location" card
-export function myLocationText(on, failed, location, homeStop) {
-  if (!on) return homeStop ? "Off, routes start at your home stop" : "Off, set a home stop or turn this on";
-  if (failed) return homeStop ? "Couldn't get your location, using your home stop" : "Couldn't get your location, and you have no home stop";
-  return location ? "Routes start from where you are" : "Finding your location...";
-}
-
-// The name of where I am, or the coordinate until SL has found one
-export function myPlaceText(location, placeName) {
-  if (!location) return null;
-  return placeName ? "Near " + placeName : location[0].toFixed(4) + ", " + location[1].toFixed(4);
 }
 
 // The friend list as shown on the You page. The leaderboard includes me and keeps
@@ -314,8 +325,80 @@ export function makeJoinCode() {
   return chars.slice(0, 3) + "-" + chars.slice(3);
 }
 
+// Only the display changes. SL refreshes still need the complete journey.
+export function tripProgress(trip, now, fix, manualIndex) {
+  if (!trip) return null;
+  const legs = trip.legs.slice();
+  const last = legs.at(-1);
+
+  // SL leaves the final walk at its planned time even when the ride is late.
+  if (last?.kind === "walk" && trip.delay > 0) {
+    const time = new Date(Date.parse(trip.arrival) - plannedDuration(last)).toISOString();
+    legs[legs.length - 1] = {
+      ...last,
+      from: { ...last.from, time },
+      to: { ...last.to, time: trip.arrival },
+    };
+    const ride = legs.at(-2);
+    if (ride?.kind === "ride" && !ride.to.estimated) {
+      legs[legs.length - 2] = { ...ride, to: { ...ride.to, time } };
+    }
+  }
+
+  if (legs[manualIndex]) {
+    return {
+      completed: legs.slice(0, manualIndex),
+      legs: legs.slice(manualIndex),
+      current: legs[manualIndex],
+      manual: true,
+    };
+  }
+
+  const full = { completed: [], legs, current: null };
+  if (!fix || now < Date.parse(trip.departure)) return full;
+  if (!fix.timestamp || now - fix.timestamp > 60000) return { ...full, stale: true };
+  const [match, other] = closestLegs(legs, fix.coord);
+  if (!match) return full;
+  if (match.distance > 100 + fix.accuracy) return { ...full, offRoute: true };
+  if (!(fix.accuracy <= 50) || match.distance > 100) return full;
+  // At crossings or shared stops, let the user pick the leg if GPS can't tell them apart.
+  if (other && other.distance - match.distance <= Math.max(10, fix.accuracy)) return full;
+
+  const { index, point, segment } = match;
+  const leg = legs[index];
+  const current = { ...leg, path: [point, ...leg.path.slice(segment + 1)] };
+  return { completed: legs.slice(0, index), legs: [current, ...legs.slice(index + 1)], current, matched: true };
+}
+
+// Project the GPS position onto each segment. Longitude degrees are shorter at Stockholm's latitude.
+function closestLegs(legs, coord) {
+  const scale = Math.cos(coord[0] * Math.PI / 180);
+  const matches = [];
+  for (const [index, leg] of legs.entries()) {
+    let best = null;
+    for (let segment = 0; segment < leg.path.length - 1; segment++) {
+      const a = leg.path[segment];
+      const b = leg.path[segment + 1];
+      const x = (b[1] - a[1]) * scale;
+      const y = b[0] - a[0];
+      const lengthSquared = x * x + y * y;
+      if (!lengthSquared) continue;
+      const along = ((coord[1] - a[1]) * scale * x + (coord[0] - a[0]) * y) / lengthSquared;
+      const fraction = Math.max(0, Math.min(1, along));
+      const point = [a[0] + fraction * y, a[1] + fraction * (b[1] - a[1])];
+      const distance = distanceInMeters(coord, point);
+      if (!best || distance < best.distance) best = { index, segment, point, distance };
+    }
+    if (best) matches.push(best);
+  }
+  function byDistanceCB(a, b) {
+    return a.distance - b.distance;
+  }
+  return matches.sort(byDistanceCB);
+}
+
 // the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
-export function mapBounds(meetup, trip, start, people = []) {
+export function mapLayout(meetup, progress, origin, people = [], me) {
   function legPathCB(leg) {
     return leg.path;
   }
@@ -323,9 +406,20 @@ export function mapBounds(meetup, trip, start, people = []) {
     return person.coord;
   }
 
-  const peopleCoords = people.map(coordCB);
-  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB), ...peopleCoords];
-  return start ? [meetup.coord, start, ...peopleCoords] : [meetup.coord, ...peopleCoords];
+  function atStartCB(person) {
+    return person.uid === me && distanceInMeters(person.coord, start) < 30;
+  }
+  let start = progress?.current ? null : origin || tripStartPoint(progress);
+  if (start && people.some(atStartCB)) start = null;
+  const bounds = [meetup.coord, ...people.map(coordCB)];
+  if (progress) bounds.push(...progress.legs.flatMap(legPathCB));
+  if (start) bounds.push(start);
+  return { start, bounds, people, progress };
+}
+
+// What a place search shows, from the promise state of the search
+export function placeSearch(state) {
+  return { places: state.data, searching: !!state.promise && !state.data && !state.error, error: state.error };
 }
 
 // A position rounded to about 100 m, so small GPS movements don't count as a new place
@@ -362,7 +456,7 @@ export function sharedPositions(entries, meetup, me, now) {
   }
   function withNameCB(entry) {
     const username = entry.uid === me ? "You" : meetup.names[entry.uid];
-    const eta = meetup.progress?.[entry.uid]?.eta || entry.eta; // the same ETA as in the list
+    const eta = meetup.progress?.[entry.uid]?.eta ?? null; // the same ETA as in the list
     return { ...entry, username: username, eta: eta, late: minutesLate(eta, meetup.startTime) };
   }
   return entries.filter(isShownCB).map(withNameCB);

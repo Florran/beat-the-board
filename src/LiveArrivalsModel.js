@@ -2,7 +2,8 @@ import { onTimeUntil, excusedUntil, excusableDelay } from "./LiveMeetupModel";
 import { formatTime } from "./utilities";
 
 const MINUTE = 60 * 1000;
-export const STALE_AFTER = 2 * MINUTE; // the same limit as for my own ETA
+const GPS_FRESH_FOR = 4 * MINUTE; // positions are written at least every 2 to 2.5 minutes
+export const STALE_AFTER = 6 * MINUTE; // the same limit as for my own ETA
 
 // How late a moment is after the grace period, in whole minutes rounded up
 function minutesLate(meetup, time) {
@@ -50,18 +51,33 @@ export function arrivalStatus(meetup, uid, now) {
 }
 
 // Everyone going, arrived first in arrival order, then by ETA, then those not sharing
-export function arrivalRows(meetup, me, now) {
+export function arrivalRows(meetup, me, now, positions = []) {
   function isGoingCB(uid) {
     return meetup.answers?.[uid] === "join";
   }
   function toRowCB(uid, index) {
+    const status = arrivalStatus(meetup, uid, now);
+    function isFreshPositionCB(position) {
+      return position.uid === uid && now - position.updatedAt <= GPS_FRESH_FOR;
+    }
+    const gps = positions.find(isFreshPositionCB);
+    // A current GPS fix does not refresh an old SL prediction.
+    if (gps && (status.key === "stale" || status.key === "notSharing")) {
+      status.label = "Live location";
+      status.tone = "info";
+      status.time = "GPS " + formatTime(gps.updatedAt);
+      status.detail = "No current ETA";
+    } else if (gps && !status.key.startsWith("arrived")) {
+      if (status.key === "missed") status.time = "";
+      status.gps = "GPS " + formatTime(gps.updatedAt);
+    }
     return {
       uid,
       name: meetup.names?.[uid] || "Someone",
       isMe: uid === me,
       isHost: uid === meetup.host,
       index,
-      ...arrivalStatus(meetup, uid, now),
+      ...status,
     };
   }
   function sortKey(row) {

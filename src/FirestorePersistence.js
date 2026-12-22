@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, collection, query, where, limit, getDocs, deleteField } from "firebase/firestore";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { firebaseConfig } from "./firebaseConfig";
 import { makeProfile } from "./utilities";
@@ -43,6 +43,8 @@ export function connectToPersistence(model, watchFunction) {
     model.setBlockedUsers(data.blockedUsers || []);
     model.setCurrentMeetupId(data.currentMeetupId || null);
     model.setHomeStop(data.homeStop || null);
+    model.setTripStarts(data.tripStarts || {}, data.defaultStart);
+    model.setDelayFloor(data.delayFloor || null);
 
     model.setReady(true); // last, so nothing is saved before everything is read
 
@@ -94,6 +96,28 @@ export function connectToPersistence(model, watchFunction) {
       },
       { merge: true }
     ).catch(saveErrorACB);
+  }
+
+  function tripStartsACB() {
+    return [model.tripStarts, model.defaultStart, model.delayFloor];
+  }
+
+  // Only what changed is written, so another open tab or device can't erase a start it doesn't know about
+  function saveTripStartsACB([starts, defaultStart, floor], [previous, oldDefault, oldFloor]) {
+    if (!model.user || !model.ready) return;
+
+    function isChangedCB(meetupId) {
+      return starts[meetupId] !== previous[meetupId];
+    }
+    function toChangeCB(meetupId) {
+      return [meetupId, starts[meetupId] || deleteField()];
+    }
+    const changes = Object.keys({ ...previous, ...starts }).filter(isChangedCB).map(toChangeCB);
+    const fields = {};
+    if (defaultStart !== oldDefault) fields.defaultStart = defaultStart;
+    if (floor !== oldFloor) fields.delayFloor = floor || deleteField();
+    if (changes.length) fields.tripStarts = Object.fromEntries(changes);
+    if (Object.keys(fields).length) setDoc(doc(db, COLLECTION, model.user.uid), fields, { merge: true }).catch(saveErrorACB);
   }
 
   function signInAttemptACB() {
@@ -182,6 +206,7 @@ export function connectToPersistence(model, watchFunction) {
   watchFunction(signInAttemptACB, signInACB);
   watchFunction(signingOutACB, signingOutChangedACB);
   watchFunction(checkACB, saveModelACB);
+  watchFunction(tripStartsACB, saveTripStartsACB);
   watchFunction(profileACB, saveProfileACB);
   watchFunction(friendSearchTextACB, friendSearchChangedACB);
 }

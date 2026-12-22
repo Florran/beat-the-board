@@ -1,4 +1,4 @@
-import { meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
+import { excuseWindowOpen, meetupPhase, onTimeUntil, excusedUntil, hasArrived } from "./LiveMeetupModel";
 import { goingPeople, pastMeetups } from "./utilities";
 
 // reputationChange: how much one meetup changes a user's reputation.
@@ -14,7 +14,28 @@ export function reputationChange(meetup, now, uid) {
   return reputationResult(meetup, now, uid).rep;
 }
 
-function reputationResult(meetup, now, uid) {
+// A strict majority of everyone else who joined must approve, including in a two-person meetup.
+export function reputationResult(meetup, now, uid) {
+  const result = arrivalResult(meetup, now, uid);
+  if (result.rep !== -1 || !meetup.liveEnabled || meetup.answers[uid] !== "join") return result;
+  const request = meetup.excuseRequests?.[uid];
+  const open = excuseWindowOpen(meetup, now);
+  if (!request) return { ...result, canRequest: open };
+
+  function otherJoinedCB(other) {
+    return other !== uid && meetup.answers[other] === "join";
+  }
+  function approvesCB(other) {
+    return request.votes[other] === true;
+  }
+  const voters = Object.keys(meetup.answers).filter(otherJoinedCB);
+  const needed = Math.floor(voters.length / 2) + 1;
+  const approvals = voters.filter(approvesCB).length;
+  const approved = approvals >= needed;
+  return { rep: approved ? 0 : -1, request, approvals, needed, approved, voting: open && !approved };
+}
+
+function arrivalResult(meetup, now, uid) {
   function isReportedCB(report) {
     return report.about === uid;
   }
@@ -58,12 +79,17 @@ function reputationResult(meetup, now, uid) {
 }
 
 // Only check-ins earn a place. Equal timestamps share the same place.
-export function meetupResults(meetup, now) {
+// canRequest and canVote say what the person me can do with each excuse
+export function meetupResults(meetup, now, me) {
   function resultCB(person) {
+    const result = reputationResult(meetup, now, person.uid);
+    const isMe = person.uid === me;
     const arrivedAt = meetup.liveEnabled ? meetup.progress?.[person.uid]?.arrivedAt : null;
     return {
       ...person,
-      ...reputationResult(meetup, now, person.uid),
+      ...result,
+      canRequest: isMe && !!result.canRequest,
+      canVote: !isMe && !!result.voting && meetup.answers[me] === "join" && !(me in result.request.votes),
       arrivedAt: arrivedAt || null,
       withinGrace: arrivedAt > meetup.startTime && arrivedAt <= onTimeUntil(meetup),
       place: null,
@@ -134,7 +160,10 @@ const TITLES = [
   { name: "Clockwork", rep: 100 },
 ];
 
-export const rankNames = TITLES.map(title => title.name);
+function titleNameCB(title) {
+  return title.name;
+}
+export const rankNames = TITLES.map(titleNameCB);
 
 // The user's title, the next one and how far they have come towards it (0 to 1).
 // next is null after the last title

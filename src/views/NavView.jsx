@@ -25,10 +25,10 @@ export function NavView(props) {
   return (
     <nav className="tabbar">
       <div className="brand navBrand"><span className="brandMark"></span>BEAT THE BOARD</div>
-      <div className="row navProfile">
+      <a className="row navProfile" href="#/you" aria-label={"You, " + props.username}>
         <div className="avatar me">{props.username.slice(0, 2).toUpperCase()}</div>
         <div className="t2">{props.username}</div>
-      </div>
+      </a>
       <a className={tabClass("/")} href="#/"><span className="tabIcon"><House size={18} /></span>Home</a>
       <a className={tabClass("/new") + " newTab"} href="#/new">
         <div className="plus">+</div>

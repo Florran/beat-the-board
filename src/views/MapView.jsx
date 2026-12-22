@@ -6,12 +6,21 @@ export function MapView(props) {
   const url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
   const attribution = "&copy; OpenStreetMap contributors"
 
+  const { progress: route, start, bounds, people } = props.layout;
+
   function legToPolyLineCB(leg, index) {
+    function legClickACB() {
+      props.onSelectLeg(route.completed.length + index);
+    }
     const walk = leg.kind === "ride" ? "" : " walk";
+    const current = leg === route.current ? " current" : "";
+    const style = lineColor(leg) + walk + current;
     return <Polyline
-      key={index}
+      key={index + style + !!props.onSelectLeg}
       positions={leg.path}
-      className={"mapRoute " + lineColor(leg) + walk}
+      interactive={!!props.onSelectLeg}
+      eventHandlers={props.onSelectLeg ? { click: legClickACB } : undefined}
+      className={"mapRoute " + style}
     />
   }
 
@@ -26,11 +35,11 @@ export function MapView(props) {
   return (
     <MapContainer className="map">
       <TileLayer url={url} attribution={attribution} />
-      <FitBoundsView bounds={props.bounds} />
-      {props.legs.map(legToPolyLineCB)}
+      <FitBoundsView bounds={bounds} place={props.place} />
+      {route?.legs.map(legToPolyLineCB)}
       <CircleMarker center={props.place.coord} className="mapDestination" />
-      {props.start && <CircleMarker center={props.start} className="mapStart" />}
-      {(props.people || []).map(personMarkerCB)}
+      {start && <CircleMarker center={start} className="mapStart" />}
+      {people.map(personMarkerCB)}
     </MapContainer>
   )
 }

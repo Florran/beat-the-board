@@ -46,7 +46,7 @@ export function ExitMeetupView(props) {
 
   return (
     <section className="col" aria-label={name} tabIndex={-1}>
-      {props.confirming ? question() : <button className="pill showMore" onClick={askClickACB}>{name}</button>}
+      {props.confirming ? question() : <button className="pill showMore cancelButton" onClick={askClickACB}>{name}</button>}
     </section>
   );
 }

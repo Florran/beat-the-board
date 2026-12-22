@@ -1,18 +1,53 @@
+import { tripWithArrival } from "./LiveMeetupModel";
+
+const TIMEOUT = 15 * 1000; // ms
+let retryAt = 0;
+let journeyRequest = null;
+
+function request(url, signal) {
+  if (Date.now() < retryAt) return Promise.reject(new Error("SL is busy. Try again later."));
+  const timeout = AbortSignal.timeout(TIMEOUT);
+  return fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }).then(responseJsonACB).catch(requestErrorACB);
+
+  function requestErrorACB(error) {
+    throw error.name === "TimeoutError" ? new Error("SL took too long to answer. Try again later.") : error;
+  }
+}
 
 // Docs: https://www.trafiklab.se/api/other-apis/sl/journey-planner-2/
 const JOURNEY_BASE_URL = "https://journeyplanner.integration.sl.se/v2";
 
 // This function is based on code from the lab
 function responseJsonACB(r) {
+  if (r.status === 429) {
+    const retry = r.headers.get("Retry-After");
+    const until = retry && Number.isFinite(Number(retry)) ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+    retryAt = Math.max(retryAt, until || Date.now() + 2 * 60 * 1000);
+  }
   if (!r.ok) {
     throw new Error("API request to" + r.url + " failed with status code: " + r.status)
   }
   return r.json()
 }
 
+export function cancelTripSearch() {
+  journeyRequest?.abort();
+}
+
 // from is either a stop {id} or a GPS position {coord}
-export function searchTrips(from, toCoord, arriveBy) {
-  const date = new Date(arriveBy);
+export async function searchTrips(from, toCoord, arriveBy, departAt) {
+  cancelTripSearch();
+  journeyRequest = new AbortController();
+  const { signal } = journeyRequest;
+
+  // Give rapid changes of starting point time to settle before contacting SL.
+  function waitACB(resolve) {
+    setTimeout(resolve, 400);
+  }
+  await new Promise(waitACB);
+  signal.throwIfAborted();
+
+  const date = new Date(departAt ?? arriveBy);
   const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
     type_origin: from.coord ? "coord" : "any",
     name_origin: from.coord ? toSlCoord(from.coord) : from.id,
@@ -21,16 +56,13 @@ export function searchTrips(from, toCoord, arriveBy) {
     calc_number_of_trips: 3,
     itd_date: toSlDate(date),
     itd_time: toSlTime(date),
-    itd_trip_date_time_dep_arr: "arr", // This makes SL treat it as arrival time, default is departure
+    itd_trip_date_time_dep_arr: departAt ? "dep" : "arr",
   })
-  const options = {
-    method: 'GET',
-  }
-  return fetch(url, options).then(responseJsonACB).then(getJourneysACB);
+  return request(url, signal).then(getJourneysACB);
 
   function getJourneysACB(body) {
     // SL leaves out journeys and sends a message instead, e.g. when the date is too far ahead or nothing connects
-    if (!body.journeys) throw new Error("SL found no trip for this meetup");
+    if (!body.journeys?.length) return [];
     return body.journeys.map(journeyToTripCB)
   }
 
@@ -66,6 +98,7 @@ export function searchTrips(from, toCoord, arriveBy) {
           ...placeName(destination),
           time: destination.arrivalTimeEstimated || destination.arrivalTimePlanned,
           plannedTime: destination.arrivalTimePlanned,
+          estimated: !!destination.arrivalTimeEstimated,
         },
         stops: kind === "ride" ? leg.stopSequence.length - 1 : 0,
         minutes: Math.round(leg.duration / 60),
@@ -75,15 +108,14 @@ export function searchTrips(from, toCoord, arriveBy) {
       };
     }
 
-    return {
+    return tripWithArrival({
+      updatedAt: Date.now(),
       departure: first.departureTimeEstimated || first.departureTimePlanned,
       arrival: last.arrivalTimeEstimated || last.arrivalTimePlanned,
       lines: journey.legs.filter(hasLineCB).map(lineCB),
-      delay: delayMinutes(last.arrivalTimePlanned, last.arrivalTimeEstimated),
       destination: last.coord,
       legs: journey.legs.map(legToStepCB),
-
-    }
+    });
   }
 }
 
@@ -94,10 +126,15 @@ export function searchPlaces(text, onlyStops) {
     type_sf: "any",
     any_obj_filter_sf: onlyStops ? 2 : 0, // 2 is stops only, 0 is all kinds of places
   })
-  return fetch(url).then(responseJsonACB).then(getPlacesACB);
+  return request(url).then(getPlacesACB);
 
   function getPlacesACB(body) {
-    return body.locations.sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+    return body.locations.filter(hasCoordCB).sort(bestMatchFirstCB).slice(0, 5).map(locationToPlaceCB);
+  }
+
+  // SL can't plan trips to or from a hit without a coordinate, e.g. some suburbs
+  function hasCoordCB(location) {
+    return !!location.coord;
   }
 
   function bestMatchFirstCB(a, b) {
@@ -111,21 +148,6 @@ export function searchPlaces(text, onlyStops) {
       detail: location.parent?.name,
       coord: location.coord,
     };
-  }
-}
-
-// Finds the name of the address or place at a coordinate, where the user is right now
-export function placeAt(coord) {
-  const url = JOURNEY_BASE_URL + "/stop-finder" + "?" + new URLSearchParams({
-    name_sf: toSlCoord(coord),
-    type_sf: "coord",
-  })
-  return fetch(url).then(responseJsonACB).then(placeNameACB);
-
-  function placeNameACB(body) {
-    const location = body.locations && body.locations[0];
-    if (!location) throw new Error("SL knows no place at this position");
-    return location.disassembledName || location.name;
   }
 }
 

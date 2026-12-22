@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { NewMeetupView } from "../views/NewMeetupView";
-import { isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays } from "../utilities";
+import { meetupDraftProblems, isValidMeetupDraft, isValidGrace, meetupStartTime, toDateInput, addDays, placeSearch } from "../utilities";
 
 const NewMeetup = observer(
   function NewMeetupRender(props) {
@@ -39,7 +39,10 @@ const NewMeetup = observer(
       props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
-      props.model.createMeetup();
+      if (props.model.createMeetup()) window.location.hash = "#/";
+    }
+    function problemsCloseACB() {
+      props.model.closeMeetupProblems();
     }
     function cancelACB() {
       props.model.resetNewMeetup();
@@ -54,7 +57,7 @@ const NewMeetup = observer(
       <NewMeetupView
         title={draft.title}
         place={draft.place}
-        places={props.model.placeSearchPromiseState.data}
+        placeSearch={placeSearch(props.model.placeSearchPromiseState)}
         coord={draft.coord}
         date={draft.date}
         today={toDateInput(now)}
@@ -68,6 +71,9 @@ const NewMeetup = observer(
         friends={props.model.friends}
         needsLaterStart={askForTime && !(meetupStartTime(draft.date, draft.time) > now)}
         canCreate={isValidMeetupDraft(draft, now)}
+        problems={draft.showProblems ? meetupDraftProblems(draft, now) : {}}
+        problemsOpen={draft.problemsOpen}
+        onProblemsClose={problemsCloseACB}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
         onPlaceSelect={placeSelectACB}

@@ -1,10 +1,10 @@
 # Beat the Board
 
-**Live app:** https://beat-the-board.web.app
+[Open the live app](https://beat-the-board.web.app)
 
-We've all been there. You're at the café on time, and your friends show up fifteen minutes later saying "the bus was late". Beat the Board turns being on time into a small game between friends.
+We've all been there. You're at the café on time, and your friends show up fifteen minutes later saying "the bus was late". Beat the Board turns being on time into a small game between friends in Stockholm.
 
-Plan a meetup in Stockholm, see when you need to leave with SL and check in when you get there. If the meetup counts for reputation ("rep"), you get +1 for being on time and -1 for being late. If the host allows it and an SL delay explains why you're late, you get 0.
+Plan a meetup, see when you need to leave with SL and check in when you arrive. Afterwards, you can see who got there first and how everyone's reputation ("rep") changed.
 
 This is our group project in DH2642 Interaction Programming and the Dynamic Web at KTH.
 
@@ -17,24 +17,23 @@ npm install
 npm run dev
 ```
 
-Open the local URL and sign in with Google. The local app uses the same Firebase project as the live app.
+Open the local URL printed by Vite and sign in with Google. The local app uses the same Firebase project as the live app, so friends can see invitations you send while testing.
 
-Run `npm run lint` to check the code and `npm test -- --run` to run the tests once.
+Run `npm run lint` to check the code and `npm run build` to build the app. Use `npm run serve` to preview the build.
 
-## What works right now
+## How it works
 
-- Home shows your next trip, invites, upcoming meetups and past results.
-- On the You page you can set your home stop, add friends by username or code and see how you rank among your friends.
-- Pick a meeting spot on the map, set a time and invite friends. You can set a grace period or turn off rep for a casual meetup. Friends can also join with a code.
-- Compare SL routes, see delays and follow step-by-step directions.
-- During the meetup you can see who's coming, send messages, share your location if you want to and check in when you arrive.
-- Afterwards you can see who arrived first and how everyone's rep changed.
+- **Home** shows your next trip, invitations, upcoming meetups and past results.
+- On the **You** page, set your home stop, add friends by username or code and see how you rank.
+- **Create a meetup** by picking a time and a meeting spot. Search for a stop or address, or tap the map. Invite friends directly or give them the meetup code.
+- **Plan your trip** to your next meetup. On the route page, each person can use their current location, pick their home stop or search for a different stop or address. Compare SL trips and follow the route on the map.
+- **Meet up** with your friends. See who's coming, send messages and check in when you arrive. From two hours before the meetup, the app shares your SL arrival time and delay with the group while the app is open. Sharing your position on the map is optional.
 
-We use Leaflet through React Leaflet to pick meeting spots and show routes and shared locations. The icons come from Lucide React.
+## How rep works
 
-## What's next
+The host chooses whether a meetup counts for rep and how much time you have to check in after it starts. For meetups that count, checking in on time earns **+1**. A late or missed check-in normally gives you **?1**. If nobody checks in or you're the only one going, everyone gets **0**.
 
-We want to test the app with more people from our target group and fix what they find confusing.
+If the host allows SL excuses, a delay that covers how late you are gives you **0** instead of **−1**. You can also ask the group to excuse a penalty. More than half of the other people who joined need to approve.
 
 ## How the code is organized
 
@@ -42,22 +41,23 @@ We use Model-View-Presenter with React and MobX. Presenters read from the model 
 
 ```text
 src/
-  index.jsx              starts the app
-  BtbModel.js            shared state and actions
-  mobxReactiveModel.js   makes the model reactive and connects it to Firebase and SL
-  LiveMeetupModel.js     meetup phases and check-ins
-  LiveArrivalsModel.js   arrival estimates
-  MeetupFeedModel.js     meetup messages
-  ReputationModel.js     results and rep
-  firebaseConfig.js      Firebase configuration
-  *Persistence.js        read, check and save Firestore data
-  slService.js           SL stop searches and trips
-  locationService.js     browser location
-  resolvePromise.js      loading, data and errors
-  utilities.js           shared helpers
-  presenters/            page logic and routing in ReactRoot.jsx
-  views/                 React components for each part of the screen
-  style.css              mobile and desktop layouts
+  index.jsx               starts the app
+  BtbModel.js             shared state and actions
+  mobxReactiveModel.js    makes the model reactive and connects it to Firebase and SL
+  LiveMeetupModel.js      meetup phases, check-ins and SL delays
+  LiveArrivalsModel.js    arrival estimates and status for each participant
+  MeetupFeedModel.js      meetup messages
+  ReputationModel.js      results, rep and group votes
+  firebaseConfig.js       Firebase project settings
+  *Persistence.js         read, validate and save Firestore data
+  slService.js            place searches and SL trip planning
+  locationService.js      browser location
+  LocationTabsService.js  coordinates location sharing across browser tabs
+  resolvePromise.js       loading, data and errors
+  utilities.js            shared helpers and form validation
+  presenters/             page logic and routing in ReactRoot.jsx
+  views/                  React components for each part of the screen
+  style.css               mobile and desktop layouts
 ```
 
-Tests live next to the files they cover.
+We use Leaflet through React Leaflet for the meeting spot picker, route maps and shared positions. The icons come from Lucide React. Firestore access rules live in `firestore.rules` at the project root.
