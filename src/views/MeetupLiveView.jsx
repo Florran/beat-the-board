@@ -5,6 +5,9 @@ export function MeetupLiveView(props) {
   function checkInClickACB() {
     props.onCheckIn();
   }
+  function undoClickACB() {
+    props.onUndoCheckIn();
+  }
   function finishClickACB() {
     props.onFinish();
   }
@@ -33,6 +36,12 @@ export function MeetupLiveView(props) {
         {props.people.map(personRowCB)}
         {props.canCheckIn && <button className="btn" onClick={checkInClickACB}>I'm here</button>}
         {!props.canCheckIn && props.waitingToCheckIn && <p className="sub">Check-in opens 30 minutes before the meetup time.</p>}
+        {props.canUndoCheckIn && (
+          <div className="between">
+            <span className="sub">Checked in by mistake?</span>
+            <button className="pill sm cancelButton" onClick={undoClickACB}>I'm not here yet</button>
+          </div>
+        )}
         {props.canFinish && <button className="btn" onClick={finishClickACB}>Finish meetup · show results</button>}
         {!props.canFinish && props.waitingToFinish && <p className="sub">You can finish when everyone is here or the grace period is over.</p>}
         <ErrorsView errors={props.errors} />

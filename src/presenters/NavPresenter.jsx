@@ -1,6 +1,7 @@
 import { observer } from "mobx-react-lite"
 import { NavView } from "../views/NavView"
 import { upcomingMeetups } from "../utilities"
+import { JoinMeetup } from "./JoinMeetupPresenter"
 
 const Nav = observer(
   function NavRenderer(props) {
@@ -18,7 +19,9 @@ const Nav = observer(
         username={profile.username}
         meetups={upcomingMeetups(meetups, now, profile.uid)}
         onMeetupSelect={meetupSelectACB}
-      />
+      >
+        <JoinMeetup model={props.model} inputId="navJoinCode" />
+      </NavView>
     );
   }
 );

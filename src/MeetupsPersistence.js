@@ -154,8 +154,14 @@ export function connectMeetupsToPersistence(model, watchFunction) {
             // only my own fields, so two members answering at once don't overwrite each other
             const changes = {};
             const myProgress = meetup.progress?.[me];
-            if (!myProgress && remote.progress?.[me]) changes["progress." + me] = deleteField();
-            if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remote.progress?.[me])) changes["progress." + me] = myProgress;
+            let remoteProgress = remote.progress?.[me];
+            // The rules only let 0 undo a check-in, and a new ETA can already have replaced it here, so it is sent first
+            if (remoteProgress?.arrivedAt && !myProgress?.arrivedAt) {
+                remoteProgress = { ...remoteProgress, arrivedAt: 0 };
+                watchSave(updateDoc(meetupRef, { ["progress." + me]: remoteProgress }), [meetup.id + " undo check-in"]);
+            }
+            if (!myProgress && remoteProgress) changes["progress." + me] = deleteField();
+            if (myProgress && JSON.stringify(myProgress) !== JSON.stringify(remoteProgress)) changes["progress." + me] = myProgress;
             if (meetup.host === me && meetup.finishedAt && !remote.finishedAt) changes.finishedAt = meetup.finishedAt;
             if (meetup.host === me && meetup.cancelledAt && !remote.cancelledAt) changes.cancelledAt = meetup.cancelledAt;
             if (meetup.answers[me] !== remote.answers[me]) changes["answers." + me] = meetup.answers[me];
@@ -171,6 +177,8 @@ export function connectMeetupsToPersistence(model, watchFunction) {
                     changes.excuseUid = uid;
                 }
             }
+            const myLateVotes = meetup.lateVotes?.[me];
+            if (myLateVotes && JSON.stringify(myLateVotes) !== JSON.stringify(remote.lateVotes?.[me])) changes["lateVotes." + me] = myLateVotes;
             const newReports = meetup.reports.filter(isMyNewReportCB);
             if (newReports.length > 0) changes.reports = arrayUnion(...newReports);
 

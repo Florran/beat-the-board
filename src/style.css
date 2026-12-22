@@ -630,6 +630,7 @@ a.btn {
 }
 
 .lineBadge {
+  flex: none;
   min-width: 28px;
   height: 22px;
   padding: 0 6px;
@@ -638,8 +639,12 @@ a.btn {
   border-radius: 5px;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   color: white;
 }
+
+.lineBadges { flex-wrap: wrap; }
+.voteButton { margin-top: 6px; }
 
 .lineBadge.red { background: var(--sl-red); }
 .lineBadge.green { background: var(--sl-green); }
@@ -656,6 +661,7 @@ a.btn {
 .navBrand,
 .navProfile,
 .navMeetups,
+.navJoin,
 .homeHeader h1,
 .nextMeetup .map,
 .desktopOnly {
@@ -829,7 +835,7 @@ a.btn {
       display: none;
     }
 
-    .invite, .joinMeetup {
+    .invite {
       flex-direction: row;
       align-items: center;
       justify-content: space-between;
@@ -903,20 +909,25 @@ a.btn {
       height: clamp(340px, 52dvh, 840px);
     }
 
-    .joinMeetup {
-      background: var(--card);
-      border-radius: 16px;
-      padding: 14px 16px;
+    .shellMain .joinMeetup {
+      display: none;
     }
 
-    .joinMeetup .card {
-      width: min(60%, 340px);
+    .navJoin {
+      display: block;
+      order: 1;
+      flex-shrink: 0;
+      margin-top: auto;
+      padding-top: 18px;
+    }
+
+    .navJoin .card {
       padding: 0;
     }
 
-    .joinMeetup .pill {
+    .navJoin .pill {
       height: 40px;
-      padding: 0 20px;
+      padding: 0 14px;
       border-radius: 12px;
     }
 
@@ -985,9 +996,9 @@ a.btn {
     }
 
     .tab.newTab {
-      order: 1;
+      order: 2;
       flex-shrink: 0;
-      margin-top: auto;
+      margin-top: 8px;
       justify-content: center;
       height: 46px;
       background: var(--ink);
@@ -1051,25 +1062,6 @@ a.btn {
 }
 
 @media (min-width: 1600px) {
-    /* Fit the join form beside the greeting once both have room. */
-    .page > .col:has(> .homeHeader) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-content: start;
-    }
-
-    .page > .col:has(> .homeHeader) > :not(.homeHeader, .joinMeetup) {
-      grid-column: 1 / -1;
-    }
-
-    .homeHeader { align-self: center; }
-    .joinMeetup {
-      grid-area: 1 / 2;
-      padding: 0;
-      background: none;
-    }
-    .joinMeetup .card { width: 290px; background: none; }
-
     .shell { font-size: 16px; }
     .sub, .label, .pill, .cap { font-size: 14px; }
     .t2 { font-size: 17px; }
@@ -1253,8 +1245,14 @@ button.routeOption {
 }
 
 button.routeOption:last-child { border-radius: 0 0 16px 16px; }
-.routeOptions .routeOption:hover { background: var(--chip); }
-.routeOption strong { font-size: 1.1em; }
+.routeOptions .routeOption:hover { background: color-mix(in srgb, var(--me) 14%, transparent); }
+/* the chosen route, marked while the others are shown below it */
+.routeOptions[open] summary {
+  border-radius: 15px 15px 0 0;
+  background: color-mix(in srgb, var(--me) 14%, transparent);
+  box-shadow: inset 4px 0 0 var(--me);
+}
+.routeOption strong { font-size: 1.1em; white-space: nowrap; }
 .routeOption .sub { display: block; margin-top: 2px; }
 
 .routeArrival {

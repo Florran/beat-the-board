@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { isTooEarlyForTrip } from "../LiveMeetupModel";
 import { SharingView } from "../views/SharingView";
 import { SharingStoppedView } from "../views/SharingStoppedView";
 import { RemovingPositionView } from "../views/RemovingPositionView";
@@ -31,7 +32,7 @@ const Sharing = observer(
       <SharingView
         title={meetup.title}
         otherMeetup={!!props.meetupId && props.meetupId !== id}
-        mapOnly={model.now < meetup.startTime}
+        mapOnly={isTooEarlyForTrip(meetup, model.now)}
         failed={!!model.myLocationError}
         locating={!model.myLocation}
         onStop={stopACB}

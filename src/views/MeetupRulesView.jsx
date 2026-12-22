@@ -26,7 +26,7 @@ export function MeetupRulesView(props) {
         {meetup.liveEnabled && (
           <div>
             <strong>Missed check-in</strong>
-            <p className="sub">Missing check-in counts as late. If nobody checks in, everyone gets 0 rep.</p>
+            <p className="sub">Missing check-in counts as late. If nobody checks in, everyone gets 0 rep. Up to 12 hours after the meetup, the others can vote that someone who checked in wasn't there in time.</p>
           </div>
         )}
       </div>

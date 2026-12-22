@@ -34,7 +34,7 @@ export function NextMeetupView(props) {
                 <span className="num2">{formatTime(props.trip.arrival)}</span>
               </div>
             </div>
-            <div className="row">{props.trip.lines.map(lineBadgeCB)}</div>
+            <div className="row lineBadges">{props.trip.lines.map(lineBadgeCB)}</div>
             {props.trip.delay > 0 && <div className="sub"><TriangleExclamationPoint size={14} /> Delayed {props.trip.delay} min</div>}
             <a className="sub routeLink" href="#/route">See route →</a>
           </div>

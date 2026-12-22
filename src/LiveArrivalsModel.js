@@ -1,4 +1,4 @@
-import { onTimeUntil, excusedUntil, excusableDelay } from "./LiveMeetupModel";
+import { onTimeUntil, excusedUntil, excusableDelay, isTooEarlyForTrip, currentProgress } from "./LiveMeetupModel";
 import { formatTime } from "./utilities";
 
 const MINUTE = 60 * 1000;
@@ -23,7 +23,7 @@ function delayText(meetup, uid, progress, excuseOn) {
 // How one person's arrival looks right now, with the same limits as reputation.js.
 // tone is "ok", "info", "late" or "neutral", and the label always says it in words
 export function arrivalStatus(meetup, uid, now) {
-  const progress = meetup.progress?.[uid];
+  const progress = currentProgress(meetup, uid);
   const onTime = onTimeUntil(meetup);
   const excuseOn = meetup.repOn !== false && meetup.slExcuse !== false;
   const excused = excuseOn ? excusedUntil({ ...meetup, delays: meetup.delays || {} }, uid) : onTime;
@@ -41,7 +41,8 @@ export function arrivalStatus(meetup, uid, now) {
   if (now > excused && !(progress?.eta >= now)) return { key: "missed", tone: lateTone, label: "not checked in", time, detail };
   if (!progress) return { key: "notSharing", tone: "neutral", label: "not sharing ETA", time, detail: "" };
 
-  if (now - progress.updatedAt > STALE_AFTER) {
+  // hours ahead the ETA is the planned trip, which SL isn't asked about again until later
+  if (!isTooEarlyForTrip(meetup, now) && now - progress.updatedAt > STALE_AFTER) {
     return { key: "stale", tone: "neutral", label: "ETA out of date", time, detail: "Updated " + formatTime(progress.updatedAt) };
   }
   if (progress.eta < now) return { key: "awaiting", tone: "neutral", label: "awaiting check-in", time, detail };
@@ -81,7 +82,7 @@ export function arrivalRows(meetup, me, now, positions = []) {
     };
   }
   function sortKey(row) {
-    const progress = meetup.progress?.[row.uid];
+    const progress = currentProgress(meetup, row.uid);
     if (progress?.arrivedAt) return [0, progress.arrivedAt];
     if (progress) return [1, progress.eta];
     return [2, 0];
