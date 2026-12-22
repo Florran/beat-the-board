@@ -208,7 +208,7 @@ export function tripStatusText(trip, progress, now) {
   let pill = leave.label + " " + leave.value.toLowerCase();
   if (tripDeparted(trip, now)) pill = progress.matched ? "Near route" : "Planned route";
   if (progress.stale) pill = "Location out of date";
-  if (progress.manual) pill = "Manual progress";
+  if (progress.manual && tripDeparted(trip, now)) pill = "Manual progress";
   return { ...leave, arrival: "Arrive", pill };
 }
 
