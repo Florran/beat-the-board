@@ -19,6 +19,7 @@ function createRouter(model) {
     { path: "/new", element: <NewMeetup model={model} /> },
     { path: "/you", element: <You model={model} /> },
     { path: "/friend", element: <FriendProfile model={model} /> },
+    { path: "/meetup/route", element: <Route model={model} selectedMeetup /> },
     { path: "/route", element: <Route model={model} /> },
     { path: "*", element: <PageErrorView /> },
   ] }]);

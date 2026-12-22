@@ -46,8 +46,10 @@ export function cancelTripSearch() {
 export async function searchTrips(from, toCoord, arriveBy, departures) {
   cancelTripSearch();
   journeyRequest = new AbortController();
-  const { signal } = journeyRequest;
+  return requestTrips(from, toCoord, arriveBy, departures, journeyRequest.signal);
+}
 
+export async function requestTrips(from, toCoord, arriveBy, departures, signal) {
   // Give rapid changes of starting point time to settle before contacting SL.
   function waitACB(resolve) {
     setTimeout(resolve, 400);
