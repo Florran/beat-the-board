@@ -30,3 +30,41 @@ I learned to specify when I wanted an explanation and when I wanted code. For ex
 I also learned to check what new dependencies a suggestion would introduce. Claude added Photon for place search before our group had agreed to use another service. I asked to stick with the existing tools and added a rule to discuss new services first.
 
 I also learned ai makes many mistakes when making UI so it can take a few iterations to achieve what one wants
+
+
+
+# AI use in Beat the Board
+
+This part covers Melvin's work on the project.
+
+## Tools and setup
+
+I used Claude Code and OpenAI Codex. I started by writing all my code myself to get a good grasp of the code and understand the logic and rules of our app. This gradually turned into more and more AI usage, since it was the superior and most efficient way of developing the application. Later on, the tools edited the repository directly, and I even tried committing with them to test it out. I described what I wanted in thorough detail, tried the result and asked for changes when needed. I always tried to be thorough by reading and understanding all code changes before committing.
+
+[Project instructions](AGENTS.md.txt) told the tools to follow the grading criteria and our planning documents. They also said not to commit without my permission.
+
+## What I used AI for and what I did myself
+
+I started by writing the reputation system by hand and figuring out its logic. Early in the project I also reviewed my teammates pull requests by hand. Later I used AI agents to help with reviews.
+
+In the early part of the project I worked on the first rep calculation, past meetups, the results page, SL delays, creating meetups and Google login.
+
+Later in the project, AI wrote most of the code in my commits. This includes the rank and streak card, cancelling and leaving meetups, automatic location sharing, choosing a start location, late votes and the Firestore rules for them. It also helped with refactoring presenters.
+
+I decided what to build and how it should work, based on our prototype, feedback from the group and my own testing.
+
+## How I checked the output
+
+I asked to see the code and diffs for several changes. I also had AI review changes and pull requests, and used reviews from the group to find problems. Some changes were large, so I relied on those reviews and on trying the app as well as reading the code.
+
+- **Route stops** - AI said the stops were clickable, but when I tried them they still were not. I reported it and it was fixed.
+- **Leaving meetups** - I noticed that only the host could cancel, so I asked for a way for guests to leave before the start.
+- **Location** - I tested GPS on my phone with the deployed app.
+
+## What I learned
+
+I learned to work in a team and what it is like to be a developer, which I enjoyed a lot!
+
+I also learned that passing checks and AI reviews do not prove that a feature works. I had to try it in the app myself.
+
+During the course I also learned about MVP and JavaScript in general.
