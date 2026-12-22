@@ -79,12 +79,17 @@ function arrivalResult(meetup, now, uid) {
 }
 
 // Only check-ins earn a place. Equal timestamps share the same place.
-export function meetupResults(meetup, now) {
+// canRequest and canVote say what the person me can do with each excuse
+export function meetupResults(meetup, now, me) {
   function resultCB(person) {
+    const result = reputationResult(meetup, now, person.uid);
+    const isMe = person.uid === me;
     const arrivedAt = meetup.liveEnabled ? meetup.progress?.[person.uid]?.arrivedAt : null;
     return {
       ...person,
-      ...reputationResult(meetup, now, person.uid),
+      ...result,
+      canRequest: isMe && !!result.canRequest,
+      canVote: !isMe && !!result.voting && meetup.answers[me] === "join" && !(me in result.request.votes),
       arrivedAt: arrivedAt || null,
       withinGrace: arrivedAt > meetup.startTime && arrivedAt <= onTimeUntil(meetup),
       place: null,
@@ -155,7 +160,10 @@ const TITLES = [
   { name: "Clockwork", rep: 100 },
 ];
 
-export const rankNames = TITLES.map(title => title.name);
+function titleNameCB(title) {
+  return title.name;
+}
+export const rankNames = TITLES.map(titleNameCB);
 
 // The user's title, the next one and how far they have come towards it (0 to 1).
 // next is null after the last title

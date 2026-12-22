@@ -183,12 +183,13 @@ service cloud.firestore {
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["excuseRequests", "excuseUid"])
         && validExcuseChange();
-      // the host finishes the meetup, not before it has started
+      // the host finishes the meetup, not before it has started or after it has ended by itself
       allow update: if request.auth != null && request.auth.uid == resource.data.host
         && resource.data.liveEnabled == true
         && !isOver()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["finishedAt"])
         && isAfter(resource.data.startTime)
+        && isBefore(resource.data.startTime + 3 * 60 * 60 * 1000)
         && isNow(request.resource.data.finishedAt);
       // the host cancels the meetup, not after it has started.
       // The time can be old, since a cancellation made offline arrives later
@@ -225,13 +226,13 @@ service cloud.firestore {
         && onlyMine("answers");
     }
     match /meetups/{meetupId}/live/{uid} {
-      // positions are only shared until the meetup is finished or cancelled
+      // positions are only shared until the meetup is finished or cancelled, or ends by itself after 3 hours
       function isGoing() {
         let meetup = get(/databases/$(database)/documents/meetups/$(meetupId)).data;
         return request.auth != null
           && meetup.answers.get(request.auth.uid, "") == "join"
-          && request.time.toMillis() <= meetup.startTime + 3 * 60 * 60 * 1000
-          && !("finishedAt" in meetup) && !("cancelledAt" in meetup);
+          && !("finishedAt" in meetup) && !("cancelledAt" in meetup)
+          && request.time.toMillis() < meetup.startTime + 3 * 60 * 60 * 1000 + 60 * 1000;
       }
       // everyone who is going sees who is on the way, but only writes their own position
       allow read: if isGoing();

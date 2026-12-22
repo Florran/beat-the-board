@@ -117,7 +117,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         // An offline write ahead of Stop in the queue can outlive this page.
         if (ended) {
             rememberRemoval(ended);
-            model.setSyncError("positions", "Removing your last shared position…");
+            model.setRemovingPosition(true);
         }
 
         function syncCB() {
@@ -216,7 +216,9 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
             storage.removeItem(removalPrefix(target.uid) + target.meetupId);
         }
         eachStorage(clearCB);
-        if (!pending.size) model.clearSyncError("positions");
+        if (pending.size) return;
+        model.clearSyncError("positions");
+        model.setRemovingPosition(false);
     }
 
     function retireMarker() {
@@ -257,7 +259,10 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         await queue;
         if (mySession !== session || !model.user) return;
         retireMarker();
-        await Promise.all([...pending].map(id => removeOnce(id, mySession)));
+        function removeCB(id) {
+            return removeOnce(id, mySession);
+        }
+        await Promise.all([...pending].map(removeCB));
         await otherTabs;
     }
 
@@ -287,7 +292,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (!restored && model.ready && model.user) {
             restored = true;
             for (const id of loadRemovals(model.user.uid)) pending.add(id);
-            if (pending.size) model.setSyncError("positions", "Removing your last shared position…");
+            if (pending.size) model.setRemovingPosition(true);
         }
 
         // stopped sharing, or switched to another meetup

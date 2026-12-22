@@ -69,12 +69,15 @@ export function connectSharingPreference(model, watchFunction) {
       const saved = localStorage.getItem(key);
       const value = saved === null ? fallback : JSON.parse(saved);
       // Older versions saved stopped IDs alongside the switch.
-      const enabled = value === null || Array.isArray(value) || value?.enabled === true;
+      const enabled = value?.enabled === true;
       const legacy = Array.isArray(value) ? value : value?.stopped ?? [];
       if (!Array.isArray(legacy) || !legacy.every(id => typeof id === "string")) {
         throw new Error("Invalid location choice");
       }
       const stopped = new Set(legacy);
+      if (Array.isArray(fallback?.stopped)) {
+        for (const id of fallback.stopped) stopped.add(id);
+      }
       const prefix = stopPrefix();
       // Keep old Stop choices when the account switch is later saved on its own.
       if (saved !== null) {

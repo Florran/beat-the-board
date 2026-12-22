@@ -129,7 +129,10 @@ function expectedArrival(trip) {
 // Keep the last estimate only when SL omits it for the same journey.
 export function tripWithArrival(trip, previous) {
   const last = trip.legs.at(-1);
-  const ride = trip.legs.findLast(leg => leg.kind === "ride");
+  function isRideCB(leg) {
+    return leg.kind === "ride";
+  }
+  const ride = trip.legs.findLast(isRideCB);
   const planned = Date.parse(last.to.plannedTime);
   const hasEstimate = last.to.estimated || !!ride?.to.estimated;
   if (!hasEstimate && previous?.hasEstimate) {

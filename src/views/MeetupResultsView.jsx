@@ -17,9 +17,9 @@ export function MeetupResultsView(props) {
     }
 
     const mine = person.uid === props.me;
-    if (mine && person.canRequest) {
+    if (person.canRequest) {
       return (
-        <details key={props.meetup.id} className="meetupRules">
+        <details key={person.uid} className="meetupRules">
           <summary>Request an excuse</summary>
           <form className="col" onSubmit={submitACB}>
             <p className="sub">If more than half of the others who joined approve within 24 hours of the meetup ending, you get 0 rep.</p>
@@ -31,13 +31,12 @@ export function MeetupResultsView(props) {
     }
     if (!person.request) return null;
     const vote = person.request.votes[props.me];
-    const canVote = person.voting && !mine && props.meetup.answers[props.me] === "join";
     return (
       <div key={person.uid} className="col feedItem">
         <strong className="t2">{mine ? "Your request" : person.username + " requested an excuse"}</strong>
         <p>{person.request.reason}</p>
         <span className="sub">{person.approved ? "Excused by the group" : person.voting ? "Voting open" : "Voting closed"} · {person.approvals} approved, {person.needed} required</span>
-        {canVote && vote === undefined && (
+        {person.canVote && (
           <div className="row">
             <button className="pill sm" onClick={approveACB}>Approve</button>
             <button className="pill sm" onClick={rejectACB}>Reject</button>

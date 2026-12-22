@@ -22,6 +22,7 @@ function emptyMeetupDraft() {
     coord: null, // set by choosing a place from the search or by tapping the map
     coordFromSearch: false, // true while coord belongs to the chosen search hit
     showProblems: false, // true after trying to create the meetup too early
+    problemsOpen: false, // the popup about it, which can be closed while the fields stay marked
     startText: "", start: null, // where I travel from, set by choosing a place from the search
     graceMinutes: 0,
     slExcuse: true,
@@ -88,6 +89,7 @@ export const model = {
   chosenTripIndex: 0, // which of the SL options the user picked on the route page
   autoShareLocation: false,
   stoppedLocationIds: [],
+  removingPosition: false, // true while my last shared position is being deleted
   // What the user has typed in the "New meetup" form so far
   newMeetup: emptyMeetupDraft(),
   now: Date.now(), // This is so mobX can know when to re-render because some of our ui is based on what the time is
@@ -166,6 +168,7 @@ export const model = {
     this.tripOptions = null;
     this.liveEtaError = null;
     this.syncErrors = emptySyncErrors();
+    this.removingPosition = false;
     this.profile = null;
     this.friends = [];
     this.foundUsers = [];
@@ -485,13 +488,17 @@ export const model = {
     resolvePromise(null, this.startSearchPromiseState);
   },
 
+  closeMeetupProblems() {
+    this.newMeetup = { ...this.newMeetup, problemsOpen: false };
+  },
+
   // Creates a meetup from the draft, adds it to meetups and clears the draft.
   // Returns false and shows what is missing if the draft isn't ready
   createMeetup() {
     this.tick(); // the start time may have passed while the form was open
     const draft = this.newMeetup;
     if (!isValidMeetupDraft(draft, this.now)) {
-      this.newMeetup = { ...draft, showProblems: true };
+      this.newMeetup = { ...draft, showProblems: true, problemsOpen: true };
       return false;
     }
 
@@ -726,7 +733,12 @@ export const model = {
     if (!data && !error) return;
     const chosen = this.chosenTrip();
     if (!chosen) {
-      this.tripOptions = data;
+      // SL can include earlier departures in a search from now.
+      const now = Date.now();
+      function canCatchCB(trip) {
+        return !tripDeparted(trip, now);
+      }
+      this.tripOptions = this.departAt != null && data ? data.filter(canCatchCB) : data;
       return;
     }
 
@@ -804,25 +816,50 @@ export const model = {
     this.stoppedLocationIds = stoppedIds;
   },
 
-  // Opening a joined meetup's map shares with that meetup while the map is open.
-  // Away from the map, automatic sharing starts at the next meetup's scheduled time.
-  sharingMeetupId() {
+  // The meetup my location belongs to right now. The one that is live goes first, so opening another
+  // meetup never moves it. Before the start it is only shared while the meetup's map is open
+  meetupToShareWith() {
     const uid = this.profile?.uid;
-    if (!uid || this.signingOut || !this.autoShareLocation) return null;
-    const mapOpen = this.currentPath === "/meetup" || this.currentPath === "/route";
-    const selected = this.currentPath === "/meetup" ? this.currentMeetupId : null;
-    if (this.currentPath === "/meetup" && !selected) return null;
-    const meetup = selected ? this.findMeetup(selected) : nextMeetup(this.meetups, this.now, uid);
-    if (!meetup || meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now)) return null;
-    if (!this.historyReady || this.stoppedLocationIds.includes(meetup.id)) return null;
-    if (meetupPhase(meetup, this.now) === "live") return meetup.id;
-    return mapOpen && meetup.coord && meetup.liveEnabled ? meetup.id : null;
+    if (!uid || this.signingOut || !this.autoShareLocation || !this.historyReady) return null;
+    const now = this.now;
+    function canShareCB(meetup) {
+      return !!meetup && meetup.answers[uid] === "join" && canShareProgress(meetup, uid, now);
+    }
+
+    const next = nextMeetup(this.meetups, now, uid);
+    if (canShareCB(next) && meetupPhase(next, now) === "live") return next;
+
+    let open = null;
+    if (this.currentPath === "/meetup") open = this.findMeetup(this.currentMeetupId);
+    if (this.currentPath === "/route") open = next;
+    return canShareCB(open) && open.coord && open.liveEnabled ? open : null;
+  },
+
+  sharingMeetupId() {
+    const meetup = this.meetupToShareWith();
+    return meetup && !this.stoppedLocationIds.includes(meetup.id) ? meetup.id : null;
+  },
+
+  // The meetup I would share with if I had not pressed Stop
+  stoppedMeetupId() {
+    const meetup = this.meetupToShareWith();
+    return meetup && this.stoppedLocationIds.includes(meetup.id) ? meetup.id : null;
   },
 
   stopSharing() {
     const meetupId = this.sharingMeetupId();
-    if (!meetupId || this.stoppedLocationIds.includes(meetupId)) return;
-    this.stoppedLocationIds = [...this.stoppedLocationIds, meetupId];
+    if (meetupId) this.stoppedLocationIds = [...this.stoppedLocationIds, meetupId];
+  },
+
+  shareAgain(meetupId) {
+    function isOtherCB(id) {
+      return id !== meetupId;
+    }
+    this.stoppedLocationIds = this.stoppedLocationIds.filter(isOtherCB);
+  },
+
+  setRemovingPosition(removing) {
+    this.removingPosition = removing;
   },
 
   // When I arrive according to the trip I chose, null without a recent ETA

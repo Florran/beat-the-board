@@ -2,6 +2,7 @@ import { onTimeUntil, excusedUntil, excusableDelay } from "./LiveMeetupModel";
 import { formatTime } from "./utilities";
 
 const MINUTE = 60 * 1000;
+const GPS_FRESH_FOR = 4 * MINUTE; // positions are written at least every 2 to 2.5 minutes
 export const STALE_AFTER = 6 * MINUTE; // the same limit as for my own ETA
 
 // How late a moment is after the grace period, in whole minutes rounded up
@@ -56,7 +57,10 @@ export function arrivalRows(meetup, me, now, positions = []) {
   }
   function toRowCB(uid, index) {
     const status = arrivalStatus(meetup, uid, now);
-    const gps = positions.find(person => person.uid === uid && now - person.updatedAt <= 2 * MINUTE + 30000);
+    function isFreshPositionCB(position) {
+      return position.uid === uid && now - position.updatedAt <= GPS_FRESH_FOR;
+    }
+    const gps = positions.find(isFreshPositionCB);
     // A current GPS fix does not refresh an old SL prediction.
     if (gps && (status.key === "stale" || status.key === "notSharing")) {
       status.label = "Live location";

@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { DatePickerView } from "./DatePickerView";
 import { TimePickerView } from "./TimePickerView";
 import { PlaceMapView } from "./PlaceMapView";
@@ -6,10 +5,7 @@ import { PlaceSearchView } from "./PlaceSearchView";
 import { PageLayoutView } from "./PageLayoutView";
 import { MissingDetailsView } from "./MissingDetailsView";
 
-// The "New meetup" form. Only uses props, all values live in the model.
 export function NewMeetupView(props) {
-  const missingDialog = useRef(null);
-
   function titleInputACB(event) {
     props.onTitleChange(event.target.value);
   }
@@ -32,8 +28,7 @@ export function NewMeetupView(props) {
     props.onRepToggle(event.target.checked);
   }
   function createClickACB() {
-    if (props.onCreate()) window.location.hash = "#/";
-    else missingDialog.current.showModal();
+    props.onCreate();
   }
   function cancelClickACB() {
     props.onCancel();
@@ -74,7 +69,7 @@ export function NewMeetupView(props) {
 
       <div className="label">Where & when</div>
       <PlaceSearchView label="Location" placeholder="Search for a stop or an address" invalid={!!props.problems.place} text={props.place} search={props.placeSearch} onTextChange={props.onPlaceChange} onSelect={props.onPlaceSelect} />
-      <PlaceSearchView label="Starting location" describedBy="startHint" placeholder="Starting location (optional)" text={props.start} search={props.startSearch} onTextChange={props.onStartChange} onSelect={props.onStartSelect} />
+      <PlaceSearchView label="Starting location" describedBy="startHint" invalid={!!props.problems.start} placeholder="Starting location (optional)" text={props.start} search={props.startSearch} onTextChange={props.onStartChange} onSelect={props.onStartSelect} />
       <div id="startHint" className="sub">{startHint}</div>
       <PlaceMapView coord={props.coord} onCoordSelect={coordSelectACB} />
       <div className="sub">
@@ -125,9 +120,8 @@ export function NewMeetupView(props) {
         {props.friends.map(friendRowCB)}
       </div>
 
-      {/* gray but not disabled for real, since a click tells what is missing */}
       <button className="btn" aria-disabled={!props.canCreate} onClick={createClickACB}>{createText}</button>
-      <MissingDetailsView dialogRef={missingDialog} details={Object.values(props.problems)} />
+      {props.problemsOpen && <MissingDetailsView details={Object.values(props.problems)} onClose={props.onProblemsClose} />}
     </>
   );
 

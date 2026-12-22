@@ -1,11 +1,17 @@
 import { tripWithArrival } from "./LiveMeetupModel";
 
+const TIMEOUT = 15 * 1000; // ms
 let retryAt = 0;
 let journeyRequest = null;
 
 function request(url, signal) {
   if (Date.now() < retryAt) return Promise.reject(new Error("SL is busy. Try again later."));
-  return fetch(url, { signal }).then(responseJsonACB);
+  const timeout = AbortSignal.timeout(TIMEOUT);
+  return fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }).then(responseJsonACB).catch(requestErrorACB);
+
+  function requestErrorACB(error) {
+    throw error.name === "TimeoutError" ? new Error("SL took too long to answer. Try again later.") : error;
+  }
 }
 
 // Docs: https://www.trafiklab.se/api/other-apis/sl/journey-planner-2/
