@@ -29,7 +29,7 @@ export function cancelTripSearch() {
 }
 
 // from is either a stop {id} or a GPS position {coord}
-export async function searchTrips(from, toCoord, arriveBy) {
+export async function searchTrips(from, toCoord, arriveBy, departAt) {
   cancelTripSearch();
   journeyRequest = new AbortController();
   const { signal } = journeyRequest;
@@ -41,7 +41,7 @@ export async function searchTrips(from, toCoord, arriveBy) {
   await new Promise(waitACB);
   signal.throwIfAborted();
 
-  const date = new Date(arriveBy);
+  const date = new Date(departAt ?? arriveBy);
   const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
     type_origin: from.coord ? "coord" : "any",
     name_origin: from.coord ? toSlCoord(from.coord) : from.id,
@@ -50,7 +50,7 @@ export async function searchTrips(from, toCoord, arriveBy) {
     calc_number_of_trips: 3,
     itd_date: toSlDate(date),
     itd_time: toSlTime(date),
-    itd_trip_date_time_dep_arr: "arr", // This makes SL treat it as arrival time, default is departure
+    itd_trip_date_time_dep_arr: departAt ? "dep" : "arr",
   })
   return request(url, signal).then(getJourneysACB);
 

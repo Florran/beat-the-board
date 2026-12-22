@@ -201,6 +201,21 @@ export function leaveText(departureIso, now) {
   return { label: "Leave " + formatDay(departureIso), value: formatTime(departureIso) };;
 }
 
+export function tripStatusText(trip, progress, now) {
+  if (!trip) return null;
+  if (progress.offRoute) return { label: "Location", value: "Off route", arrival: "SL arrival", pill: "Off route" };
+  const leave = leaveText(trip.departure, now);
+  let pill = leave.label + " " + leave.value.toLowerCase();
+  if (tripDeparted(trip, now)) pill = progress.matched ? "Near route" : "Planned route";
+  if (progress.stale) pill = "Location out of date";
+  if (progress.manual) pill = "Manual progress";
+  return { ...leave, arrival: "Arrive", pill };
+}
+
+export function tripDeparted(trip, now) {
+  return Date.parse(trip?.legs[0]?.from.plannedTime || trip?.departure) <= now;
+}
+
 export function mutualFriends(user, myFriends) {
   function uidCB(friend) {
     return friend.uid;
@@ -341,11 +356,11 @@ export function tripProgress(trip, now, fix, manualIndex) {
 
   const full = { completed: [], legs, current: null };
   if (!fix || now < Date.parse(trip.departure)) return full;
+  if (!fix.timestamp || now - fix.timestamp > 60000) return { ...full, stale: true };
   const [match, other] = closestLegs(legs, fix.coord);
   if (!match) return full;
   if (match.distance > 100 + fix.accuracy) return { ...full, offRoute: true };
-  const reliable = fix.accuracy <= 50 && now - fix.timestamp <= 60000;
-  if (!reliable || match.distance > 100) return full;
+  if (!(fix.accuracy <= 50) || match.distance > 100) return full;
   // At crossings or shared stops, let the user pick the leg if GPS can't tell them apart.
   if (other && other.distance - match.distance <= Math.max(10, fix.accuracy)) return full;
 
@@ -383,7 +398,7 @@ function closestLegs(legs, coord) {
 }
 
 // the points the map should fit, the whole route if SL found one, otherwise where I start and where I'm going
-export function mapBounds(meetup, trip, start, people = []) {
+export function mapLayout(meetup, progress, origin, people = [], me) {
   function legPathCB(leg) {
     return leg.path;
   }
@@ -391,9 +406,15 @@ export function mapBounds(meetup, trip, start, people = []) {
     return person.coord;
   }
 
-  const peopleCoords = people.map(coordCB);
-  if (trip) return [meetup.coord, ...trip.legs.flatMap(legPathCB), ...peopleCoords];
-  return start ? [meetup.coord, start, ...peopleCoords] : [meetup.coord, ...peopleCoords];
+  function atStartCB(person) {
+    return person.uid === me && distanceInMeters(person.coord, start) < 30;
+  }
+  let start = progress?.current ? null : origin || tripStartPoint(progress);
+  if (start && people.some(atStartCB)) start = null;
+  const bounds = [meetup.coord, ...people.map(coordCB)];
+  if (progress) bounds.push(...progress.legs.flatMap(legPathCB));
+  if (start) bounds.push(start);
+  return { start, bounds, people, progress };
 }
 
 // What a place search shows, from the promise state of the search

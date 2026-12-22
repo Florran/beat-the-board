@@ -1,7 +1,7 @@
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { HomeHeaderView } from "../views/HomeHeaderView";
-import { pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
+import { mapLayout, tripStatusText, pendingInvites, pastMeetups, upcomingMeetups, nextMeetup, cancelledMeetups } from "../utilities";
 import { hasArrived } from "../LiveMeetupModel";
 import { InvitesView } from "../views/InvitesView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
@@ -20,9 +20,6 @@ const Home = observer(
   function HomeRenderer(props) {
     if (!props.model.profile) return null;
 
-    function selectLegACB(index) {
-      props.model.selectLeg(index);
-    }
     function answerInviteACB(meetupId, answer) {
       props.model.answerInvite(meetupId, answer);
 
@@ -66,6 +63,7 @@ const Home = observer(
     const tripState = props.model.nextTripPromiseState;
     const arrived = next && hasArrived(next, me);
     const trip = arrived ? null : props.model.chosenTrip();
+    const progress = props.model.progressFor(trip);
     const { meetups, meetupsListener, reputation, positions, sharingPreference } = props.model.syncErrors;
 
     return (
@@ -87,10 +85,9 @@ const Home = observer(
           ? <NextMeetupView
               meetup={next}
               trip={trip}
-              progress={props.model.progressFor(trip)}
-              onSelectLeg={selectLegACB}
+              status={tripStatusText(trip, progress, props.model.now)}
+              layout={trip && mapLayout(next, progress)}
               hasRoute={!!next.coord && !arrived}
-              now={props.model.now}
               onMeetupSelect={meetupSelectACB}
             />
           : <SuspenseView promise={tripState.promise} error={tripState.error} />)}

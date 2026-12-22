@@ -11,11 +11,11 @@ export function RouteTimelineView(props) {
         <p role="status">Your last location is far from this route. Showing the full SL journey.</p>
       )}
       <div className="card timeline">
-        <p className="sub legHint">
+        {props.onSelectLeg && <p className="sub legHint">
           {props.progress.manual
             ? "Tap another section to move, or tap the selected one to clear it."
             : "Tap a section here or on the map to mark where you are."}
-        </p>
+        </p>}
         {completed.length > 0 && (
           <details className="completedLegs">
             <summary>{completed.length} completed {completed.length === 1 ? "section" : "sections"}</summary>
@@ -46,7 +46,7 @@ export function RouteTimelineView(props) {
 
     return (
       <button key={legIndex} type="button" className={"timelineRow " + connector}
-        onClick={selectLegACB} aria-current={leg === current ? "step" : undefined}
+        disabled={!props.onSelectLeg} onClick={selectLegACB} aria-current={leg === current ? "step" : undefined}
         aria-pressed={!!props.progress.manual && leg === current}>
         <span className="timelineTime">{formatTime(leg.from.time)}</span>
         <span className="timelineDot"></span>

@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { PlaceSearchView } from "./PlaceSearchView";
 
-// Where the route starts, with a search to start somewhere else
 export function RouteStartView(props) {
   const changeButton = useRef(null);
   const [remember, setRemember] = useState(false);
@@ -13,7 +12,9 @@ export function RouteStartView(props) {
     setRemember(false);
     props.onEditToggle(!props.editing);
   }
-  // the search disappears after a choice, so the focus moves to the button that opened it
+  function retryClickACB() {
+    props.onRetry();
+  }
   function selectACB(start) {
     changeButton.current.focus();
     props.onSelect(start, !!start && remember);
@@ -43,8 +44,11 @@ export function RouteStartView(props) {
       {props.failed && (
         <div className="between">
           <span role="status" className="sub">Location unavailable. Try again or change your start.</span>
-          <button className="pill" onClick={props.onRetry}>Try again</button>
+          <button className="pill" onClick={retryClickACB}>Try again</button>
         </div>
+      )}
+      {!props.failed && !props.locating && !props.editing && (props.started || props.retrySearch) && (
+        <button className="pill" onClick={retryClickACB}>{props.started ? "Replan from now" : "Try again"}</button>
       )}
       {props.editing && (
         <div className="col">
@@ -52,8 +56,8 @@ export function RouteStartView(props) {
             <input type="checkbox" checked={remember} onChange={rememberACB} />
             Use for future meetups
           </label>
-          <button className="pill" onClick={locationClickACB}>My location</button>
-          {props.home && <button className="pill" onClick={homeClickACB}>Home ({props.home})</button>}
+          <button className="pill" aria-pressed={props.gps} onClick={locationClickACB}>My location</button>
+          {props.home && <button className="pill" aria-pressed={props.homeSelected} onClick={homeClickACB}>Home ({props.home})</button>}
           <PlaceSearchView label="New starting location" placeholder="Search for a stop or an address" text={props.text} search={props.search} onTextChange={props.onTextChange} onSelect={selectACB} />
           {props.chosen && !remember && <button className="pill" onClick={resetClickACB}>Use usual start</button>}
         </div>

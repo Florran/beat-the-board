@@ -2,7 +2,7 @@ import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { observer } from "mobx-react-lite";
 import { meetupPhase, canCheckIn, canFinish, canCancel, canLeave, hasArrived } from "../LiveMeetupModel";
-import { nextMeetup, sharedPositions, declinedPeople } from "../utilities";
+import { mapLayout, tripStatusText, nextMeetup, sharedPositions, declinedPeople } from "../utilities";
 import { meetupResults, reportedBy } from "../ReputationModel";
 import { canReadFeed } from "../MeetupFeedModel";
 import { PageLayoutView } from "../views/PageLayoutView";
@@ -100,7 +100,7 @@ const Meetup = observer(
           copied={props.model.copyAttempt?.copied}
           onCopy={copyJoinCodeACB}
         >
-          {trip && <MeetupTripView trip={trip} progress={progress} now={now} hasRoute={isNext} />}
+          {trip && <MeetupTripView trip={trip} status={tripStatusText(trip, progress, now)} hasRoute={isNext} />}
           {myResult && <MeetupResultView meetup={meetup} result={myResult} />}
           {phase !== "cancelled" && <MeetupRulesView meetup={meetup} />}
         </MeetupHeaderView>
@@ -129,10 +129,8 @@ const Meetup = observer(
         {meetup.coord && (
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
-            start={over ? null : props.model.startCoord(meetup.id)}
-            progress={progress}
-            onSelectLeg={selectLegACB}
-            people={live}
+            layout={mapLayout(meetup, progress, over ? null : props.model.startCoord(meetup.id), live, me)}
+            onSelectLeg={props.model.tripDeparted() ? selectLegACB : undefined}
           />
         )}
         {!over && (meetup.liveEnabled ? (

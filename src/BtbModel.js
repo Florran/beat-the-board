@@ -5,7 +5,7 @@ import {
 import { STALE_AFTER } from "./LiveArrivalsModel";
 import { resolvePromise } from "./resolvePromise";
 import { cancelTripSearch, searchTrips, searchPlaces } from "./slService";
-import { tripProgress, nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
+import { tripDeparted, tripProgress, nextMeetup, distanceInMeters, meetupStartTime, isValidMeetupDraft, toDateInput, makeJoinCode } from "./utilities";
 import { cleanFeedText, canPostInFeed, FEED_MAX } from "./MeetupFeedModel";
 import { reputationResult } from "./ReputationModel";
 
@@ -80,6 +80,7 @@ export const model = {
   syncErrors: emptySyncErrors(),
   plannedMeetupId: null, // the meetup the SL trips were planned for
   lastTripSearch: 0,
+  departAt: null, // explicit late replans keep the same departure search on refresh
   plannedStart: null, // where the SL trips were planned from, see tripStart
   tripDelay: null, // {meetupId, minutes}, my latest SL delay, also kept if Firestore could not save it
   manualLegIndex: null,
@@ -194,6 +195,7 @@ export const model = {
     this.plannedMeetupId = null;
     this.plannedStart = null;
     this.lastTripSearch = 0;
+    this.departAt = null;
     this.tripDelay = null;
     this.manualLegIndex = null;
     this.chosenTripIndex = 0;
@@ -319,6 +321,19 @@ export const model = {
     else starts[id] = choice;
     this.tripStarts = starts;
     this.editRouteStart(null);
+    if (id === this.plannedMeetupId) this.replanTrip();
+  },
+
+  replanTrip() {
+    const meetup = this.findMeetup(this.plannedMeetupId);
+    if (!meetup || !canShareProgress(meetup, this.profile.uid, this.now)) return;
+    const changed = this.plannedStart?.id !== this.tripStart()?.id;
+    const now = Date.now();
+    const late = tripDeparted(this.chosenTrip(), now) || this.departAt != null || now >= meetup.startTime;
+    // A retry invalidates the old ETA, but is not evidence that an SL delay ended.
+    this.clearTripProgress(meetup, !changed);
+    if (this.routeStart() === "gps" && this.myLocationError) this.retryMyLocation();
+    this.planNextTrip(meetup, late ? now : null);
   },
 
   setTripStarts(starts, defaultStart = "home") {
@@ -361,6 +376,22 @@ export const model = {
     this.myLocationError = error;
   },
 
+  nextSharingStart() {
+    if (!this.autoShareLocation || !this.profile) return null;
+    const next = nextMeetup(this.meetups, this.now, this.profile.uid);
+    return next && next.startTime > this.now ? next.startTime : null;
+  },
+
+  needsMyLocation() {
+    if (this.sharingMeetupId()) return true;
+    const meetup = this.findMeetup(this.plannedMeetupId);
+    if (!this.profile || !meetup?.coord || this.routeStart() !== "gps" || this.signingOut) return false;
+    const viewing = this.currentPath === "/route" ||
+      (this.currentPath === "/meetup" && this.currentMeetupId === meetup.id);
+    return canShareProgress(meetup, this.profile.uid, this.now) &&
+      (viewing || canStartTrip(meetup, this.profile.uid, this.now));
+  },
+
   retryMyLocation() {
     this.myLocationError = null;
     this.myLocationAttempt = this.myLocationAttempt + 1;
@@ -389,7 +420,8 @@ export const model = {
   // where I start on the way to a meetup, for showing on the map
   startCoord(meetupId = this.plannedMeetupId) {
     const start = this.routeStart(meetupId);
-    return start === "gps" ? this.myLocation : start?.coord || null;
+    if (start === "gps") return meetupId === this.plannedMeetupId ? this.plannedStart?.coord : null;
+    return start?.coord || null;
   },
 
   chooseHomeStop(place) {
@@ -653,7 +685,7 @@ export const model = {
     if (this.hasNewTripStart(next, elapsed)) {
       // GPS fixes can move or disappear without changing the chosen origin.
       if (this.plannedStart?.id !== this.tripStart()?.id) this.clearTripProgress(next);
-      return this.planNextTrip(next);
+      return this.planNextTrip(next, this.departAt);
     }
     if (!canStartTrip(next, this.profile.uid, this.now)) return;
 
@@ -664,7 +696,8 @@ export const model = {
     if (elapsed >= interval) this.searchNextTrip(next);
   },
 
-  planNextTrip(next) {
+  planNextTrip(next, departAt = null) {
+    this.departAt = departAt;
     cancelTripSearch();
     this.plannedMeetupId = next?.id ?? null;
     this.plannedStart = this.tripStart();
@@ -680,7 +713,7 @@ export const model = {
     const { promise, data, error } = this.nextTripPromiseState;
     if (!meetup.coord || !this.plannedStart || (promise && !data && !error)) return;
     this.lastTripSearch = Date.now();
-    const search = searchTrips(this.plannedStart, meetup.coord, meetup.startTime);
+    const search = searchTrips(this.plannedStart, meetup.coord, meetup.startTime, this.departAt);
     resolvePromise(search, this.nextTripPromiseState);
   },
 
@@ -724,14 +757,16 @@ export const model = {
     return meetup.delays[this.profile.uid] || 0;
   },
 
-  clearTripProgress(meetup) {
+  clearTripProgress(meetup, keepDelay = false) {
+    if (!meetup) return;
     const uid = this.profile.uid;
     if (meetup.answers[uid] !== "join" || !canShareProgress(meetup, uid, this.now)) return;
-    if (this.tripDelay?.meetupId === meetup.id) this.tripDelay = null;
-    if (!meetup.progress?.[uid] && !meetup.delays[uid]) return;
+    if (!keepDelay && this.tripDelay?.meetupId === meetup.id) this.tripDelay = null;
+    if (!meetup.progress?.[uid] && (keepDelay || !meetup.delays[uid])) return;
     const progress = { ...meetup.progress };
     delete progress[uid];
-    this.updateMeetup(meetup.id, { progress, delays: { ...meetup.delays, [uid]: 0 } });
+    const delays = keepDelay ? meetup.delays : { ...meetup.delays, [uid]: 0 };
+    this.updateMeetup(meetup.id, { progress, delays });
   },
 
   shareTripProgress(trip) {
@@ -810,7 +845,7 @@ export const model = {
   },
 
   tripDeparted() {
-    return Date.parse(this.chosenTrip()?.departure) <= this.now;
+    return tripDeparted(this.chosenTrip(), this.now);
   },
 
   chosenTrip() {

@@ -1,6 +1,3 @@
-import { hasArrived } from "./LiveMeetupModel";
-import { nextMeetup } from "./utilities";
-
 // Asks the browser once for where the user is, the same order SL and Leaflet use
 export function watchMyLocation(onLocation, onError) {
     if (!navigator.geolocation) {
@@ -25,9 +22,7 @@ export function watchMyLocation(onLocation, onError) {
 export function scheduleLocationSharing(model, watchFunction) {
     let timer;
     function upcomingStartACB() {
-        if (!model.autoShareLocation || !model.profile) return null;
-        const next = nextMeetup(model.meetups, model.now, model.profile.uid);
-        return next && next.startTime > model.now ? next.startTime : null;
+        return model.nextSharingStart();
     }
     function wakeACB() {
         model.tick();
@@ -43,10 +38,7 @@ export function scheduleLocationSharing(model, watchFunction) {
 export function connectLocationWatch(model, watchFunction) {
     let stopMyLocation = null;
     function myLocationWatchACB() {
-      const meetup = model.findMeetup(model.plannedMeetupId);
-      const routing = meetup?.coord && model.routeStart() === "gps" && !hasArrived(meetup, model.profile.uid);
-      const needed = routing || model.sharingMeetupId();
-      return needed ? "on " + model.myLocationAttempt : "";
+      return model.needsMyLocation() ? "on " + model.myLocationAttempt : "";
     }
     function gotMyLocationACB(location, accuracy, timestamp) {
       model.setMyLocation(location, accuracy, timestamp);

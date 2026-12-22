@@ -1,6 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { canStartTrip, isTooEarlyForTrip, hasArrived, tripDisruption } from "../LiveMeetupModel";
-import { nextMeetup, cancelledMeetups, routeOptions } from "../utilities";
+import { mapLayout, tripStatusText, nextMeetup, cancelledMeetups, routeOptions } from "../utilities";
 import { SuspenseView } from "../views/SuspenseView";
 import { MapView } from "../views/MapView";
 import { RouteHeaderView } from "../views/RouteHeaderView";
@@ -61,7 +61,7 @@ const Route = observer(
     return (
       <PageLayoutView>
         {notice}
-        <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} progress={progress} onMeetupSelect={meetupSelectACB} />
+        <RouteHeaderView meetup={meetup} status={tripStatusText(trip, progress, props.model.now)} onMeetupSelect={meetupSelectACB} />
         {meetup.coord && !arrived && <RouteStart model={props.model} meetupId={meetup.id} />}
         {trip && <RouteDisruptionView disruption={disruption} />}
         {trip && !started && (
@@ -75,10 +75,8 @@ const Route = observer(
         {meetup.coord && !props.besideMeetup && (
           <MapView
             place={{ id: meetup.id, name: meetup.place, coord: meetup.coord }}
-            start={props.model.startCoord()}
-            progress={progress}
-            onSelectLeg={selectLegACB}
-            people={people}
+            layout={mapLayout(meetup, progress, props.model.startCoord(), people, me)}
+            onSelectLeg={started ? selectLegACB : undefined}
           />
         )}
         {errors}
@@ -87,7 +85,7 @@ const Route = observer(
           <RouteTimelineView
             trip={trip}
             progress={progress}
-            onSelectLeg={selectLegACB}
+            onSelectLeg={started ? selectLegACB : undefined}
             meetup={meetup}
             sharing={sharing}
             hasEta={sharing && !!props.model.myEta() && !etaError}

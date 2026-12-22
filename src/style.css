@@ -1268,13 +1268,15 @@ button.routeOption:last-child { border-radius: 0 0 16px 16px; }
 .legHint { margin-bottom: 14px; }
 
 button.timelineRow {
+  padding: 0 0 16px;
   width: 100%;
   border: 0;
   text-align: left;
 }
 
+button.timelineRow:disabled { cursor: default; }
 button.timelineRow .t2 { display: block; }
-button.timelineRow:hover .t2 { text-decoration: underline; }
+button.timelineRow:enabled:hover .t2 { text-decoration: underline; }
 
 .completedLegs summary {
   cursor: pointer;
