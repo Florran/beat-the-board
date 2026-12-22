@@ -33,12 +33,19 @@ export function repairedMeetup(meetup) {
   function addNameCB(names, uid) {
     return { ...names, [uid]: isText(meetup.names[uid]) ? meetup.names[uid] : "Unknown" };
   }
+  // The first version saved a list of people, after the meetup when nobody could change their check-in
+  function toVoteCB(uid) {
+    return [uid, meetup.progress?.[uid]?.arrivedAt];
+  }
+  function readVotesCB([voter, votes]) {
+    return [voter, Array.isArray(votes) ? Object.fromEntries(votes.map(toVoteCB)) : votes];
+  }
   function hasVotesCB([, votes]) {
     return isMap(votes);
   }
   return {
     ...meetup,
-    lateVotes: Object.fromEntries(Object.entries(meetup.lateVotes || {}).filter(hasVotesCB)),
+    lateVotes: Object.fromEntries(Object.entries(meetup.lateVotes || {}).map(readVotesCB).filter(hasVotesCB)),
     names: [...meetup.members, meetup.host].reduce(addNameCB, {}),
     icon: isText(meetup.icon) ? meetup.icon : "calendar-days",
     coord: isCoord(meetup.coord) ? meetup.coord : null,

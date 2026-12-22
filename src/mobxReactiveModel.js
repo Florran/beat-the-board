@@ -5,6 +5,7 @@ import { connectLocationWatch, scheduleLocationSharing } from "./locationService
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
+import { connectTripToPersistence } from "./TripPersistence";
 import { connectSharingPreference } from "./SharingPreferencePersistence";
 import { connectLiveLocationToPersistence } from "./LiveLocationPersistence";
 import { connectMeetupFeedToPersistence } from "./MeetupFeedPersistence";
@@ -39,6 +40,7 @@ connectFriendsToPersistence(reactiveModel, reaction);
 connectMeetupsToPersistence(reactiveModel, reaction);
 connectReputationToPersistence(reactiveModel, reaction);
 connectSharingPreference(reactiveModel, reaction);
+connectTripToPersistence(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
 connectMeetupFeedToPersistence(reactiveModel, reaction);
 
