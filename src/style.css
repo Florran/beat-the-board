@@ -333,7 +333,11 @@ button {
 }
 
 .input[aria-invalid="true"] {
-  border-color: var(--muted);
+  border-color: #b91c1c;
+}
+
+[data-theme="dark"] .input[aria-invalid="true"] {
+  border-color: #f87171;
 }
 
 .success {

@@ -37,7 +37,9 @@ export function FitBoundsView(props) {
     isMovedByUser.current = false;
     const observer = new ResizeObserver(resizedACB); // also runs once at the start
     observer.observe(map.getContainer());
-    return () => observer.disconnect();
+    return function stopObservingACB() {
+      observer.disconnect();
+    };
   }
   useEffect(followSizeACB, [map, placeKey]);
 

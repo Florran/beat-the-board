@@ -76,7 +76,7 @@ const Meetup = observer(
 
     const over = phase === "finished" || phase === "cancelled";
     const feed = canReadFeed(meetup, me) && <MeetupFeed model={props.model} />;
-    const results = phase === "finished" && meetupResults(meetup, now);
+    const results = phase === "finished" && meetupResults(meetup, now, me);
     const myResult = results && results.find(isMeCB);
 
     // Past meetups only show the venue, never today's start or live positions.

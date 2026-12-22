@@ -117,7 +117,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         // An offline write ahead of Stop in the queue can outlive this page.
         if (ended) {
             rememberRemoval(ended);
-            model.setSyncError("positions", "Removing your last shared position…");
+            model.setRemovingPosition(true);
         }
 
         function syncCB() {
@@ -171,31 +171,15 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         return typeof id === "string" && id !== "" && !id.includes("/");
     }
 
-    // Older versions kept all removals of an account in one key, as one ID or a list
-    function oldRemovals(storage, uid) {
-        const saved = storage.getItem("btb.removePosition." + uid);
-        if (!saved) return [];
-        try {
-            return (saved.startsWith("[") ? JSON.parse(saved) : [saved]).filter(isMeetupIdCB);
-        } catch {
-            return [];
-        }
-    }
-
     function loadRemovals(uid) {
         const result = new Set();
         const prefix = removalPrefix(uid);
         function loadCB(storage) {
-            const old = oldRemovals(storage, uid);
-            for (const id of old) result.add(id);
             for (let i = 0; i < storage.length; i++) {
                 const key = storage.key(i);
                 const id = key?.startsWith(prefix) ? key.slice(prefix.length) : null;
                 if (isMeetupIdCB(id)) result.add(id);
             }
-            // the old key is only removed when every ID has been saved in the new way
-            for (const id of old) storage.setItem(prefix + id, "1");
-            storage.removeItem("btb.removePosition." + uid);
         }
         eachStorage(loadCB);
         return result;
@@ -216,7 +200,9 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
             storage.removeItem(removalPrefix(target.uid) + target.meetupId);
         }
         eachStorage(clearCB);
-        if (!pending.size) model.clearSyncError("positions");
+        if (pending.size) return;
+        model.clearSyncError("positions");
+        model.setRemovingPosition(false);
     }
 
     function retireMarker() {
@@ -257,7 +243,10 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         await queue;
         if (mySession !== session || !model.user) return;
         retireMarker();
-        await Promise.all([...pending].map(id => removeOnce(id, mySession)));
+        function removeCB(id) {
+            return removeOnce(id, mySession);
+        }
+        await Promise.all([...pending].map(removeCB));
         await otherTabs;
     }
 
@@ -287,7 +276,7 @@ export function connectLiveLocationToPersistence(model, watchFunction) {
         if (!restored && model.ready && model.user) {
             restored = true;
             for (const id of loadRemovals(model.user.uid)) pending.add(id);
-            if (pending.size) model.setSyncError("positions", "Removing your last shared position…");
+            if (pending.size) model.setRemovingPosition(true);
         }
 
         // stopped sharing, or switched to another meetup

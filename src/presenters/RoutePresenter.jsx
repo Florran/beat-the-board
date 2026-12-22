@@ -11,6 +11,7 @@ import { ErrorsView } from "../views/ErrorsView";
 import { Sharing } from "./SharingPresenter";
 import { RouteStart } from "./RouteStartPresenter";
 import { PageLayoutView } from "../views/PageLayoutView";
+import { MissedTripView } from "../views/MissedTripView";
 import { NoTripView } from "../views/NoTripView";
 import { CancelledMeetupsView } from "../views/CancelledMeetupsView";
 import { NothingChosenView } from "../views/NothingChosenView";
@@ -40,6 +41,9 @@ const Route = observer(
     function chooseTripACB(index) {
       props.model.chooseTrip(index);
     }
+    function findNewTripACB() {
+      props.model.findNewTrip(meetup.id);
+    }
     function meetupSelectACB(meetupId) {
       props.model.setCurrentMeetupId(meetupId);
     }
@@ -61,6 +65,7 @@ const Route = observer(
         {notice}
         <RouteHeaderView meetup={meetup} trip={trip} now={props.model.now} started={started} onMeetupSelect={meetupSelectACB} />
         {meetup.coord && !arrived && <RouteStart model={props.model} meetupId={meetup.id} />}
+        {trip && started && sharing && <MissedTripView onFindNewTrip={findNewTripACB} />}
         {trip && <RouteDisruptionView disruption={disruption} />}
         {trip && !started && (
           <RouteOptionsView

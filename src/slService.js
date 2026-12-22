@@ -1,11 +1,15 @@
-import { tripWithArrival } from "./LiveMeetupModel";
-
+const TIMEOUT = 15 * 1000; // ms
 let retryAt = 0;
 let journeyRequest = null;
 
 function request(url, signal) {
   if (Date.now() < retryAt) return Promise.reject(new Error("SL is busy. Try again later."));
-  return fetch(url, { signal }).then(responseJsonACB);
+  const timeout = AbortSignal.timeout(TIMEOUT);
+  return fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }).then(responseJsonACB).catch(requestErrorACB);
+
+  function requestErrorACB(error) {
+    throw error.name === "TimeoutError" ? new Error("SL took too long to answer. Try again later.") : error;
+  }
 }
 
 // Docs: https://www.trafiklab.se/api/other-apis/sl/journey-planner-2/
@@ -24,9 +28,9 @@ function responseJsonACB(r) {
   return r.json()
 }
 
-// from is either a stop {id} or a GPS position {coord}
-export function searchTrips(from, toCoord, arriveBy) {
-  const date = new Date(arriveBy);
+// from is either a stop {id} or a GPS position {coord}. With leaveAfter the trips leave after that time instead
+export function searchTrips(from, toCoord, arriveBy, leaveAfter = null) {
+  const date = new Date(leaveAfter ?? arriveBy);
   const url = JOURNEY_BASE_URL + "/trips" + "?" + new URLSearchParams({
     type_origin: from.coord ? "coord" : "any",
     name_origin: from.coord ? toSlCoord(from.coord) : from.id,
@@ -35,7 +39,7 @@ export function searchTrips(from, toCoord, arriveBy) {
     calc_number_of_trips: 3,
     itd_date: toSlDate(date),
     itd_time: toSlTime(date),
-    itd_trip_date_time_dep_arr: "arr", // This makes SL treat it as arrival time, default is departure
+    itd_trip_date_time_dep_arr: leaveAfter ? "dep" : "arr", // if SL should treat the time as departure or arrival
   })
   journeyRequest?.abort();
   journeyRequest = new AbortController();
@@ -89,14 +93,14 @@ export function searchTrips(from, toCoord, arriveBy) {
       };
     }
 
-    return tripWithArrival({
+    return {
       updatedAt: Date.now(),
       departure: first.departureTimeEstimated || first.departureTimePlanned,
       arrival: last.arrivalTimeEstimated || last.arrivalTimePlanned,
       lines: journey.legs.filter(hasLineCB).map(lineCB),
       destination: last.coord,
       legs: journey.legs.map(legToStepCB),
-    });
+    };
   }
 }
 

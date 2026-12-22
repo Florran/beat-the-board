@@ -2,7 +2,7 @@ import { connectReputationToPersistence } from "./ReputationPersistence";
 import { model } from "./BtbModel";
 import { observable, configure, reaction } from "mobx";
 import { nextMeetup, roundedLocation } from "./utilities";
-import { connectLocationWatch, scheduleLocationSharing } from "./locationService";
+import { watchMyLocation } from "./locationService";
 import { connectToPersistence } from "./FirestorePersistence";
 import { connectFriendsToPersistence } from "./FriendsPersistence";
 import { connectMeetupsToPersistence } from "./MeetupsPersistence";
@@ -40,8 +40,42 @@ connectSharingPreference(reactiveModel, reaction);
 connectLiveLocationToPersistence(reactiveModel, reaction);
 connectMeetupFeedToPersistence(reactiveModel, reaction);
 
-scheduleLocationSharing(reactiveModel, reaction);
-connectLocationWatch(reactiveModel, reaction);
+// Sharing starts with the meetup, so wake up then instead of at the next tick
+let startTimer = null;
+function upcomingStartACB() {
+  const { autoShareLocation, profile, meetups, now } = reactiveModel;
+  const next = autoShareLocation && profile && nextMeetup(meetups, now, profile.uid);
+  return next && next.startTime > now ? next.startTime : null;
+}
+function wakeACB() {
+  reactiveModel.tick();
+  scheduleStartACB(upcomingStartACB());
+}
+function scheduleStartACB(start) {
+  clearTimeout(startTimer);
+  if (start) startTimer = setTimeout(wakeACB, Math.min(2147483647, Math.max(0, start - Date.now()))); // the longest time a timer can wait
+}
+reaction(upcomingStartACB, scheduleStartACB, { fireImmediately: true });
+
+// While "Start from my location" is on, or I share where I am on the way to a meetup, follow the GPS.
+// "Try again" starts it again after an error
+let stopMyLocation = null;
+function myLocationWatchACB() {
+  const needed = reactiveModel.useMyLocation || reactiveModel.sharingMeetupId();
+  return needed ? "on " + reactiveModel.myLocationAttempt : "";
+}
+function gotMyLocationACB(location) {
+  reactiveModel.setMyLocation(location);
+}
+function myLocationErrorACB(error) {
+  reactiveModel.setMyLocationError(error);
+}
+function myLocationWatchChangedACB(on) {
+  if (stopMyLocation) stopMyLocation();
+  stopMyLocation = on ? watchMyLocation(gotMyLocationACB, myLocationErrorACB) : null;
+  if (!on) reactiveModel.setMyLocation(null); // so an old position is never shared or used later
+}
+reaction(myLocationWatchACB, myLocationWatchChangedACB, { fireImmediately: true });
 
 // The timer and changes to my starting point use the same planning rules.
 function tripInputsACB() {

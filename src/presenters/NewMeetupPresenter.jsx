@@ -45,7 +45,10 @@ const NewMeetup = observer(
       props.model.toggleNewMeetupInvite(uid);
     }
     function createACB() {
-      return props.model.createMeetup();
+      if (props.model.createMeetup()) window.location.hash = "#/";
+    }
+    function problemsCloseACB() {
+      props.model.closeMeetupProblems();
     }
     function cancelACB() {
       props.model.resetNewMeetup();
@@ -78,6 +81,8 @@ const NewMeetup = observer(
         needsLaterStart={askForTime && !(meetupStartTime(draft.date, draft.time) > now)}
         canCreate={isValidMeetupDraft(draft, now)}
         problems={draft.showProblems ? meetupDraftProblems(draft, now) : {}}
+        problemsOpen={draft.problemsOpen}
+        onProblemsClose={problemsCloseACB}
         onTitleChange={titleChangeACB}
         onPlaceChange={placeChangeACB}
         onPlaceSelect={placeSelectACB}
